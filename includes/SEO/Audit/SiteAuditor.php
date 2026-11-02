@@ -13,6 +13,7 @@ namespace Scvx\SEO\Audit;
 use Scvx\Admin\Settings;
 use Scvx\Content\Analyzer\ContentScanner;
 use Scvx\Content\Analyzer\SeoAnalyzer;
+use Scvx\Core\Registrable;
 use Scvx\Database\Migrator;
 use Scvx\SEO\Metadata\MetaRepository;
 
@@ -20,12 +21,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-final class SiteAuditor {
+final class SiteAuditor implements Registrable {
 
 	private const QUEUE_OPTION       = 'scvx_scan_queue';
 	private const ACCUMULATOR_OPTION = 'scvx_scan_accumulator';
 	private const CURRENT_SCAN_OPTION = 'scvx_current_scan_id';
 	private const SUMMARY_OPTION     = 'scvx_last_scan_summary';
+	private const LOCK_OPTION        = 'scvx_scan_lock';
+	private const LOCK_TTL           = 300; // Seconds before a lock is considered abandoned.
 
 	private const CATEGORY_WEIGHTS = array(
 		'technical' => 20,
@@ -47,6 +50,44 @@ final class SiteAuditor {
 		$this->scanner    = new ContentScanner();
 	}
 
+	public function register(): void {
+		add_action( 'before_delete_post', array( $this, 'forget_post' ) );
+		add_action( 'transition_post_status', array( $this, 'on_status_change' ), 10, 3 );
+	}
+
+	/**
+	 * A post that stops being published must not linger in the audit index
+	 * (where it would still count towards "duplicate" groups) or the open
+	 * issue list.
+	 */
+	public function on_status_change( string $new_status, string $old_status, \WP_Post $post ): void {
+		if ( 'publish' === $old_status && 'publish' !== $new_status ) {
+			$this->forget_post( (int) $post->ID );
+		}
+	}
+
+	/**
+	 * Remove a post's audit index row and issues. Scan history, activity and
+	 * the post itself are untouched.
+	 */
+	public function forget_post( int $post_id ): void {
+		global $wpdb;
+
+		$object_type = get_post_type( $post_id );
+		if ( ! $object_type ) {
+			return;
+		}
+
+		$where        = array(
+			'object_type' => $object_type,
+			'object_id'   => $post_id,
+		);
+		$where_format = array( '%s', '%d' );
+
+		$wpdb->delete( Migrator::table( 'index' ), $where, $where_format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
+		$wpdb->delete( Migrator::table( 'issues' ), $where, $where_format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
+	}
+
 	public function is_scan_in_progress(): bool {
 		return ! empty( get_option( self::QUEUE_OPTION, array() ) );
 	}
@@ -58,6 +99,34 @@ final class SiteAuditor {
 	 * @return array{processed:int,remaining:int,finished:bool}
 	 */
 	public function run_batch( int $batch_size = 50 ): array {
+		// REST and cron can both call this; the lock stops them processing the
+		// same queue slice (and double-counting it) at the same time.
+		if ( ! $this->acquire_lock() ) {
+			return array(
+				'processed' => 0,
+				'failed'    => 0,
+				'skipped'   => 0,
+				'remaining' => count( (array) get_option( self::QUEUE_OPTION, array() ) ),
+				'finished'  => false,
+				'locked'    => true,
+			);
+		}
+
+		try {
+			return $this->run_locked_batch( $batch_size );
+		} finally {
+			$this->release_lock();
+		}
+	}
+
+	/**
+	 * The queue is only persisted after a batch completes, so a request that
+	 * dies mid-batch leaves those posts queued and they are processed again
+	 * next time (at-least-once; per-post issue rows are replaced, not appended).
+	 *
+	 * @return array{processed:int,failed:int,skipped:int,remaining:int,finished:bool,locked:bool}
+	 */
+	private function run_locked_batch( int $batch_size ): array {
 		if ( ! $this->is_scan_in_progress() ) {
 			$this->start_new_scan();
 		}
@@ -65,12 +134,25 @@ final class SiteAuditor {
 		$queue = get_option( self::QUEUE_OPTION, array() );
 		$batch = array_splice( $queue, 0, $batch_size );
 
+		$processed = 0;
+		$failed    = 0;
+		$skipped   = 0;
+
 		foreach ( $batch as $post_id ) {
-			$this->process_post( (int) $post_id );
+			try {
+				if ( $this->process_post( (int) $post_id ) ) {
+					++$processed;
+				} else {
+					++$skipped; // Post was deleted/unavailable since it was queued.
+				}
+			} catch ( \Throwable $e ) {
+				++$failed; // Reported in the scan summary; never silently dropped.
+			}
 		}
 
 		update_option( self::QUEUE_OPTION, $queue, false );
 		$this->bump_processed_count( count( $batch ) );
+		$this->bump_accumulator_counts( $failed, $skipped );
 
 		$finished = empty( $queue );
 		if ( $finished ) {
@@ -78,10 +160,94 @@ final class SiteAuditor {
 		}
 
 		return array(
-			'processed' => count( $batch ),
+			'processed' => $processed,
+			'failed'    => $failed,
+			'skipped'   => $skipped,
 			'remaining' => count( $queue ),
 			'finished'  => $finished,
+			'locked'    => false,
 		);
+	}
+
+	/**
+	 * Atomic lock, using the same technique as WP_Upgrader::create_lock():
+	 * a single INSERT IGNORE succeeds for exactly one caller (add_option() is
+	 * check-then-insert and would let two simultaneous requests both win).
+	 * A lock older than LOCK_TTL is treated as abandoned by a crashed request
+	 * and reclaimed with a compare-and-swap UPDATE so only one contender wins.
+	 */
+	private function acquire_lock(): bool {
+		global $wpdb;
+
+		for ( $attempt = 0; $attempt < 2; $attempt++ ) {
+			$now = (string) time();
+
+			$created = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- atomic lock row in the core options table; no core API provides an atomic insert-if-absent.
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core table name.
+					self::LOCK_OPTION,
+					$now,
+					'no'
+				)
+			);
+
+			if ( $created ) {
+				return true;
+			}
+
+			$held = (string) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- must bypass the options cache to see the live lock row.
+				$wpdb->prepare(
+					"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core table name.
+					self::LOCK_OPTION
+				)
+			);
+
+			if ( '' === $held ) {
+				continue; // Released between our INSERT and SELECT: try once more.
+			}
+
+			if ( ( (int) $now - (int) $held ) < self::LOCK_TTL ) {
+				return false;
+			}
+
+			return (bool) $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- compare-and-swap reclaim of a stale lock.
+				$wpdb->prepare(
+					"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- core table name.
+					$now,
+					self::LOCK_OPTION,
+					$held
+				)
+			);
+		}
+
+		return false;
+	}
+
+	private function release_lock(): void {
+		delete_option( self::LOCK_OPTION );
+	}
+
+	/**
+	 * Posts still waiting in the current scan's queue.
+	 */
+	public function remaining_in_queue(): int {
+		return count( (array) get_option( self::QUEUE_OPTION, array() ) );
+	}
+
+	private function bump_accumulator_counts( int $failed, int $skipped ): void {
+		if ( 0 === $failed && 0 === $skipped ) {
+			return;
+		}
+
+		$acc = get_option( self::ACCUMULATOR_OPTION, array() );
+		if ( empty( $acc ) ) {
+			return;
+		}
+
+		$acc['failed']  = (int) ( $acc['failed'] ?? 0 ) + $failed;
+		$acc['skipped'] = (int) ( $acc['skipped'] ?? 0 ) + $skipped;
+
+		update_option( self::ACCUMULATOR_OPTION, $acc, false );
 	}
 
 	private function start_new_scan(): void {
@@ -122,6 +288,18 @@ final class SiteAuditor {
 		);
 
 		$table = Migrator::table( 'scans' );
+
+		// A scan row still 'running' here belongs to a scan whose queue is gone
+		// (interrupted/reset); retire it so history never shows a stuck scan.
+		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists.
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s, finished_at = %s WHERE status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
+				'abandoned',
+				current_time( 'mysql', true ),
+				'running'
+			)
+		);
+
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- $table is from Migrator::table(), custom plugin table, no core API exists.
 			$table,
 			array(
@@ -129,7 +307,7 @@ final class SiteAuditor {
 				'status'       => 'running',
 				'total_items'  => count( $ids ),
 				'processed_items' => 0,
-				'triggered_by' => is_admin() && get_current_user_id() ? 'user' : 'cron',
+				'triggered_by' => wp_doing_cron() || ! get_current_user_id() ? 'cron' : 'user',
 				'started_at'   => current_time( 'mysql', true ),
 				'created_at'   => current_time( 'mysql', true ),
 			),
@@ -157,27 +335,36 @@ final class SiteAuditor {
 		);
 	}
 
-	private function process_post( int $post_id ): void {
+	/**
+	 * @return bool True if the post was scanned, false if it no longer exists.
+	 */
+	private function process_post( int $post_id ): bool {
 		$post = get_post( $post_id );
 		if ( ! $post ) {
-			return;
+			return false;
 		}
 
-		$analysis  = $this->analyzer->analyze_post( $post_id );
+		// Render, parse and link-check each post once and share the results.
 		$html      = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking WordPress core's own filter, not defining a new hook.
 		$structure = $this->scanner->analyze( $html );
+		$analysis  = $this->analyzer->analyze_post( $post_id, $html, $structure );
+		$broken    = $this->find_broken_links( $structure['links'] );
 
+		// A post always has a usable title fallback (its own title), so the title
+		// check only fires when there is truly none. The description check, like
+		// SeoAnalyzer, looks at the explicit meta description only: the auto-
+		// excerpt used on the front end is a fallback, not a written description,
+		// and hashing it would flag unrelated posts with similar openings as
+		// "duplicates".
 		$title       = (string) $this->repository->get( $post_id, 'title' );
 		$title       = '' !== $title ? $title : get_the_title( $post );
 		$description = (string) $this->repository->get( $post_id, 'description' );
-		if ( '' === $description ) {
-			$source      = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
-			$description = wp_trim_words( wp_strip_all_tags( $source ), 30, '…' );
-		}
 
 		$this->upsert_index_row( $post, $title, $description, $structure, $analysis );
-		$this->write_issues( $post, $title, $description, $structure, $analysis );
-		$this->accumulate( $analysis, $structure );
+		$this->write_issues( $post, $title, $description, $structure, $broken );
+		$this->accumulate( $analysis, $broken );
+
+		return true;
 	}
 
 	/**
@@ -210,9 +397,10 @@ final class SiteAuditor {
 
 	/**
 	 * @param array<string,mixed> $structure
-	 * @param array<string,mixed> $analysis
+	 * @param string[]            $broken    Broken internal link hrefs for this post.
 	 */
-	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $analysis ): void {
+	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $broken ): void {
+		$dismissed = $this->dismissed_types_for_object( $post->post_type, $post->ID );
 		$this->delete_issues_for_object( $post->post_type, $post->ID );
 
 		$issues = array();
@@ -250,7 +438,6 @@ final class SiteAuditor {
 			$issues[] = $this->issue( $post, 'thin_content', 'content', $severity, __( 'Thin content', 'scanvexa-seo' ), sprintf( /* translators: %d: word count */ __( 'This page has only %d words.', 'scanvexa-seo' ), $structure['word_count'] ) );
 		}
 
-		$broken = $this->find_broken_links( $structure['links'] );
 		if ( ! empty( $broken ) ) {
 			$issues[] = $this->issue(
 				$post,
@@ -263,8 +450,53 @@ final class SiteAuditor {
 			);
 		}
 
+		$jumps = $this->heading_jumps( $structure['headings'] );
+		if ( ! empty( $jumps ) ) {
+			$issues[] = $this->issue(
+				$post,
+				'heading_hierarchy',
+				'on_page',
+				'low',
+				__( 'Heading levels skipped', 'scanvexa-seo' ),
+				sprintf( /* translators: %d: number of places where a heading level is skipped */ __( '%d place(s) skip a heading level (for example H2 followed by H4).', 'scanvexa-seo' ), count( $jumps ) ),
+				array( 'headings' => array_slice( $jumps, 0, 10 ) )
+			);
+		}
+
+		$insecure = array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => ! $l['internal'] && 'http' === $l['scheme'] ), 'href' ) ) );
+		if ( ! empty( $insecure ) ) {
+			$issues[] = $this->issue(
+				$post,
+				'insecure_external_link',
+				'technical',
+				'low',
+				__( 'External links use http://', 'scanvexa-seo' ),
+				sprintf( /* translators: %d: number of links */ __( '%d external link(s) use an insecure http:// address.', 'scanvexa-seo' ), count( $insecure ) ),
+				array( 'links' => array_slice( $insecure, 0, 10 ) )
+			);
+		}
+
+		$empty_links = array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => '' === $l['text'] && empty( $l['has_image'] ) ), 'href' ) ) );
+		if ( ! empty( $empty_links ) ) {
+			$issues[] = $this->issue(
+				$post,
+				'empty_link_text',
+				'content',
+				'low',
+				__( 'Links without text', 'scanvexa-seo' ),
+				sprintf( /* translators: %d: number of links */ __( '%d link(s) have no visible text.', 'scanvexa-seo' ), count( $empty_links ) ),
+				array( 'links' => array_slice( $empty_links, 0, 10 ) )
+			);
+		}
+
 		if ( $this->repository->get( $post->ID, 'robots_noindex' ) ) {
 			$issues[] = $this->issue( $post, 'noindex_page', 'technical', 'low', __( 'Page set to noindex', 'scanvexa-seo' ), __( 'This page is excluded from search engine indexing.', 'scanvexa-seo' ) );
+		}
+
+		foreach ( $issues as $key => $issue ) {
+			if ( in_array( $issue['issue_type'], $dismissed, true ) ) {
+				$issues[ $key ]['status'] = 'dismissed';
+			}
 		}
 
 		if ( ! empty( $issues ) ) {
@@ -311,6 +543,15 @@ final class SiteAuditor {
 	 * @return array<string,mixed>
 	 */
 	private function issue( \WP_Post $post, string $type, string $category, string $severity, string $title, string $description, array $meta = array() ): array {
+		$guide = $this->issue_guide()[ $type ] ?? null;
+		if ( null !== $guide ) {
+			// Each finding says how to fix it and how far to trust it, so nothing
+			// is presented as more certain than the detection method allows.
+			$meta['recommendation'] = $guide['fix'];
+			$meta['confidence']     = $guide['confidence'];
+			$meta['limitations']    = $guide['note'];
+		}
+
 		return array(
 			'object_type' => $post->post_type,
 			'object_id'   => $post->ID,
@@ -323,6 +564,123 @@ final class SiteAuditor {
 			'meta'        => wp_json_encode( $meta ),
 			'detected_at' => current_time( 'mysql', true ),
 		);
+	}
+
+	/**
+	 * Fix advice and detection confidence per issue type.
+	 *
+	 * @return array<string,array{fix:string,confidence:string,note:string}>
+	 */
+	private function issue_guide(): array {
+		return array(
+			'missing_title'          => array(
+				'fix'        => __( 'Set an SEO title of roughly 50-60 characters that describes the page.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Detected from the stored SEO title and the post title.', 'scanvexa-seo' ),
+			),
+			'missing_description'    => array(
+				'fix'        => __( 'Write a unique meta description of roughly 140-160 characters, or use "Fix with AI" to draft one you can review.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Only an explicitly saved description counts; search engines may still show an automatic snippet.', 'scanvexa-seo' ),
+			),
+			'duplicate_title'        => array(
+				'fix'        => __( 'Give each page its own descriptive title.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Compared across published pages scanned by this plugin only.', 'scanvexa-seo' ),
+			),
+			'duplicate_description'  => array(
+				'fix'        => __( 'Write a distinct meta description for each page.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Compared across explicitly saved descriptions of published pages.', 'scanvexa-seo' ),
+			),
+			'missing_h1'             => array(
+				'fix'        => __( 'Make sure the page has one H1 heading (often the page title).', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Only the post content is inspected. Many themes print the page title as an H1 outside the content, in which case this is not a real problem.', 'scanvexa-seo' ),
+			),
+			'multiple_h1'            => array(
+				'fix'        => __( 'Keep a single H1 and change the others to H2 or lower.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Only the post content is inspected; the theme may add another H1.', 'scanvexa-seo' ),
+			),
+			'heading_hierarchy'      => array(
+				'fix'        => __( 'Use headings in order (H2 then H3 then H4) without skipping levels.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Based on the heading order inside the post content.', 'scanvexa-seo' ),
+			),
+			'missing_alt'            => array(
+				'fix'        => __( 'Add short descriptive ALT text to each informative image.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Decorative images may intentionally have empty ALT text.', 'scanvexa-seo' ),
+			),
+			'thin_content'           => array(
+				'fix'        => __( 'Expand the page with useful, original information if it is meant to rank.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Word count is a rough signal; short pages such as contact pages can be perfectly fine.', 'scanvexa-seo' ),
+			),
+			'broken_internal_link'   => array(
+				'fix'        => __( 'Open each listed link and update or remove it if it does not load.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Detected by matching the link path to existing content, not by requesting the URL. Pages served by plugins, redirects or custom routes can be false positives.', 'scanvexa-seo' ),
+			),
+			'insecure_external_link' => array(
+				'fix'        => __( 'Change the link to https:// if the destination supports it.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'The destination was not contacted, so it may only be available over http.', 'scanvexa-seo' ),
+			),
+			'empty_link_text'        => array(
+				'fix'        => __( 'Give each link visible text that says where it goes.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Links that rely on an aria-label are not recognised.', 'scanvexa-seo' ),
+			),
+			'noindex_page'           => array(
+				'fix'        => __( 'Confirm the noindex setting is intended; clear it if the page should appear in search.', 'scanvexa-seo' ),
+				'confidence' => 'high',
+				'note'       => __( 'Reflects this plugin\'s noindex setting for the page only.', 'scanvexa-seo' ),
+			),
+		);
+	}
+
+	/**
+	 * Issue types a user has dismissed for an object, so a rescan keeps them dismissed.
+	 *
+	 * @return string[]
+	 */
+	private function dismissed_types_for_object( string $object_type, int $object_id ): array {
+		global $wpdb;
+
+		$table = Migrator::table( 'issues' );
+
+		return (array) $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists.
+			$wpdb->prepare(
+				"SELECT issue_type FROM {$table} WHERE object_type = %s AND object_id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
+				$object_type,
+				$object_id,
+				'dismissed'
+			)
+		);
+	}
+
+	/**
+	 * Heading order problems: a heading more than one level deeper than the
+	 * previous one (for example H2 followed by H4).
+	 *
+	 * @param array<int,array{level:int,text:string}> $headings In document order.
+	 *
+	 * @return string[]
+	 */
+	private function heading_jumps( array $headings ): array {
+		$jumps = array();
+		$prev  = 0;
+
+		foreach ( $headings as $heading ) {
+			if ( $prev > 0 && $heading['level'] > $prev + 1 ) {
+				$jumps[] = sprintf( 'H%d → H%d: %s', $prev, $heading['level'], mb_substr( $heading['text'], 0, 60 ) );
+			}
+			$prev = $heading['level'];
+		}
+
+		return $jumps;
 	}
 
 	/**
@@ -359,9 +717,9 @@ final class SiteAuditor {
 
 	/**
 	 * @param array<string,mixed> $analysis
-	 * @param array<string,mixed> $structure
+	 * @param string[]            $broken   Broken internal link hrefs for this post.
 	 */
-	private function accumulate( array $analysis, array $structure ): void {
+	private function accumulate( array $analysis, array $broken ): void {
 		$acc = get_option( self::ACCUMULATOR_OPTION, array() );
 		if ( empty( $acc ) ) {
 			return;
@@ -379,7 +737,7 @@ final class SiteAuditor {
 		$acc['sum_links']       += $breakdown['links'] ?? 0;
 		$acc['sum_readability'] += $breakdown['readability'] ?? 0;
 
-		if ( ! empty( $this->find_broken_links( $structure['links'] ) ) ) {
+		if ( ! empty( $broken ) ) {
 			$acc['posts_with_broken_links'] += 1;
 		}
 
@@ -409,14 +767,20 @@ final class SiteAuditor {
 			'technical' => $technical,
 			'on_page'   => $on_page,
 			'content'   => $content,
-			'schema'    => 100,
+			// No schema check exists yet, so this category is reported as not
+			// measured (null) rather than a made-up 100, and is left out of the
+			// weighted overall score below.
+			'schema'    => null,
 			'images'    => $images,
 		);
 
 		$overall_sum   = 0;
 		$overall_weight = 0;
 		foreach ( self::CATEGORY_WEIGHTS as $key => $weight ) {
-			$overall_sum   += ( $categories[ $key ] ?? 0 ) * $weight;
+			if ( null === ( $categories[ $key ] ?? null ) ) {
+				continue;
+			}
+			$overall_sum   += $categories[ $key ] * $weight;
 			$overall_weight += $weight;
 		}
 		$overall = $overall_weight > 0 ? (int) round( $overall_sum / $overall_weight ) : 0;
@@ -426,7 +790,9 @@ final class SiteAuditor {
 			'categories'          => $categories,
 			'issues_by_severity'  => $issue_counts,
 			'last_scan_at'        => current_time( 'mysql', true ),
-			'items_scanned'       => $count,
+			'items_scanned'       => (int) ( $acc['count'] ?? 0 ),
+			'items_failed'        => (int) ( $acc['failed'] ?? 0 ),
+			'items_skipped'       => (int) ( $acc['skipped'] ?? 0 ),
 		);
 
 		update_option( self::SUMMARY_OPTION, $summary, false );
@@ -453,10 +819,12 @@ final class SiteAuditor {
 			array(
 				'event_type'  => 'scan_completed',
 				'description' => sprintf(
-					/* translators: 1: number of pages scanned, 2: number of open issues */
-					__( 'SEO scan completed: %1$d pages scanned, %2$d issues found.', 'scanvexa-seo' ),
-					$count,
-					array_sum( $issue_counts )
+					/* translators: 1: number of pages scanned, 2: number of open issues, 3: pages that failed to scan, 4: pages skipped */
+					__( 'SEO scan completed: %1$d pages scanned, %2$d issues found, %3$d failed, %4$d skipped.', 'scanvexa-seo' ),
+					$summary['items_scanned'],
+					array_sum( $issue_counts ),
+					$summary['items_failed'],
+					$summary['items_skipped']
 				),
 				'user_id'     => get_current_user_id() ?: null,
 				'created_at'  => current_time( 'mysql', true ),
@@ -474,22 +842,37 @@ final class SiteAuditor {
 		$index_table  = Migrator::table( 'index' );
 		$issues_table = Migrator::table( 'issues' );
 
+		// Remember dismissed duplicate findings so recomputing them below doesn't undo a dismissal.
+		$dismissed = array();
+		$rows      = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
+			$wpdb->prepare(
+				"SELECT object_type, object_id, issue_type FROM {$issues_table} WHERE status = %s AND issue_type IN ( %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $issues_table is from Migrator::table(), not user input.
+				'dismissed',
+				'duplicate_title',
+				'duplicate_description'
+			),
+			ARRAY_A
+		);
+		foreach ( (array) $rows as $row ) {
+			$dismissed[ $row['object_type'] . ':' . $row['object_id'] . ':' . $row['issue_type'] ] = true;
+		}
+
 		// Clear previously-detected duplicate issues; they're recomputed
 		// fresh on every full scan pass.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type = %s", 'duplicate_title' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type = %s", 'duplicate_description' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
 
-		$this->insert_duplicate_issues( 'title', 'duplicate_title', __( 'Duplicate SEO title', 'scanvexa-seo' ), __( 'This title is used by more than one page.', 'scanvexa-seo' ) );
-		$this->insert_duplicate_issues( 'description_hash', 'duplicate_description', __( 'Duplicate meta description', 'scanvexa-seo' ), __( 'This meta description is used by more than one page.', 'scanvexa-seo' ) );
+		$this->insert_duplicate_issues( 'title', 'duplicate_title', __( 'Duplicate SEO title', 'scanvexa-seo' ), __( 'This title is used by more than one page.', 'scanvexa-seo' ), $dismissed );
+		$this->insert_duplicate_issues( 'description_hash', 'duplicate_description', __( 'Duplicate meta description', 'scanvexa-seo' ), __( 'This meta description is used by more than one page.', 'scanvexa-seo' ), $dismissed );
 	}
 
-	private function insert_duplicate_issues( string $column, string $issue_type, string $title, string $description ): void {
+	private function insert_duplicate_issues( string $column, string $issue_type, string $title, string $description, array $dismissed = array() ): void {
 		global $wpdb;
 
 		$index_table = Migrator::table( 'index' );
 
 		$groups = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $column is only ever called internally with the hardcoded literals 'title' or 'description_hash' (see detect_site_wide_duplicates()), never user input; $index_table is from Migrator::table(); custom plugin table, no core API exists.
-			"SELECT {$column} AS value, GROUP_CONCAT(object_id) AS ids, GROUP_CONCAT(object_type) AS types FROM {$index_table} WHERE {$column} IS NOT NULL AND {$column} != '' GROUP BY {$column} HAVING COUNT(*) > 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $column is a hardcoded literal ('title'/'description_hash'), $index_table is from Migrator::table(), neither is user input.
+			"SELECT i.{$column} AS value, GROUP_CONCAT(i.object_id) AS ids, GROUP_CONCAT(i.object_type) AS types FROM {$index_table} i INNER JOIN {$wpdb->posts} p ON p.ID = i.object_id AND p.post_status = 'publish' WHERE i.{$column} IS NOT NULL AND i.{$column} != '' GROUP BY i.{$column} HAVING COUNT(*) > 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $column is a hardcoded literal ('title'/'description_hash'), $index_table is from Migrator::table(), neither is user input. Only currently published posts take part in duplicate groups.
 			ARRAY_A
 		);
 
@@ -508,7 +891,21 @@ final class SiteAuditor {
 				if ( ! $post ) {
 					continue;
 				}
-				$issues[] = $this->issue( $post, $issue_type, 'on_page', 'medium', $title, $description );
+
+				// Evidence: which other pages share the value.
+				$shared = array();
+				foreach ( array_slice( array_diff( $ids, array( (string) $object_id ) ), 0, 5 ) as $other_id ) {
+					$shared[] = array(
+						'id'    => (int) $other_id,
+						'title' => get_the_title( (int) $other_id ),
+					);
+				}
+
+				$issue = $this->issue( $post, $issue_type, 'on_page', 'medium', $title, $description, array( 'shared_with' => $shared ) );
+				if ( isset( $dismissed[ $post->post_type . ':' . $post->ID . ':' . $issue_type ] ) ) {
+					$issue['status'] = 'dismissed';
+				}
+				$issues[] = $issue;
 			}
 		}
 
@@ -620,35 +1017,163 @@ final class SiteAuditor {
 	}
 
 	public function count_open_issues(): int {
-		global $wpdb;
-
-		$table = Migrator::table( 'issues' );
-
-		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists; caching is a possible future optimization.
-			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
-				'open'
-			)
-		);
+		return $this->count_issues();
 	}
 
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
 	public function get_open_issues( int $limit = 50, int $offset = 0 ): array {
+		return $this->query_issues( array( 'limit' => $limit, 'offset' => $offset ) );
+	}
+
+	public const ISSUE_STATUSES   = array( 'open', 'dismissed', 'resolved' );
+	public const ISSUE_SEVERITIES = array( 'high', 'medium', 'low' );
+	public const ISSUE_CATEGORIES = array( 'technical', 'on_page', 'content', 'schema', 'images' );
+
+	/**
+	 * Build the WHERE clause shared by query_issues() and count_issues().
+	 *
+	 * @param array{status?:string,severity?:string,category?:string,search?:string} $args
+	 *
+	 * @return array{0:string,1:array<int,string>} SQL fragment and its prepare() arguments.
+	 */
+	private function issue_filter( array $args ): array {
 		global $wpdb;
 
-		$table = Migrator::table( 'issues' );
+		$status = $args['status'] ?? 'open';
+		$where  = array();
+		$params = array();
 
-		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists; caching is a possible future optimization.
-			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE status = 'open' ORDER BY FIELD(severity,'high','medium','low'), detected_at DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
-				$limit,
-				$offset
+		if ( 'all' !== $status ) {
+			$where[]  = 'i.status = %s';
+			$params[] = in_array( $status, self::ISSUE_STATUSES, true ) ? $status : 'open';
+		}
+
+		if ( ! empty( $args['severity'] ) && in_array( $args['severity'], self::ISSUE_SEVERITIES, true ) ) {
+			$where[]  = 'i.severity = %s';
+			$params[] = $args['severity'];
+		}
+
+		if ( ! empty( $args['category'] ) && in_array( $args['category'], self::ISSUE_CATEGORIES, true ) ) {
+			$where[]  = 'i.category = %s';
+			$params[] = $args['category'];
+		}
+
+		$search = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
+		if ( '' !== $search ) {
+			$like     = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[]  = '( i.title LIKE %s OR i.description LIKE %s OR p.post_title LIKE %s )';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+		}
+
+		return array( empty( $where ) ? '1=1' : implode( ' AND ', $where ), $params );
+	}
+
+	/**
+	 * Filtered, paginated findings (default: open ones).
+	 *
+	 * @param array{status?:string,severity?:string,category?:string,search?:string,limit?:int,offset?:int} $args
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function query_issues( array $args = array() ): array {
+		global $wpdb;
+
+		$table                 = Migrator::table( 'issues' );
+		list( $where, $params ) = $this->issue_filter( $args );
+		$params[]              = max( 1, min( 200, (int) ( $args['limit'] ?? 50 ) ) );
+		$params[]              = max( 0, (int) ( $args['offset'] ?? 0 ) );
+
+		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(); $where is built only from fixed column fragments with %s placeholders in issue_filter().
+			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholder count equals the spread $params (fixed filter fragments plus LIMIT/OFFSET); the count is dynamic.
+				"SELECT i.* FROM {$table} i LEFT JOIN {$wpdb->posts} p ON p.ID = i.object_id WHERE {$where} ORDER BY FIELD(i.severity,'high','medium','low'), i.detected_at DESC, i.id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $table is from Migrator::table(); $where is fixed fragments with placeholders matching the spread $params (the count is dynamic).
+				...$params
 			),
 			ARRAY_A
 		);
 
 		return (array) $rows;
+	}
+
+	/**
+	 * @param array{status?:string,severity?:string,category?:string,search?:string} $args
+	 */
+	public function count_issues( array $args = array() ): int {
+		global $wpdb;
+
+		$table                 = Migrator::table( 'issues' );
+		list( $where, $params ) = $this->issue_filter( $args );
+
+		$sql = "SELECT COUNT(*) FROM {$table} i LEFT JOIN {$wpdb->posts} p ON p.ID = i.object_id WHERE {$where}"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(); $where is fixed fragments with placeholders.
+
+		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared -- $sql is built from fixed fragments; arguments are bound via prepare() when present.
+			empty( $params ) ? $sql : $wpdb->prepare( $sql, ...$params ) // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		);
+	}
+
+	/**
+	 * Manually dismiss or reopen a finding. 'resolved' is reserved for fixes
+	 * actually applied. A dismissal survives rescans.
+	 */
+	public function set_issue_status( int $issue_id, string $status ): bool {
+		global $wpdb;
+
+		if ( ! in_array( $status, array( 'open', 'dismissed' ), true ) ) {
+			return false;
+		}
+
+		$updated = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
+			Migrator::table( 'issues' ),
+			array(
+				'status'      => $status,
+				'resolved_at' => null,
+			),
+			array( 'id' => $issue_id ),
+			array( '%s', null ),
+			array( '%d' )
+		);
+
+		return false !== $updated;
+	}
+
+	/**
+	 * Most recent scans, newest first.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function get_scan_history( int $limit = 10 ): array {
+		global $wpdb;
+
+		$table = Migrator::table( 'scans' );
+
+		return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists.
+			$wpdb->prepare(
+				"SELECT id, scan_type, status, total_items, processed_items, results_summary, triggered_by, started_at, finished_at FROM {$table} ORDER BY id DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
+				max( 1, min( 50, $limit ) )
+			),
+			ARRAY_A
+		);
+	}
+
+	/**
+	 * Most recent activity log entries, newest first.
+	 *
+	 * @return array<int,array<string,mixed>>
+	 */
+	public function get_recent_activity( int $limit = 10 ): array {
+		global $wpdb;
+
+		$table = Migrator::table( 'activity' );
+
+		return (array) $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists.
+			$wpdb->prepare(
+				"SELECT event_type, description, user_id, created_at FROM {$table} ORDER BY id DESC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
+				max( 1, min( 50, $limit ) )
+			),
+			ARRAY_A
+		);
 	}
 }

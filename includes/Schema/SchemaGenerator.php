@@ -97,16 +97,29 @@ final class SchemaGenerator implements Registrable {
 	 * @return array<int,array<string,mixed>>
 	 */
 	private function build_graph_for_post( int $post_id ): array {
+		$graph    = null;
 		$override = (string) $this->repository->get( $post_id, 'schema_json' );
 
 		if ( '' !== $override ) {
 			$decoded = json_decode( $override, true );
 			if ( is_array( $decoded ) ) {
-				return $this->normalize_graph( $decoded );
+				$graph = $this->normalize_graph( $decoded );
 			}
 		}
 
-		return $this->build_default_graph( $post_id );
+		if ( null === $graph ) {
+			$graph = $this->build_default_graph( $post_id );
+		}
+
+		/**
+		 * Filters the schema @graph before output — for the default graph and
+		 * for a per-post override alike. Third-party extensions use this to
+		 * inject advanced schema types (Product, Event, LocalBusiness…).
+		 *
+		 * @param array<int,array<string,mixed>> $graph
+		 * @param int                             $post_id
+		 */
+		return (array) apply_filters( 'scvx/schema_graph', $graph, $post_id );
 	}
 
 	/**
@@ -152,6 +165,15 @@ final class SchemaGenerator implements Registrable {
 			);
 		}
 
+		$website = array(
+			'@type'      => 'WebSite',
+			'@id'        => home_url( '/#website' ),
+			'url'        => home_url( '/' ),
+			'name'       => get_bloginfo( 'name' ),
+			'inLanguage' => get_bloginfo( 'language' ),
+			'publisher'  => array( '@id' => home_url( '/#organization' ) ),
+		);
+
 		$webpage = array(
 			'@type'    => 'WebPage',
 			'@id'      => $url . '#webpage',
@@ -161,7 +183,7 @@ final class SchemaGenerator implements Registrable {
 			'inLanguage' => get_bloginfo( 'language' ),
 		);
 
-		$graph = array( $organization, $webpage );
+		$graph = array( $organization, $website, $webpage );
 
 		if ( 'post' === $post->post_type || post_type_supports( $post->post_type, 'excerpt' ) ) {
 			$article_type = 'post' === $post->post_type ? 'BlogPosting' : 'Article';
@@ -223,14 +245,6 @@ final class SchemaGenerator implements Registrable {
 			}
 		}
 
-		/**
-		 * Filters the default schema @graph before output. Third-party
-		 * extensions use this to inject advanced schema types (Product,
-		 * Event, LocalBusiness…).
-		 *
-		 * @param array<int,array<string,mixed>> $graph
-		 * @param int                             $post_id
-		 */
-		return (array) apply_filters( 'scvx/schema_graph', $graph, $post_id );
+		return $graph;
 	}
 }

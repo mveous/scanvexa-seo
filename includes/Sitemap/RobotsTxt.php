@@ -41,10 +41,13 @@ final class RobotsTxt implements Registrable {
 			return $output;
 		}
 
-		if ( false !== strpos( $output, 'Sitemap:' ) ) {
+		$url = home_url( '/sitemap.xml' );
+
+		// Core already advertises wp-sitemap.xml; add ours unless it is listed.
+		if ( false !== strpos( $output, $url ) ) {
 			return $output;
 		}
 
-		return rtrim( $output ) . "\n\nSitemap: " . home_url( '/sitemap.xml' ) . "\n";
+		return rtrim( $output ) . "\n\nSitemap: " . $url . "\n";
 	}
 }

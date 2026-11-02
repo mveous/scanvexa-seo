@@ -27,3 +27,8 @@ node_modules/
 .git*
 .editorconfig
 *.md
+
+# Dev-only: never ship in a release build.
+/tests/
+/docs/
+/.claude/

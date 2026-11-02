@@ -69,7 +69,11 @@ final class MetaboxManager implements Registrable {
 				array( $this, 'render_classic_metabox' ),
 				$post_type,
 				'normal',
-				'high'
+				'high',
+				// Classic editor only: the block editor has its own sidebar
+				// panel for the same meta, and rendering both would let the
+				// metabox's stale form values overwrite sidebar edits on save.
+				array( '__back_compat_meta_box' => true )
 			);
 		}
 	}
@@ -101,6 +105,8 @@ final class MetaboxManager implements Registrable {
 			</p>
 			<p>
 				<label>
+					<?php // Unchecked checkboxes are not submitted; the hidden 0 lets an unchecked box clear a previously saved noindex. ?>
+					<input type="hidden" name="ai_seo[robots_noindex]" value="0" />
 					<input type="checkbox" name="ai_seo[robots_noindex]" value="1" <?php checked( ! empty( $data['robots_noindex'] ) ); ?> />
 					<?php esc_html_e( 'Discourage search engines from indexing this content (noindex)', 'scanvexa-seo' ); ?>
 				</label>

@@ -22,6 +22,14 @@ final class PromptManager {
 
 	private const PROMPT_VERSION = '1';
 
+	/*
+	 * max_tokens is an upper bound, not a target: the length of each answer is set
+	 * by the prompt and re-validated/capped by the generators. The bounds are
+	 * generous because "thinking" models (e.g. Gemini 2.5) spend part of the same
+	 * budget on hidden reasoning; with a tiny limit they return nothing, or a
+	 * sentence cut off after two words.
+	 */
+
 	/**
 	 * @return array{system:string,user:string,options:array<string,mixed>}
 	 */
@@ -37,7 +45,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.5,
-				'max_tokens'  => 60,
+				'max_tokens'  => 1024,
 				'json'        => false,
 			),
 		);
@@ -58,7 +66,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.5,
-				'max_tokens'  => 120,
+				'max_tokens'  => 1024,
 				'json'        => false,
 			),
 		);
@@ -89,7 +97,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.3,
-				'max_tokens'  => 60,
+				'max_tokens'  => 512,
 				'json'        => false,
 			),
 		);
@@ -110,7 +118,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.4,
-				'max_tokens'  => 500,
+				'max_tokens'  => 2048,
 				'json'        => true,
 			),
 		);
@@ -136,7 +144,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.2,
-				'max_tokens'  => 700,
+				'max_tokens'  => 4096,
 				'json'        => true,
 			),
 		);
@@ -157,7 +165,7 @@ final class PromptManager {
 			'user'    => $user,
 			'options' => array(
 				'temperature' => 0.3,
-				'max_tokens'  => 700,
+				'max_tokens'  => 4096,
 				'json'        => true,
 			),
 		);

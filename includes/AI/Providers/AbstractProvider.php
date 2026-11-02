@@ -197,10 +197,31 @@ abstract class AbstractProvider implements AIProviderInterface {
 
 			$result = $prompt->generateTextResult();
 		} catch ( \Throwable $e ) {
+			// Some providers return a candidate with no text at all when the model
+			// used its entire output budget thinking.
+			if ( false !== strpos( $e->getMessage(), 'content.parts' ) ) {
+				return new \WP_Error(
+					'scvx_ai_truncated',
+					__( 'The AI model returned no text, usually because it used its whole output budget on internal reasoning. Try again, or choose a different model in Settings.', 'scanvexa-seo' ),
+					array( 'status' => 422 )
+				);
+			}
+
 			return new \WP_Error(
 				'scvx_ai_client_error',
 				$e->getMessage(),
 				array( 'status' => self::guess_error_status( $e->getMessage() ) )
+			);
+		}
+
+		// A reply cut off by the token limit is not a finished answer: refuse it
+		// rather than let a fragment be saved as a title or description.
+		$candidates = $result->getCandidates();
+		if ( ! empty( $candidates ) && 'length' === (string) $candidates[0]->getFinishReason() ) {
+			return new \WP_Error(
+				'scvx_ai_truncated',
+				__( 'The AI response was cut off before it finished (the model hit its output limit). Try again, or choose a different model in Settings.', 'scanvexa-seo' ),
+				array( 'status' => 422 )
 			);
 		}
 

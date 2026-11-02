@@ -21,6 +21,7 @@ namespace Scvx\AI;
 use Scvx\AI\Providers\AnthropicProvider;
 use Scvx\AI\Providers\GeminiProvider;
 use Scvx\AI\Providers\OpenAIProvider;
+use Scvx\Security\Encryption;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -28,10 +29,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class AIProviderManager {
 
+	/** Encrypted, non-autoloaded API key store (connector id => ciphertext). */
+	public const CREDENTIALS_OPTION = 'scvx_ai_credentials';
+
+	/** Plaintext store used by releases up to 1.0.3; read only to migrate. */
+	private const LEGACY_CREDENTIALS_OPTION = 'wp_ai_client_provider_credentials';
+
 	/** @var array<string,class-string<AIProviderInterface>> */
 	private array $providers = array();
 
-	public function __construct() {
+	private ?UsageTracker $usage;
+
+	/**
+	 * @param UsageTracker|null $usage When given, generate() enforces the
+	 *                                 configured monthly request limit for every caller.
+	 */
+	public function __construct( ?UsageTracker $usage = null ) {
+		$this->usage = $usage;
+
 		$this->register_provider( 'openai', OpenAIProvider::class );
 		$this->register_provider( 'gemini', GeminiProvider::class );
 		$this->register_provider( 'anthropic', AnthropicProvider::class );
@@ -131,7 +146,9 @@ final class AIProviderManager {
 			return $valid;
 		}
 
-		$this->persist_api_key( $provider_id, $api_key );
+		if ( ! $this->persist_api_key( $provider_id, $api_key ) ) {
+			return new \WP_Error( 'scvx_encrypt_failed', __( 'The API key could not be stored securely (encryption is unavailable on this server).', 'scanvexa-seo' ) );
+		}
 
 		return true;
 	}
@@ -139,10 +156,13 @@ final class AIProviderManager {
 	public function delete_api_key( string $provider_id ): void {
 		$connector_id = self::connector_id( $provider_id );
 
-		$creds = get_option( 'wp_ai_client_provider_credentials', array() );
-		if ( isset( $creds[ $connector_id ] ) ) {
-			unset( $creds[ $connector_id ] );
-			update_option( 'wp_ai_client_provider_credentials', $creds );
+		foreach ( array( self::CREDENTIALS_OPTION, self::LEGACY_CREDENTIALS_OPTION ) as $option ) {
+			$creds = get_option( $option, array() );
+
+			if ( is_array( $creds ) && isset( $creds[ $connector_id ] ) ) {
+				unset( $creds[ $connector_id ] );
+				update_option( $option, $creds, false );
+			}
 		}
 	}
 
@@ -170,28 +190,71 @@ final class AIProviderManager {
 	}
 
 	/**
-	 * Store a provider's API key in this plugin's own option, keyed by the
-	 * AI Client SDK's provider id so the bundled adapters in
-	 * includes/AI/Providers can look it up directly. This is always a
-	 * plugin-private store — it never touches WordPress core's native AI
-	 * Client connector options, even when core provides that SDK natively.
+	 * Store a provider's API key, encrypted at rest (AES-256-GCM, see
+	 * Security\Encryption), in this plugin's own non-autoloaded option keyed
+	 * by the AI Client SDK's provider id. This is always a plugin-private
+	 * store — it never touches WordPress core's native AI Client connector
+	 * options, even when core provides that SDK natively.
+	 *
+	 * @return bool False if the key could not be encrypted (nothing is stored).
 	 */
-	private function persist_api_key( string $provider_id, string $api_key ): void {
+	private function persist_api_key( string $provider_id, string $api_key ): bool {
 		$connector_id = self::connector_id( $provider_id );
-		$api_key      = sanitize_text_field( $api_key );
+		$encrypted    = Encryption::encrypt( sanitize_text_field( $api_key ) );
 
-		$creds                  = get_option( 'wp_ai_client_provider_credentials', array() );
-		$creds[ $connector_id ] = $api_key;
-		update_option( 'wp_ai_client_provider_credentials', $creds );
+		if ( '' === $encrypted ) {
+			return false;
+		}
+
+		$creds = get_option( self::CREDENTIALS_OPTION, array() );
+		$creds = is_array( $creds ) ? $creds : array();
+
+		$creds[ $connector_id ] = $encrypted;
+		update_option( self::CREDENTIALS_OPTION, $creds, false );
+
+		return true;
 	}
 
+	/**
+	 * The decrypted key, or null if none is stored or it can no longer be
+	 * decrypted (e.g. the site's auth salts were rotated — the user simply
+	 * re-enters the key).
+	 *
+	 * Keys saved by releases up to 1.0.3 were plaintext in the
+	 * `wp_ai_client_provider_credentials` option; the first read migrates
+	 * such a key into the encrypted store and scrubs the plaintext copy.
+	 */
 	private function get_api_key( string $provider_id ): ?string {
 		$connector_id = self::connector_id( $provider_id );
 
-		$creds = get_option( 'wp_ai_client_provider_credentials', array() );
-		$key   = isset( $creds[ $connector_id ] ) ? (string) $creds[ $connector_id ] : '';
+		$creds  = get_option( self::CREDENTIALS_OPTION, array() );
+		$stored = is_array( $creds ) && isset( $creds[ $connector_id ] ) ? (string) $creds[ $connector_id ] : '';
 
-		return '' === $key ? null : $key;
+		if ( '' !== $stored ) {
+			$key = Encryption::decrypt( $stored );
+
+			return null === $key || '' === $key ? null : $key;
+		}
+
+		return $this->migrate_legacy_api_key( $provider_id, $connector_id );
+	}
+
+	private function migrate_legacy_api_key( string $provider_id, string $connector_id ): ?string {
+		$legacy = get_option( self::LEGACY_CREDENTIALS_OPTION, array() );
+		$key    = is_array( $legacy ) && isset( $legacy[ $connector_id ] ) ? (string) $legacy[ $connector_id ] : '';
+
+		if ( '' === $key ) {
+			return null;
+		}
+
+		// Only scrub the plaintext copy once the encrypted copy is stored; if
+		// encryption is unavailable the key keeps working from the old location.
+		if ( $this->persist_api_key( $provider_id, $key ) ) {
+			unset( $legacy[ $connector_id ] );
+			update_option( self::LEGACY_CREDENTIALS_OPTION, $legacy, false );
+		}
+
+		return $key;
 	}
 
 	/**
@@ -247,6 +310,16 @@ final class AIProviderManager {
 
 		if ( '' === $provider_id ) {
 			return new \WP_Error( 'scvx_no_provider', __( 'No AI provider is configured. Add an API key in AI SEO → Settings → AI Providers.', 'scanvexa-seo' ) );
+		}
+
+		// Enforced here, not only in the content generators, so any caller of this
+		// single entry point (including add-ons) is subject to the monthly limit.
+		if ( null !== $this->usage ) {
+			$allowed = $this->usage->can_make_request();
+
+			if ( is_wp_error( $allowed ) ) {
+				return $allowed;
+			}
 		}
 
 		$api_key = $this->get_api_key( $provider_id );

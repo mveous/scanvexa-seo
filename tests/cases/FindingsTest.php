@@ -1,0 +1,187 @@
+<?php
+/**
+ * Content scanner accuracy, finding metadata, filters, dismissal across
+ * rescans, and the scan schedule.
+ */
+
+use Scvx\Admin\Settings;
+use Scvx\Content\Analyzer\ContentScanner;
+use Scvx\Cron\Scheduler;
+use Scvx\SEO\Audit\SiteAuditor;
+use Scvx\SEO\Metadata\MetaRepository;
+
+function scvx_call_private( object $obj, string $method, ...$args ) {
+	$ref = new ReflectionMethod( $obj, $method );
+	$ref->setAccessible( true );
+	return $ref->invoke( $obj, ...$args );
+}
+
+scvx_test(
+	'Scanner: headings come back in document order with the right levels',
+	function () {
+		$r = ( new ContentScanner() )->analyze( '<h2>A</h2><h4>B</h4><h1>C</h1><h3>D</h3>' );
+		assert_same( array( 2, 4, 1, 3 ), array_column( $r['headings'], 'level' ) );
+		assert_same( array( 'A', 'B', 'C', 'D' ), array_column( $r['headings'], 'text' ) );
+	}
+);
+
+scvx_test(
+	'Scanner: internal vs external links are decided by host, not substring',
+	function () {
+		$html = '<a href="/about">rel</a>'
+			. '<a href="page/">rel2</a>'
+			. '<a href="http://example.test/x">home abs</a>'
+			. '<a href="//other.example/x">proto-relative</a>'
+			. '<a href="https://evil.example/?u=http://example.test">tricky</a>'
+			. '<a href="https://good.example/">ext</a>';
+		$r    = ( new ContentScanner() )->analyze( $html );
+		$by   = array_column( $r['links'], 'internal', 'href' );
+
+		assert_same( true, $by['/about'] );
+		assert_same( true, $by['page/'] );
+		assert_same( true, $by['http://example.test/x'] );
+		assert_same( false, $by['//other.example/x'], 'protocol-relative link to another host is external' );
+		assert_same( false, $by['https://evil.example/?u=http://example.test'], 'home URL inside a query string does not make it internal' );
+		assert_same( false, $by['https://good.example/'] );
+	}
+);
+
+scvx_test(
+	'Scanner: mailto/tel/javascript/anchors are not links; schemes and image links are recorded',
+	function () {
+		$html = '<a href="mailto:a@b.test">m</a><a href="tel:123">t</a><a href="javascript:void(0)">j</a><a href="#top">anchor</a>'
+			. '<a href="http://insecure.example/">plain</a><a href="https://secure.example/"><img src="x.jpg" alt="logo"></a><a href="/empty"></a>';
+		$r    = ( new ContentScanner() )->analyze( $html );
+		$by   = array();
+		foreach ( $r['links'] as $l ) {
+			$by[ $l['href'] ] = $l;
+		}
+
+		assert_same( 3, count( $r['links'] ), 'only the 3 real links remain' );
+		assert_same( 'http', $by['http://insecure.example/']['scheme'] );
+		assert_same( 'https', $by['https://secure.example/']['scheme'] );
+		assert_same( true, $by['https://secure.example/']['has_image'] );
+		assert_same( '', $by['/empty']['text'] );
+		assert_same( false, $by['/empty']['has_image'] );
+	}
+);
+
+scvx_test(
+	'Findings: heading_jumps reports skipped levels only',
+	function () {
+		$a  = new SiteAuditor( new MetaRepository() );
+		$ok = array( array( 'level' => 2, 'text' => 'a' ), array( 'level' => 3, 'text' => 'b' ), array( 'level' => 2, 'text' => 'c' ), array( 'level' => 4, 'text' => 'd' ) );
+		$j  = scvx_call_private( $a, 'heading_jumps', $ok );
+		assert_same( 1, count( $j ) );
+		assert_contains( 'H2', $j[0] );
+		assert_contains( 'H4', $j[0] );
+		assert_same( array(), scvx_call_private( $a, 'heading_jumps', array( array( 'level' => 1, 'text' => 'x' ), array( 'level' => 2, 'text' => 'y' ) ) ) );
+		assert_same( array(), scvx_call_private( $a, 'heading_jumps', array() ) );
+	}
+);
+
+scvx_test(
+	'Findings: every issue type carries a recommendation, a confidence and its limitations',
+	function () {
+		$a     = new SiteAuditor( new MetaRepository() );
+		$post  = scvx_make_post( 1 );
+		$guide = scvx_call_private( $a, 'issue_guide' );
+
+		foreach ( array_keys( $guide ) as $type ) {
+			$row  = scvx_call_private( $a, 'issue', $post, $type, 'on_page', 'low', 't', 'd' );
+			$meta = json_decode( $row['meta'], true );
+			assert_true( '' !== $meta['recommendation'], "{$type}: recommendation" );
+			assert_true( in_array( $meta['confidence'], array( 'high', 'medium', 'low' ), true ), "{$type}: confidence" );
+			assert_true( '' !== $meta['limitations'], "{$type}: limitations" );
+			assert_same( 'open', $row['status'] );
+		}
+		assert_true( count( $guide ) >= 13 );
+		assert_same( 'medium', $guide['missing_h1']['confidence'], 'theme-dependent check is not presented as certain' );
+	}
+);
+
+scvx_test(
+	'Findings: unknown issue types still work (no guide)',
+	function () {
+		$a   = new SiteAuditor( new MetaRepository() );
+		$row = scvx_call_private( $a, 'issue', scvx_make_post( 1 ), 'custom_pro_type', 'on_page', 'low', 't', 'd', array( 'x' => 1 ) );
+		assert_same( array( 'x' => 1 ), json_decode( $row['meta'], true ) );
+	}
+);
+
+scvx_test(
+	'Filters: whitelisted values only; status=all drops the status clause; search binds LIKE params',
+	function () {
+		$a = new SiteAuditor( new MetaRepository() );
+
+		list( $where, $params ) = scvx_call_private( $a, 'issue_filter', array() );
+		assert_same( 'i.status = %s', $where );
+		assert_same( array( 'open' ), $params );
+
+		list( $where, $params ) = scvx_call_private( $a, 'issue_filter', array( 'status' => 'all', 'severity' => 'high; DROP TABLE x', 'category' => 'nope' ) );
+		assert_same( '1=1', $where, 'invalid severity/category are ignored, not interpolated' );
+		assert_same( array(), $params );
+
+		list( $where, $params ) = scvx_call_private( $a, 'issue_filter', array( 'status' => 'dismissed', 'severity' => 'low', 'category' => 'images', 'search' => '50% off_' ) );
+		assert_same( array( 'dismissed', 'low', 'images', '%50\\% off\\_%', '%50\\% off\\_%', '%50\\% off\\_%' ), $params );
+		assert_contains( 'i.status = %s AND i.severity = %s AND i.category = %s', $where );
+		assert_contains( 'p.post_title LIKE %s', $where );
+		assert_true( false === strpos( $where, 'DROP' ) );
+	}
+);
+
+scvx_test(
+	'Status: only open/dismissed can be set manually (resolved is reserved for applied fixes)',
+	function () {
+		$a = new SiteAuditor( new MetaRepository() );
+		assert_same( false, $a->set_issue_status( 5, 'resolved' ) );
+		assert_same( false, $a->set_issue_status( 5, 'anything' ) );
+	}
+);
+
+scvx_test(
+	'Dismissal survives a rescan: a re-detected dismissed type stays dismissed, others stay open',
+	function () {
+		scvx_reset_options();
+		$post                           = scvx_make_post( 9 );
+		$GLOBALS['scvx_dismissed_types'] = array( 'missing_h1' );
+		$a                              = new SiteAuditor( new MetaRepository() );
+
+		$structure = array( 'headings' => array(), 'images' => array( array( 'src' => 'a.jpg', 'alt' => '', 'has_alt' => false ) ), 'links' => array(), 'word_count' => 500 );
+		scvx_call_private( $a, 'write_issues', $post, 'Title', 'Description', $structure, array() );
+
+		$status = array();
+		foreach ( $GLOBALS['scvx_wpdb_inserts'] as $ins ) {
+			$status[ $ins[1]['issue_type'] ] = $ins[1]['status'];
+		}
+		assert_same( 'dismissed', $status['missing_h1'] );
+		assert_same( 'open', $status['missing_alt'] );
+		assert_true( ! isset( $status['missing_description'] ), 'description present so not flagged' );
+	}
+);
+
+scvx_test(
+	'Schedule: daily / weekly / off',
+	function () {
+		scvx_reset_options();
+		$s = new Scheduler();
+		assert_same( DAY_IN_SECONDS, $s->rescan_interval(), 'default is daily' );
+		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'weekly' ) ) );
+		assert_same( WEEK_IN_SECONDS, $s->rescan_interval() );
+		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'manual' ) ) );
+		assert_same( null, $s->rescan_interval(), 'manual means no automatic scans' );
+		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'bogus' ) ) );
+		assert_same( DAY_IN_SECONDS, $s->rescan_interval(), 'unknown value falls back to daily' );
+	}
+);
+
+scvx_test(
+	'Settings: scan_frequency is whitelisted on save and defaults to daily',
+	function () {
+		$settings = new Settings();
+		assert_same( 'daily', Settings::defaults()['advanced']['scan_frequency'] );
+		assert_same( 'weekly', scvx_call_private( $settings, 'sanitize_advanced', array( 'scan_frequency' => 'weekly' ) )['scan_frequency'] );
+		assert_same( 'daily', scvx_call_private( $settings, 'sanitize_advanced', array( 'scan_frequency' => '<script>' ) )['scan_frequency'] );
+		assert_same( false, scvx_call_private( $settings, 'sanitize_advanced', array() )['remove_data_on_uninstall'] );
+	}
+);

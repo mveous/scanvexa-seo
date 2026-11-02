@@ -49,8 +49,12 @@ final class MetaRepository {
 	 * or array before it's allowed to be stored as a schema override.
 	 * Re-encoding (rather than storing the raw string) guarantees what
 	 * lands in the database is always syntactically valid JSON.
+	 *
+	 * Public (like sanitize_bool/sanitize_url_or_empty): these are registered
+	 * as register_post_meta() sanitize callbacks and invoked from
+	 * MetaboxManager, so they must be callable from outside this class.
 	 */
-	private function sanitize_schema_json( $value ): string {
+	public function sanitize_schema_json( $value ): string {
 		if ( is_array( $value ) ) {
 			$decoded = $value;
 		} else {
@@ -125,11 +129,11 @@ final class MetaRepository {
 		return in_array( $field, array( 'robots_noindex', 'robots_nofollow', 'robots_noarchive' ), true );
 	}
 
-	private function sanitize_bool( $value ): bool {
+	public function sanitize_bool( $value ): bool {
 		return (bool) $value;
 	}
 
-	private function sanitize_url_or_empty( $value ): string {
+	public function sanitize_url_or_empty( $value ): string {
 		$value = trim( (string) $value );
 
 		return '' === $value ? '' : esc_url_raw( $value );

@@ -66,9 +66,10 @@ if (version_compare(PHP_VERSION, SCVX_MIN_PHP, '<')) {
 // Autoloading.
 // -----------------------------------------------------------------------
 
-if (file_exists(SCVX_DIR . 'vendor/autoload.php')) {
-	require_once SCVX_DIR . 'vendor/autoload.php';
-}
+// The root vendor/ autoloader is intentionally not loaded: it only carries
+// dev tooling, and its generated platform check requires PHP 8.1+ which would
+// fatal on PHP 8.0 (the declared minimum). Scvx\ classes load via the
+// Autoloader below; the AI SDK is loaded explicitly by AI\AIClient.
 
 require_once SCVX_DIR . 'includes/Core/Autoloader.php';
 Core\Autoloader::register('Scvx\\', SCVX_DIR . 'includes/');

@@ -21,11 +21,11 @@ Bring Your Own Key (BYOK) to connect directly with leading AI providers—includ
 * **Bring Your Own Key (BYOK)**: Connect directly to OpenAI, Anthropic Claude, or Google Gemini. Your API keys are stored in your own WordPress database and are never sent anywhere except the AI provider you configure.
 * **Full-Site SEO Audits**: Automatically detect technical SEO problems, missing meta tags, broken structures, and content opportunities across your entire site.
 * **AI Meta Title & Description Generator**: Generate catchy, keyword-rich meta tags tailored to your content's topic and tone.
-* **Automated Image ALT Text**: Analyze images and generate descriptive, accessibility-compliant, and SEO-friendly ALT attributes.
-* **Rich Schema & Structured Data**: Built-in JSON-LD schema support for Articles, Organizations, WebSite, Breadcrumbs, FAQs, and more.
-* **XML Sitemaps**: Dynamic, fast, and search engine-compliant sitemaps for posts, pages, custom post types, and taxonomies.
+* **Image ALT Text Checks**: The site audit flags images that are missing ALT text. AI ALT-text suggestions (based on the image file name and surrounding page content) are available through the plugin's REST API.
+* **Rich Schema & Structured Data**: Built-in JSON-LD output for Organization, WebSite, WebPage, Article and Breadcrumbs, with an optional custom JSON-LD override per post. Developers can add more types with the `scvx/schema_graph` filter. Structured data does not guarantee rich results in search engines.
+* **XML Sitemaps**: Dynamic, fast, and search engine-compliant sitemaps for posts, pages, and public custom post types. Posts marked noindex are left out.
 * **Social Previews & Open Graph**: Full support for Open Graph and Twitter Card tags to ensure stunning previews across social networks.
-* **Real-time Cost & Token Tracker**: Keep complete visibility and control over your AI usage with request logs and estimated spend tracking.
+* **Real-time Cost & Token Tracker**: Keep complete visibility and control over your AI usage with request, token and estimated-spend totals and an optional monthly request limit.
 * **Privacy & Control First**: Your content is only sent to the AI provider you configure when you request generation. No unexpected background data leaks.
 
 == Installation ==
@@ -45,16 +45,16 @@ Basic SEO features like XML Sitemaps, Schema generation, and standard metadata w
 Your API keys are stored in a plugin-private option in your own WordPress database, never in plaintext in the page source, and are only ever transmitted to the official AI provider endpoint you configure — never to us or any other third party.
 
 = Which AI models are supported? =
-Scanvexa SEO — AI Website Analyzer supports models from OpenAI (such as GPT-4o and GPT-4o-mini), Anthropic (Claude 3.5 Sonnet and Haiku), and Google Gemini (Gemini 1.5 Pro and Flash).
+Scanvexa SEO — AI Website Analyzer supports OpenAI, Anthropic and Google Gemini. After you save a valid key, the list of models available to that key is fetched live from the provider, so you can choose any model your account offers. Cost estimates are only shown for models with a known price.
 
 = Does this plugin work with page builders? =
-Yes! Scanvexa SEO — AI Website Analyzer is compatible with the WordPress Block Editor (Gutenberg), Classic Editor, Elementor, and major page builders.
+SEO fields are available in the WordPress Block Editor (sidebar panel) and the Classic Editor (meta box). The audit and content analysis work from each page's rendered content, so results for content built with page builders depend on how the builder stores that content.
 
 == External services ==
 
 This plugin is Bring-Your-Own-Key (BYOK): it does not call any AI service on its own, and never in the background. A request is sent only when you explicitly click an AI generation action (title, meta description, ALT text, keyword suggestions, or schema markup) in the editor or dashboard, for the one piece of content you're acting on, to whichever provider you have connected and selected as active. No request is ever made without that click.
 
-What is sent: the relevant content for the feature you triggered (e.g. the post title, excerpt/content, and permalink for a meta description request, or the image for ALT text) and the plugin's instructions to the AI model. No content is sent for posts you are not actively generating for.
+What is sent: the relevant content for the feature you triggered (e.g. the post title, excerpt/content, and permalink for a meta description request, or the image file name and page context for ALT text) and the plugin's instructions to the AI model. No content is sent for posts you are not actively generating for.
 
 This plugin supports three providers; only the one(s) you add a key for are ever contacted:
 

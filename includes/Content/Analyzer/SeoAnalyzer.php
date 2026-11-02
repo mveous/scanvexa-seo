@@ -26,13 +26,16 @@ final class SeoAnalyzer {
 	}
 
 	/**
+	 * @param string|null              $html      Pre-rendered post HTML, if the caller has it.
+	 * @param array<string,mixed>|null $structure Pre-parsed ContentScanner result for $html.
+	 *
 	 * @return array{
 	 *     score:int,
 	 *     breakdown: array<string,int>,
 	 *     checks: array<int,array{id:string,status:string,message:string}>
 	 * }
 	 */
-	public function analyze_post( int $post_id ): array {
+	public function analyze_post( int $post_id, ?string $html = null, ?array $structure = null ): array {
 		$post = get_post( $post_id );
 
 		if ( ! $post ) {
@@ -51,8 +54,10 @@ final class SeoAnalyzer {
 		$description = $repository ? (string) $repository->get( $post_id, 'description' ) : '';
 		$keyword     = $repository ? (string) $repository->get( $post_id, 'focus_keyword' ) : '';
 
-		$html      = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking WordPress core's own filter, not defining a new hook.
-		$structure = $this->scanner->analyze( $html );
+		// Callers that already rendered/parsed the post (the site auditor) pass
+		// $html/$structure in to avoid doing that work twice.
+		$html      = $html ?? apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking WordPress core's own filter, not defining a new hook.
+		$structure = $structure ?? $this->scanner->analyze( $html );
 
 		$checks     = array();
 		$breakdown  = array();

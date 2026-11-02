@@ -68,6 +68,7 @@ final class Settings implements Registrable {
 			),
 			'advanced' => array(
 				'remove_data_on_uninstall' => false,
+				'scan_frequency'           => 'daily',
 			),
 			'compatibility' => array(
 				'control_titles'    => true,
@@ -306,8 +307,11 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_advanced( array $raw ): array {
+		$frequency = $raw['scan_frequency'] ?? 'daily';
+
 		return array(
 			'remove_data_on_uninstall' => ! empty( $raw['remove_data_on_uninstall'] ),
+			'scan_frequency'           => in_array( $frequency, array( 'daily', 'weekly', 'manual' ), true ) ? $frequency : 'daily',
 		);
 	}
 

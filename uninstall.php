@@ -45,6 +45,11 @@ $scvx_options = array(
 	'scvx_db_version',
 	'scvx_activated_at',
 	'scvx_flush_rewrite',
+	'scvx_ai_credentials',
+	'scvx_scan_queue',
+	'scvx_scan_accumulator',
+	'scvx_current_scan_id',
+	'scvx_last_scan_summary',
 );
 
 foreach ( $scvx_options as $scvx_option ) {

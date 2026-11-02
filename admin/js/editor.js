@@ -12,7 +12,8 @@
 	var useState         = wp.element.useState;
 	var useEffect         = wp.element.useEffect;
 	var registerPlugin   = wp.plugins.registerPlugin;
-	var PluginDocumentSettingPanel = wp.editPost.PluginDocumentSettingPanel;
+	// wp.editPost's copy is deprecated since WP 6.6; prefer wp.editor's, fall back for older cores.
+	var PluginDocumentSettingPanel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || wp.editPost.PluginDocumentSettingPanel;
 	var TextControl       = wp.components.TextControl;
 	var TextareaControl   = wp.components.TextareaControl;
 	var ToggleControl     = wp.components.ToggleControl;

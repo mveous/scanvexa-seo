@@ -71,7 +71,8 @@ final class Plugin {
 
 		/**
 		 * Fires once Scanvexa SEO — AI Website Analyzer's core services are registered.
-		 * Third-party extensions use this to register their own services.
+		 * Extensions use this to read core services via $plugin->get() and to hook
+	 * into the plugin's actions/filters; the container itself is read-only.
 		 *
 		 * @param Plugin $plugin
 		 */
@@ -99,7 +100,7 @@ final class Plugin {
 		AIClient::init();
 		$this->set( 'ai.usage', new UsageTracker() );
 		$this->set( 'ai.prompts', new PromptManager() );
-		$this->set( 'ai.providers', new AIProviderManager() );
+		$this->set( 'ai.providers', new AIProviderManager( $this->get( 'ai.usage' ) ) );
 
 		// SEO data layer.
 		$this->set( 'seo.meta_repository', new MetaRepository() );
@@ -117,8 +118,12 @@ final class Plugin {
 
 		$this->set( 'cron.scheduler', new Scheduler() );
 
+		// Settings is registered on every request: REST (is_admin() is false
+		// there) and cron-time consumers read it via get('admin.settings'), and
+		// its register() only attaches admin-post.php handlers.
+		$this->set( 'admin.settings', new Settings() );
+
 		if ( is_admin() ) {
-			$this->set( 'admin.settings', new Settings() );
 			$this->set( 'admin.menu', new Menu() );
 			$this->set( 'admin.assets', new Assets() );
 		}

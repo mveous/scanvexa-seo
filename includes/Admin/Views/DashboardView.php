@@ -73,6 +73,18 @@ final class DashboardView implements View {
 				</button>
 			</div>
 
+			<?php if ( $auditor && $auditor->is_scan_in_progress() ) : ?>
+				<p class="scvx-card__description">
+					<?php
+					printf(
+						/* translators: %s: number of pages still waiting to be scanned */
+						esc_html__( 'A scan is in progress: %s pages remaining. Results update when it finishes.', 'scanvexa-seo' ),
+						esc_html( number_format_i18n( $auditor->remaining_in_queue() ) )
+					);
+					?>
+				</p>
+			<?php endif; ?>
+
 			<div class="scvx-grid scvx-grid--categories">
 				<?php
 				$labels = array(
@@ -146,6 +158,92 @@ final class DashboardView implements View {
 				</div>
 			</div>
 
+			<?php
+			$history  = $auditor ? $auditor->get_scan_history( 5 ) : array();
+			$activity = $auditor ? $auditor->get_recent_activity( 5 ) : array();
+
+			$scan_status_labels = array(
+				'completed' => __( 'Completed', 'scanvexa-seo' ),
+				'running'   => __( 'Running', 'scanvexa-seo' ),
+				'abandoned' => __( 'Interrupted', 'scanvexa-seo' ),
+				'queued'    => __( 'Queued', 'scanvexa-seo' ),
+			);
+			?>
+			<div class="scvx-columns">
+				<div class="scvx-card">
+					<div class="scvx-card__header">
+						<h3 class="scvx-card__title"><?php esc_html_e( 'Recent scans', 'scanvexa-seo' ); ?></h3>
+					</div>
+					<?php if ( empty( $history ) ) : ?>
+						<p class="scvx-card__description"><?php esc_html_e( 'No scans have run yet.', 'scanvexa-seo' ); ?></p>
+					<?php else : ?>
+						<table class="widefat striped scvx-history-table">
+							<thead>
+								<tr>
+									<th scope="col"><?php esc_html_e( 'Started', 'scanvexa-seo' ); ?></th>
+									<th scope="col"><?php esc_html_e( 'Status', 'scanvexa-seo' ); ?></th>
+									<th scope="col"><?php esc_html_e( 'Pages', 'scanvexa-seo' ); ?></th>
+									<th scope="col"><?php esc_html_e( 'Failed', 'scanvexa-seo' ); ?></th>
+									<th scope="col"><?php esc_html_e( 'Trigger', 'scanvexa-seo' ); ?></th>
+								</tr>
+							</thead>
+							<tbody>
+								<?php foreach ( $history as $scan ) : ?>
+									<?php
+									$scan_summary = json_decode( (string) ( $scan['results_summary'] ?? '' ), true );
+									$scan_failed  = is_array( $scan_summary ) ? (int) ( $scan_summary['items_failed'] ?? 0 ) : 0;
+									$started_ts   = strtotime( (string) $scan['started_at'] . ' UTC' );
+									?>
+									<tr>
+										<td>
+											<span title="<?php echo esc_attr( (string) $scan['started_at'] . ' UTC' ); ?>">
+												<?php
+												printf(
+													/* translators: %s: human-readable time difference */
+													esc_html__( '%s ago', 'scanvexa-seo' ),
+													esc_html( human_time_diff( $started_ts ? $started_ts : time() ) )
+												);
+												?>
+											</span>
+										</td>
+										<td><?php echo esc_html( $scan_status_labels[ $scan['status'] ] ?? (string) $scan['status'] ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( (int) $scan['processed_items'] ) . ' / ' . number_format_i18n( (int) $scan['total_items'] ) ); ?></td>
+										<td><?php echo esc_html( number_format_i18n( $scan_failed ) ); ?></td>
+										<td><?php echo 'cron' === $scan['triggered_by'] ? esc_html__( 'Scheduled', 'scanvexa-seo' ) : esc_html__( 'Manual', 'scanvexa-seo' ); ?></td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
+					<?php endif; ?>
+				</div>
+
+				<div class="scvx-card">
+					<div class="scvx-card__header">
+						<h3 class="scvx-card__title"><?php esc_html_e( 'Recent activity', 'scanvexa-seo' ); ?></h3>
+					</div>
+					<?php if ( empty( $activity ) ) : ?>
+						<p class="scvx-card__description"><?php esc_html_e( 'No activity recorded yet.', 'scanvexa-seo' ); ?></p>
+					<?php else : ?>
+						<ul class="scvx-activity-list">
+							<?php foreach ( $activity as $entry ) : ?>
+								<?php $entry_ts = strtotime( (string) $entry['created_at'] . ' UTC' ); ?>
+								<li>
+									<?php echo esc_html( (string) $entry['description'] ); ?>
+									<span class="description">
+										<?php
+										printf(
+											/* translators: %s: human-readable time difference */
+											esc_html__( '%s ago', 'scanvexa-seo' ),
+											esc_html( human_time_diff( $entry_ts ? $entry_ts : time() ) )
+										);
+										?>
+									</span>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				</div>
+			</div>
 
 		</div>
 		<?php

@@ -67,11 +67,31 @@ final class Scheduler implements Registrable {
 			return;
 		}
 
+		$interval = $this->rescan_interval();
+		if ( null === $interval ) {
+			return; // Automatic scans are switched off; manual scans still work.
+		}
+
 		$summary      = $auditor->get_latest_summary();
 		$last_scan_at = $summary['last_scan_at'] ?? null;
 
-		if ( null === $last_scan_at || ( time() - strtotime( $last_scan_at ) ) >= self::RESCAN_INTERVAL ) {
+		if ( null === $last_scan_at || ( time() - strtotime( $last_scan_at . ' UTC' ) ) >= $interval ) {
 			$auditor->run_batch( 100 );
 		}
+	}
+
+	/**
+	 * Seconds between automatic scans per the "Automatic scans" setting, or
+	 * null when they are turned off.
+	 */
+	public function rescan_interval(): ?int {
+		$settings  = get_option( 'scvx_settings', array() );
+		$frequency = is_array( $settings ) ? (string) ( $settings['advanced']['scan_frequency'] ?? 'daily' ) : 'daily';
+
+		if ( 'manual' === $frequency ) {
+			return null;
+		}
+
+		return 'weekly' === $frequency ? WEEK_IN_SECONDS : self::RESCAN_INTERVAL;
 	}
 }

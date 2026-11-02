@@ -15,7 +15,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class HeaderPartial implements View {
 
-	public function __construct( private string $active_tab = 'dashboard' ) {}
+	/**
+	 * @param string $active_tab Which nav item to highlight.
+	 * @param bool   $keep_open  Leave the outer `.scvx-wrap` div open for the
+	 *                           caller to close. Used by the legacy include
+	 *                           shim (admin/views/partials/header.php) whose
+	 *                           consumers (e.g. the Pro add-on) close the
+	 *                           wrapper themselves.
+	 */
+	public function __construct( private string $active_tab = 'dashboard', private bool $keep_open = false ) {}
 
 	public function render(): void {
 		$active_tab = $this->active_tab;
@@ -40,7 +48,9 @@ final class HeaderPartial implements View {
 					<?php endforeach; ?>
 				</nav>
 			</div>
-		</div>
 		<?php
+		if ( ! $this->keep_open ) {
+			echo '</div>';
+		}
 	}
 }

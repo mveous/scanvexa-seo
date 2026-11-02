@@ -59,14 +59,15 @@ final class MetaOutput implements Registrable {
 		}
 
 		$custom = (string) $this->repository->get( $post_id, 'title' );
+		// A pre_get_document_title result bypasses core's own esc_html(), so escape here.
 		if ( '' !== $custom ) {
-			return $custom;
+			return esc_html( wp_strip_all_tags( $custom ) );
 		}
 
 		$settings  = get_option( Settings::OPTION, array() );
 		$separator = $settings['seo']['title_separator'] ?? '-';
 
-		return sprintf( '%s %s %s', get_the_title( $post_id ), $separator, get_bloginfo( 'name' ) );
+		return esc_html( wp_strip_all_tags( sprintf( '%s %s %s', get_the_title( $post_id ), $separator, get_bloginfo( 'name' ) ) ) );
 	}
 
 	/**
@@ -75,6 +76,12 @@ final class MetaOutput implements Registrable {
 	 * @return array<string,bool>
 	 */
 	public function filter_robots( array $robots ): array {
+		// Robots directives are page meta: if another SEO plugin has been given
+		// control of meta output, don't add a second set of directives.
+		if ( ! $this->controls( 'meta' ) ) {
+			return $robots;
+		}
+
 		$settings = get_option( Settings::OPTION, array() );
 		$seo      = $settings['seo'] ?? array();
 
@@ -207,8 +214,9 @@ final class MetaOutput implements Registrable {
 		}
 
 		$custom = (string) $this->repository->get( $post_id, 'description' );
+		// A pre_get_document_title result bypasses core's own esc_html(), so escape here.
 		if ( '' !== $custom ) {
-			return $custom;
+			return esc_html( wp_strip_all_tags( $custom ) );
 		}
 
 		$post = get_post( $post_id );

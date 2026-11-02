@@ -21,7 +21,7 @@ final class ContentScanner {
 	 *     paragraph_count:int,
 	 *     headings: array<int,array{level:int,text:string}>,
 	 *     images: array<int,array{src:string,alt:string,has_alt:bool}>,
-	 *     links: array<int,array{href:string,text:string,internal:bool}>
+	 *     links: array<int,array{href:string,text:string,internal:bool,scheme:string,has_image:bool}>
 	 * }
 	 */
 	public function analyze( string $html ): array {
@@ -53,16 +53,16 @@ final class ContentScanner {
 
 		$result['paragraph_count'] = $dom->getElementsByTagName( 'p' )->length;
 
-		foreach ( array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) as $level => $tag ) {
-			foreach ( $dom->getElementsByTagName( $tag ) as $node ) {
-				$result['headings'][] = array(
-					'level' => $level + 1,
-					'text'  => trim( $node->textContent ),
-				);
-			}
+		// Headings in document order (needed to detect skipped levels).
+		$xpath = new \DOMXPath( $dom );
+		foreach ( $xpath->query( '//*[self::h1 or self::h2 or self::h3 or self::h4 or self::h5 or self::h6]' ) as $node ) {
+			$result['headings'][] = array(
+				'level' => (int) substr( $node->nodeName, 1 ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+				'text'  => trim( $node->textContent ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+			);
 		}
 
-		$home = home_url();
+		$home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 
 		foreach ( $dom->getElementsByTagName( 'img' ) as $node ) {
 			/** @var \DOMElement $node */
@@ -76,15 +76,29 @@ final class ContentScanner {
 
 		foreach ( $dom->getElementsByTagName( 'a' ) as $node ) {
 			/** @var \DOMElement $node */
-			$href = $node->getAttribute( 'href' );
+			$href = trim( $node->getAttribute( 'href' ) );
 			if ( '' === $href || 0 === strpos( $href, '#' ) ) {
 				continue;
 			}
 
+			// mailto:, tel:, javascript: etc. are not page links.
+			if ( preg_match( '#^(mailto|tel|sms|javascript|data):#i', $href ) ) {
+				continue;
+			}
+
+			// Internal means the link's host is this site's host; a link with no
+			// host (relative) is internal. Substring matching would misclassify
+			// protocol-relative links and URLs that merely contain the home URL.
+			$host   = wp_parse_url( $href, PHP_URL_HOST );
+			$host   = is_string( $host ) ? strtolower( $host ) : '';
+			$scheme = wp_parse_url( $href, PHP_URL_SCHEME );
+
 			$result['links'][] = array(
-				'href'     => $href,
-				'text'     => trim( $node->textContent ),
-				'internal' => '' === $home || false !== strpos( $href, $home ) || 0 === strpos( $href, '/' ),
+				'href'      => $href,
+				'text'      => trim( $node->textContent ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+				'internal'  => '' === $host || $host === $home_host,
+				'scheme'    => is_string( $scheme ) ? strtolower( $scheme ) : '',
+				'has_image' => $node->getElementsByTagName( 'img' )->length > 0,
 			);
 		}
 

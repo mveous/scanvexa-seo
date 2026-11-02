@@ -36,6 +36,7 @@ final class SitemapGenerator implements Registrable {
 		add_action( 'init', array( $this, 'maybe_flush_rewrite' ), 20 );
 		add_filter( 'query_vars', array( $this, 'add_query_vars' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_render_sitemap' ) );
+		add_filter( 'redirect_canonical', array( $this, 'skip_canonical_redirect' ) );
 
 		add_action( 'save_post', array( $this, 'purge_cache' ) );
 		add_action( 'deleted_post', array( $this, 'purge_cache' ) );
@@ -62,6 +63,19 @@ final class SitemapGenerator implements Registrable {
 		$vars[] = self::QUERY_VAR;
 
 		return $vars;
+	}
+
+	/**
+	 * Serve /sitemap.xml as-is instead of 301-ing it to /sitemap.xml/.
+	 *
+	 * @param string|false $redirect Canonical redirect target.
+	 *
+	 * @return string|false
+	 */
+	public function skip_canonical_redirect( $redirect ) {
+		$target = get_query_var( self::QUERY_VAR );
+
+		return ( '' !== $target && false !== $target ) ? false : $redirect;
 	}
 
 	public function is_enabled(): bool {
@@ -147,7 +161,10 @@ final class SitemapGenerator implements Registrable {
 			return null;
 		}
 
-		$repository = new MetaRepository();
+		$repository = Plugin::instance()->get( 'seo.meta_repository' );
+		if ( ! $repository instanceof MetaRepository ) {
+			$repository = new MetaRepository();
+		}
 
 		$query = new \WP_Query(
 			array(
@@ -157,10 +174,19 @@ final class SitemapGenerator implements Registrable {
 				'orderby'        => 'modified',
 				'order'          => 'DESC',
 				'no_found_rows'  => true,
+				// A post is indexable unless noindex is actually on. Toggling noindex
+				// off in the block editor leaves an empty ('') or '0' row rather than
+				// deleting it, so "no row" alone would drop such pages from the sitemap.
 				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'relation' => 'OR',
 					array(
 						'key'     => $repository->meta_key( 'robots_noindex' ),
 						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => $repository->meta_key( 'robots_noindex' ),
+						'value'   => array( '', '0' ),
+						'compare' => 'IN',
 					),
 				),
 			)
@@ -196,14 +222,20 @@ final class SitemapGenerator implements Registrable {
 		return array_values( $post_types );
 	}
 
-	public function purge_cache(): void {
-		global $wpdb;
+	/**
+	 * Drop the cached sitemaps. Uses delete_transient() so it is correct with
+	 * and without a persistent object cache, and ignores revisions/autosaves
+	 * (which never change the sitemap).
+	 */
+	public function purge_cache( int $post_id = 0 ): void {
+		if ( $post_id && ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) ) {
+			return;
+		}
 
-		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- bulk-deleting transients by LIKE pattern; no core API exists for pattern-based transient deletion.
-			$wpdb->prepare(
-				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
-				$wpdb->esc_like( '_transient_scvx_sitemap_' ) . '%'
-			)
-		);
+		delete_transient( 'scvx_sitemap_index' );
+
+		foreach ( $this->indexable_post_types() as $post_type ) {
+			delete_transient( 'scvx_sitemap_' . sanitize_key( $post_type ) );
+		}
 	}
 }
