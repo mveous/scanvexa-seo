@@ -23,7 +23,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class SiteAuditor implements Registrable {
 
+	/**
+	 * Legacy (<= 1.0.3) full list of post IDs still to scan. No longer written;
+	 * only read once to migrate a scan that was in progress during an upgrade.
+	 */
 	private const QUEUE_OPTION       = 'scvx_scan_queue';
+	/**
+	 * Bounded scan state: array{cursor:int,boundary:int,post_types:string[]}.
+	 * A scan covers published posts of post_types with cursor < ID <= boundary,
+	 * in ascending ID order. boundary is the highest matching ID when the scan
+	 * started, so posts published mid-scan wait for the next scan instead of
+	 * extending (or duplicating into) this one.
+	 */
+	private const STATE_OPTION       = 'scvx_scan_state';
 	private const ACCUMULATOR_OPTION = 'scvx_scan_accumulator';
 	private const CURRENT_SCAN_OPTION = 'scvx_current_scan_id';
 	private const SUMMARY_OPTION     = 'scvx_last_scan_summary';
@@ -89,7 +101,124 @@ final class SiteAuditor implements Registrable {
 	}
 
 	public function is_scan_in_progress(): bool {
-		return ! empty( get_option( self::QUEUE_OPTION, array() ) );
+		return null !== $this->read_state();
+	}
+
+	/**
+	 * Current scan state, or null when no scan is in progress. A scan queued by
+	 * the pre-cursor version is translated in memory (no write) so read-only
+	 * callers such as the dashboard see it too.
+	 *
+	 * @return array{cursor:int,boundary:int,post_types:string[]}|null
+	 */
+	private function read_state(): ?array {
+		$state = get_option( self::STATE_OPTION, null );
+		if ( is_array( $state ) && isset( $state['cursor'], $state['boundary'], $state['post_types'] ) ) {
+			return array(
+				'cursor'     => (int) $state['cursor'],
+				'boundary'   => (int) $state['boundary'],
+				'post_types' => array_values( array_map( 'strval', (array) $state['post_types'] ) ),
+			);
+		}
+
+		$legacy = get_option( self::QUEUE_OPTION, array() );
+		if ( ! is_array( $legacy ) || empty( $legacy ) ) {
+			return null;
+		}
+
+		// The old queue was the remaining IDs in ascending order, so everything
+		// below its first entry is already done and its last entry was the
+		// scan's upper bound. Its post-type filter is not recorded; the current
+		// settings apply to the remainder.
+		$ids = array_map( 'intval', $legacy );
+
+		return array(
+			'cursor'     => max( 0, min( $ids ) - 1 ),
+			'boundary'   => max( $ids ),
+			'post_types' => $this->scannable_post_types(),
+		);
+	}
+
+	/**
+	 * Persist a legacy queue as cursor state and drop the queue option.
+	 * Called under the scan lock, before the first batch after an upgrade.
+	 */
+	private function migrate_legacy_queue(): void {
+		if ( ! is_array( get_option( self::STATE_OPTION, null ) ) ) {
+			$state = $this->read_state();
+			if ( null !== $state ) {
+				update_option( self::STATE_OPTION, $state, false );
+			}
+		}
+
+		if ( false !== get_option( self::QUEUE_OPTION, false ) ) {
+			delete_option( self::QUEUE_OPTION );
+		}
+	}
+
+	/**
+	 * @return string[]
+	 */
+	private function scannable_post_types(): array {
+		$settings   = get_option( Settings::OPTION, array() );
+		$excluded   = (array) ( $settings['sitemap']['exclude_post_types'] ?? array() );
+		$post_types = array_diff( get_post_types( array( 'public' => true ), 'names' ), $excluded );
+		unset( $post_types['attachment'] );
+
+		return array_values( $post_types );
+	}
+
+	/**
+	 * Published post IDs in (cursor, boundary], ascending. Keyset pagination on
+	 * the primary key: stable under inserts/deletes and never re-reads a page.
+	 *
+	 * @param array{cursor:int,boundary:int,post_types:string[]} $state
+	 *
+	 * @return int[]
+	 */
+	private function fetch_ids( array $state, int $limit ): array {
+		global $wpdb;
+
+		if ( empty( $state['post_types'] ) || $limit < 1 ) {
+			return array();
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $state['post_types'] ), '%s' ) );
+		$args         = array_merge( $state['post_types'], array( $state['cursor'], $state['boundary'], $limit ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- core posts table; $placeholders is a runtime-built '%s,%s' list matching the post types; keyset paging has no WP_Query equivalent.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT ID FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ({$placeholders}) AND ID > %d AND ID <= %d ORDER BY ID ASC LIMIT %d",
+				...$args
+			)
+		);
+		// phpcs:enable
+
+		return array_map( 'intval', (array) $ids );
+	}
+
+	/**
+	 * @param array{cursor:int,boundary:int,post_types:string[]} $state
+	 */
+	private function count_remaining( array $state ): int {
+		global $wpdb;
+
+		if ( empty( $state['post_types'] ) ) {
+			return 0;
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $state['post_types'] ), '%s' ) );
+		$args         = array_merge( $state['post_types'], array( $state['cursor'], $state['boundary'] ) );
+
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- see fetch_ids().
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ({$placeholders}) AND ID > %d AND ID <= %d",
+				...$args
+			)
+		);
+		// phpcs:enable
 	}
 
 	/**
@@ -106,7 +235,7 @@ final class SiteAuditor implements Registrable {
 				'processed' => 0,
 				'failed'    => 0,
 				'skipped'   => 0,
-				'remaining' => count( (array) get_option( self::QUEUE_OPTION, array() ) ),
+				'remaining' => $this->remaining_in_queue(),
 				'finished'  => false,
 				'locked'    => true,
 			);
@@ -120,19 +249,21 @@ final class SiteAuditor implements Registrable {
 	}
 
 	/**
-	 * The queue is only persisted after a batch completes, so a request that
-	 * dies mid-batch leaves those posts queued and they are processed again
+	 * The cursor is only persisted after a batch completes, so a request that
+	 * dies mid-batch leaves those posts unscanned and they are processed again
 	 * next time (at-least-once; per-post issue rows are replaced, not appended).
 	 *
 	 * @return array{processed:int,failed:int,skipped:int,remaining:int,finished:bool,locked:bool}
 	 */
 	private function run_locked_batch( int $batch_size ): array {
-		if ( ! $this->is_scan_in_progress() ) {
-			$this->start_new_scan();
+		$this->migrate_legacy_queue();
+
+		$state = $this->read_state();
+		if ( null === $state ) {
+			$state = $this->start_new_scan();
 		}
 
-		$queue = get_option( self::QUEUE_OPTION, array() );
-		$batch = array_splice( $queue, 0, $batch_size );
+		$batch = $this->fetch_ids( $state, max( 1, $batch_size ) );
 
 		$processed = 0;
 		$failed    = 0;
@@ -140,30 +271,38 @@ final class SiteAuditor implements Registrable {
 
 		foreach ( $batch as $post_id ) {
 			try {
-				if ( $this->process_post( (int) $post_id ) ) {
+				if ( $this->process_post( $post_id ) ) {
 					++$processed;
 				} else {
-					++$skipped; // Post was deleted/unavailable since it was queued.
+					++$skipped; // Post was deleted/unavailable since it was listed.
 				}
 			} catch ( \Throwable $e ) {
 				++$failed; // Reported in the scan summary; never silently dropped.
 			}
 		}
 
-		update_option( self::QUEUE_OPTION, $queue, false );
+		if ( ! empty( $batch ) ) {
+			$state['cursor'] = max( $batch );
+		}
+
+		$remaining = $this->count_remaining( $state );
+		$finished  = 0 === $remaining;
+
+		if ( ! $finished ) {
+			update_option( self::STATE_OPTION, $state, false );
+		}
 		$this->bump_processed_count( count( $batch ) );
 		$this->bump_accumulator_counts( $failed, $skipped );
 
-		$finished = empty( $queue );
 		if ( $finished ) {
-			$this->finalize_scan();
+			$this->finalize_scan(); // Also clears the scan state.
 		}
 
 		return array(
 			'processed' => $processed,
 			'failed'    => $failed,
 			'skipped'   => $skipped,
-			'remaining' => count( $queue ),
+			'remaining' => $remaining,
 			'finished'  => $finished,
 			'locked'    => false,
 		);
@@ -231,7 +370,9 @@ final class SiteAuditor implements Registrable {
 	 * Posts still waiting in the current scan's queue.
 	 */
 	public function remaining_in_queue(): int {
-		return count( (array) get_option( self::QUEUE_OPTION, array() ) );
+		$state = $this->read_state();
+
+		return null === $state ? 0 : $this->count_remaining( $state );
 	}
 
 	private function bump_accumulator_counts( int $failed, int $skipped ): void {
@@ -250,26 +391,33 @@ final class SiteAuditor implements Registrable {
 		update_option( self::ACCUMULATOR_OPTION, $acc, false );
 	}
 
-	private function start_new_scan(): void {
+	/**
+	 * @return array{cursor:int,boundary:int,post_types:string[]}
+	 */
+	private function start_new_scan(): array {
 		global $wpdb;
 
-		$settings   = get_option( Settings::OPTION, array() );
-		$excluded   = (array) ( $settings['sitemap']['exclude_post_types'] ?? array() );
-		$post_types = array_diff( get_post_types( array( 'public' => true ), 'names' ), $excluded );
-		unset( $post_types['attachment'] );
-
-		$ids = get_posts(
-			array(
-				'post_type'      => array_values( $post_types ),
-				'post_status'    => 'publish',
-				'posts_per_page' => -1,
-				'fields'         => 'ids',
-				'orderby'        => 'ID',
-				'order'          => 'ASC',
-			)
+		$post_types = $this->scannable_post_types();
+		$state      = array(
+			'cursor'     => 0,
+			'boundary'   => 0,
+			'post_types' => $post_types,
 		);
 
-		update_option( self::QUEUE_OPTION, $ids, false );
+		$total = 0;
+		if ( ! empty( $post_types ) ) {
+			$placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+
+			// One aggregate row instead of every ID: bounded memory at any site size.
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- see fetch_ids().
+			$row = $wpdb->get_row( $wpdb->prepare( "SELECT MAX(ID) AS max_id, COUNT(*) AS total FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ({$placeholders})", ...$post_types ), ARRAY_A );
+			if ( is_array( $row ) ) {
+				$state['boundary'] = (int) $row['max_id'];
+				$total             = (int) $row['total'];
+			}
+		}
+
+		update_option( self::STATE_OPTION, $state, false );
 		update_option(
 			self::ACCUMULATOR_OPTION,
 			array(
@@ -305,7 +453,7 @@ final class SiteAuditor implements Registrable {
 			array(
 				'scan_type'    => 'full_site',
 				'status'       => 'running',
-				'total_items'  => count( $ids ),
+				'total_items'  => $total,
 				'processed_items' => 0,
 				'triggered_by' => wp_doing_cron() || ! get_current_user_id() ? 'cron' : 'user',
 				'started_at'   => current_time( 'mysql', true ),
@@ -315,6 +463,8 @@ final class SiteAuditor implements Registrable {
 		);
 
 		update_option( self::CURRENT_SCAN_OPTION, (int) $wpdb->insert_id, false );
+
+		return $state;
 	}
 
 	private function bump_processed_count( int $delta ): void {
@@ -834,6 +984,8 @@ final class SiteAuditor implements Registrable {
 
 		delete_option( self::ACCUMULATOR_OPTION );
 		delete_option( self::CURRENT_SCAN_OPTION );
+		delete_option( self::STATE_OPTION );
+		delete_option( self::QUEUE_OPTION );
 	}
 
 	private function detect_site_wide_duplicates(): void {
