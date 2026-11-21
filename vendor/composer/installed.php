@@ -1,24 +1,15 @@
 <?php return array(
     'root' => array(
-        'name' => 'ai-seo-autopilot/ai-seo-autopilot',
+        'name' => 'scanvexa-seo/scanvexa-seo',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '7dc9f5b77fdaeec2c7200b9473451f7decafd6af',
+        'reference' => 'f154468b4fbb84c35b5207f8aa6bd4756216b885',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
         'dev' => true,
     ),
     'versions' => array(
-        'ai-seo-autopilot/ai-seo-autopilot' => array(
-            'pretty_version' => 'dev-main',
-            'version' => 'dev-main',
-            'reference' => '7dc9f5b77fdaeec2c7200b9473451f7decafd6af',
-            'type' => 'wordpress-plugin',
-            'install_path' => __DIR__ . '/../../',
-            'aliases' => array(),
-            'dev_requirement' => false,
-        ),
         'dealerdirect/phpcodesniffer-composer-installer' => array(
             'pretty_version' => 'v1.2.1',
             'version' => '1.2.1.0',
@@ -155,13 +146,22 @@
             'dev_requirement' => true,
         ),
         'phpunit/phpunit' => array(
-            'pretty_version' => '10.5.66',
-            'version' => '10.5.66.0',
-            'reference' => '747c9889613d0b3ffa08b74272e50ed3b8fa6d72',
+            'pretty_version' => '10.5.67',
+            'version' => '10.5.67.0',
+            'reference' => '1f3e67dd433817bddfc64afab63977cc4b011374',
             'type' => 'library',
             'install_path' => __DIR__ . '/../phpunit/phpunit',
             'aliases' => array(),
             'dev_requirement' => true,
+        ),
+        'scanvexa-seo/scanvexa-seo' => array(
+            'pretty_version' => 'dev-main',
+            'version' => 'dev-main',
+            'reference' => 'f154468b4fbb84c35b5207f8aa6bd4756216b885',
+            'type' => 'wordpress-plugin',
+            'install_path' => __DIR__ . '/../../',
+            'aliases' => array(),
+            'dev_requirement' => false,
         ),
         'sebastian/cli-parser' => array(
             'pretty_version' => '2.0.1',
