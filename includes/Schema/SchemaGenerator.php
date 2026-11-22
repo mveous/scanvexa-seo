@@ -165,6 +165,20 @@ final class SchemaGenerator implements Registrable {
 			);
 		}
 
+		$social = is_array( $settings['social'] ?? null ) ? $settings['social'] : array();
+		$same   = array();
+		foreach ( array( 'facebook_url', 'instagram_url', 'linkedin_url', 'youtube_url', 'pinterest_url' ) as $profile ) {
+			if ( ! empty( $social[ $profile ] ) ) {
+				$same[] = esc_url_raw( (string) $social[ $profile ] );
+			}
+		}
+		if ( ! empty( $social['twitter_username'] ) ) {
+			$same[] = 'https://x.com/' . rawurlencode( ltrim( (string) $social['twitter_username'], '@' ) );
+		}
+		if ( ! empty( $same ) ) {
+			$organization['sameAs'] = array_values( array_unique( array_filter( $same ) ) );
+		}
+
 		$website = array(
 			'@type'      => 'WebSite',
 			'@id'        => home_url( '/#website' ),

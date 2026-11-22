@@ -11,6 +11,7 @@ namespace Scvx\AI\Providers;
 
 use Scvx\AI\AIProviderInterface;
 use Scvx\AI\AIResponse;
+use Scvx\DataSharing;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Providers\Http\Contracts\RequestAuthenticationInterface;
 use WordPress\AiClient\Providers\Http\DTO\RequestOptions;
@@ -80,8 +81,12 @@ abstract class AbstractProvider implements AIProviderInterface {
 				$models[ $model->getId() ] = $model->getName();
 			}
 		} catch ( \Throwable $e ) {
+			DataSharing\Logger::record_ai( $this->get_id(), 'list_models', array(), new \WP_Error( 'scvx_ai_client_error' ), 'GET' );
+
 			return array();
 		}
+
+		DataSharing\Logger::record_ai( $this->get_id(), 'list_models', array(), true, 'GET' );
 
 		set_transient( $cache_key, $models, HOUR_IN_SECONDS );
 
@@ -112,6 +117,9 @@ abstract class AbstractProvider implements AIProviderInterface {
 
 			$models = $provider_class::modelMetadataDirectory()->listModelMetadata();
 
+			// The request carries only the API key (as authentication); no site content.
+			DataSharing\Logger::record_ai( $this->get_id(), 'validate_api_key', array(), true, 'GET' );
+
 			if ( empty( $models ) ) {
 				return new \WP_Error(
 					'scvx_ai_invalid_key',
@@ -120,6 +128,8 @@ abstract class AbstractProvider implements AIProviderInterface {
 				);
 			}
 		} catch ( \Throwable $e ) {
+			DataSharing\Logger::record_ai( $this->get_id(), 'validate_api_key', array(), new \WP_Error( 'scvx_ai_client_error' ), 'GET' );
+
 			$message = strtolower( $e->getMessage() );
 
 			foreach ( array( '401', '403', 'incorrect api key', 'unauthorized', 'invalid', 'key not found' ) as $needle ) {

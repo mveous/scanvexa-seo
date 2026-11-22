@@ -44,6 +44,15 @@ final class SocialTab implements View {
 				<input type="text" name="settings[twitter_username]" id="twitter_username" value="<?php echo esc_attr( $social['twitter_username'] ); ?>" placeholder="yourhandle" />
 			</div>
 
+			<h3><?php esc_html_e( 'Social profiles', 'scanvexa-seo' ); ?></h3>
+			<p class="scvx-field__help"><?php esc_html_e( 'Added to your Organization schema as sameAs links so search engines can connect your site to your profiles.', 'scanvexa-seo' ); ?></p>
+			<?php foreach ( array( 'facebook_url' => 'Facebook', 'instagram_url' => 'Instagram', 'linkedin_url' => 'LinkedIn', 'youtube_url' => 'YouTube', 'pinterest_url' => 'Pinterest' ) as $key => $label ) : ?>
+				<div class="scvx-field">
+					<label for="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?> URL</label>
+					<input type="url" name="settings[<?php echo esc_attr( $key ); ?>]" id="<?php echo esc_attr( $key ); ?>" value="<?php echo esc_attr( (string) ( $social[ $key ] ?? '' ) ); ?>" placeholder="https://" />
+				</div>
+			<?php endforeach; ?>
+
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>
 		</form>
 		<?php

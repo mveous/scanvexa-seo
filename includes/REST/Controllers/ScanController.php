@@ -67,7 +67,7 @@ final class ScanController extends AbstractController {
 					),
 					'category' => array(
 						'type'              => 'string',
-						'enum'              => array( '', 'technical', 'on_page', 'content', 'schema', 'images' ),
+						'enum'              => array( '', 'technical', 'on_page', 'content', 'schema', 'images', 'geo' ),
 						'sanitize_callback' => 'sanitize_key',
 					),
 					'search'   => array(

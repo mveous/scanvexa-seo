@@ -60,6 +60,24 @@ final class SitemapTab implements View {
 				<?php endforeach; ?>
 			</div>
 
+			<div class="scvx-field">
+				<span class="scvx-field__label"><?php esc_html_e( 'Also include taxonomy archives', 'scanvexa-seo' ); ?></span>
+				<?php foreach ( get_taxonomies( array( 'public' => true ), 'objects' ) as $taxonomy ) : ?>
+					<label class="scvx-checkbox-inline">
+						<input type="checkbox" name="settings[include_taxonomies][]" value="<?php echo esc_attr( $taxonomy->name ); ?>"
+							<?php checked( in_array( $taxonomy->name, (array) ( $sitemap['include_taxonomies'] ?? array() ), true ) ); ?> />
+						<?php echo esc_html( $taxonomy->labels->name ); ?>
+					</label>
+				<?php endforeach; ?>
+			</div>
+
+			<div class="scvx-field scvx-field--checkbox">
+				<label>
+					<input type="checkbox" name="settings[include_images]" value="1" <?php checked( ! empty( $sitemap['include_images'] ) ); ?> />
+					<?php esc_html_e( 'List each page\'s images (featured and in-content) in the sitemap', 'scanvexa-seo' ); ?>
+				</label>
+			</div>
+
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>
 		</form>
 		<?php

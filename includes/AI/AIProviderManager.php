@@ -18,6 +18,8 @@
 
 namespace Scvx\AI;
 
+use Scvx\DataSharing;
+
 use Scvx\AI\Providers\AnthropicProvider;
 use Scvx\AI\Providers\GeminiProvider;
 use Scvx\AI\Providers\OpenAIProvider;
@@ -306,6 +308,10 @@ final class AIProviderManager {
 	 * @return AIResponse|\WP_Error
 	 */
 	public function generate( string $feature, string $system_prompt, string $user_prompt, array $options = array() ) {
+		// Content-free summary of the prompt (from PromptManager), for the data-sharing log.
+		$payload = isset( $options['payload_summary'] ) && is_array( $options['payload_summary'] ) ? $options['payload_summary'] : null;
+		unset( $options['payload_summary'] );
+
 		$provider_id = $options['provider'] ?? $this->get_active_provider_id();
 
 		if ( '' === $provider_id ) {
@@ -343,6 +349,17 @@ final class AIProviderManager {
 		}
 
 		$response = $provider->generate( $system_prompt, $user_prompt, $options );
+
+		// Prompts not built by PromptManager (add-ons) cannot be field-filtered or itemised:
+		// record only their size, as "unclassified".
+		DataSharing\Logger::record_ai(
+			$provider_id,
+			$feature,
+			$payload ?? array(
+				'fields' => array( DataSharing\Inventory::UNCLASSIFIED => strlen( $system_prompt ) + strlen( $user_prompt ) ),
+			),
+			$response
+		);
 
 		/**
 		 * Fires after every AI request, success or failure, so usage can

@@ -21,7 +21,11 @@ final class ContentScanner {
 	 *     paragraph_count:int,
 	 *     headings: array<int,array{level:int,text:string}>,
 	 *     images: array<int,array{src:string,alt:string,has_alt:bool}>,
-	 *     links: array<int,array{href:string,text:string,internal:bool,scheme:string,has_image:bool}>
+	 *     links: array<int,array{href:string,text:string,internal:bool,scheme:string,has_image:bool}>,
+	 *     paragraphs: array<int,array{words:int,after_heading:bool,is_lead:bool}>,
+	 *     list_count:int,
+	 *     table_count:int,
+	 *     jsonld_types:string[]
 	 * }
 	 */
 	public function analyze( string $html ): array {
@@ -34,6 +38,10 @@ final class ContentScanner {
 			'headings'        => array(),
 			'images'          => array(),
 			'links'           => array(),
+			'paragraphs'      => array(),
+			'list_count'      => 0,
+			'table_count'     => 0,
+			'jsonld_types'    => array(),
 		);
 
 		if ( '' === trim( $html ) ) {
@@ -52,6 +60,7 @@ final class ContentScanner {
 		libxml_use_internal_errors( $internal_errors );
 
 		$result['paragraph_count'] = $dom->getElementsByTagName( 'p' )->length;
+		$result['jsonld_types']    = $this->jsonld_types( $html );
 
 		// Headings in document order (needed to detect skipped levels).
 		$xpath = new \DOMXPath( $dom );
@@ -60,6 +69,34 @@ final class ContentScanner {
 				'level' => (int) substr( $node->nodeName, 1 ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
 				'text'  => trim( $node->textContent ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
 			);
+		}
+
+		// Paragraph facts for answer-readiness checks: length, whether the paragraph
+		// directly follows a heading, and whether it is the first paragraph.
+		foreach ( $xpath->query( '//p' ) as $i => $node ) {
+			$text = trim( $node->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+			if ( '' === $text ) {
+				continue;
+			}
+			$prev = $xpath->query( 'preceding-sibling::*[1]', $node )->item( 0 );
+
+			$result['paragraphs'][] = array(
+				'words'         => (int) preg_match_all( '/\S+/u', $text ),
+				'after_heading' => $prev instanceof \DOMElement && 1 === preg_match( '/^h[1-6]$/', $prev->nodeName ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API property.
+				'is_lead'       => empty( $result['paragraphs'] ),
+			);
+		}
+
+		// A list counts when it has at least two items; a table when it has at least two rows.
+		foreach ( $xpath->query( '//ul | //ol' ) as $node ) {
+			if ( $xpath->query( './li', $node )->length >= 2 ) {
+				++$result['list_count'];
+			}
+		}
+		foreach ( $xpath->query( '//table' ) as $node ) {
+			if ( $xpath->query( './/tr', $node )->length >= 2 ) {
+				++$result['table_count'];
+			}
 		}
 
 		$home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
@@ -103,5 +140,39 @@ final class ContentScanner {
 		}
 
 		return $result;
+	}
+	/**
+	 * schema.org @type values declared in JSON-LD blocks embedded in the content.
+	 *
+	 * @return string[]
+	 */
+	private function jsonld_types( string $html ): array {
+		$types = array();
+
+		if ( ! preg_match_all( '#<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>#is', $html, $matches ) ) {
+			return $types;
+		}
+
+		$walk = static function ( $node ) use ( &$walk, &$types ): void {
+			if ( ! is_array( $node ) ) {
+				return;
+			}
+			if ( isset( $node['@type'] ) ) {
+				foreach ( (array) $node['@type'] as $type ) {
+					if ( is_string( $type ) ) {
+						$types[] = $type;
+					}
+				}
+			}
+			foreach ( $node as $child ) {
+				$walk( $child );
+			}
+		};
+
+		foreach ( $matches[1] as $json ) {
+			$walk( json_decode( trim( $json ), true ) );
+		}
+
+		return array_values( array_unique( $types ) );
 	}
 }

@@ -14,6 +14,9 @@
 
 namespace Scvx\AI;
 
+use Scvx\DataSharing\Inventory;
+use Scvx\DataSharing\Policy;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -21,6 +24,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class PromptManager {
 
 	private const PROMPT_VERSION = '1';
+
+	/** @var array<string,int> Data type id => characters included in the prompt being built (no content). */
+	private array $sent = array();
+
+	/** @var string[] Data type ids the admin opted out of that would otherwise have been included. */
+	private array $omitted = array();
 
 	/*
 	 * max_tokens is an upper bound, not a target: the length of each answer is set
@@ -43,6 +52,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.5,
 				'max_tokens'  => 1024,
@@ -64,6 +74,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.5,
 				'max_tokens'  => 1024,
@@ -79,15 +90,22 @@ final class PromptManager {
 		$system = $this->base_system_prompt() . "\n"
 			. __( 'Write concise, descriptive ALT text for an image, for accessibility and SEO. Describe what is visually in the image. Under 125 characters. No "image of" or "picture of" prefixes. No filler.', 'scanvexa-seo' );
 
+		// Same opt-out rules as render_context(): an excluded field is left out entirely.
 		$parts = array();
-		if ( ! empty( $context['file_name'] ) ) {
-			$parts[] = sprintf( 'File name: %s', $this->truncate( (string) $context['file_name'], 120 ) );
+		if ( ! empty( $context['file_name'] ) && $this->allow( 'file_name' ) ) {
+			$value   = $this->truncate( (string) $context['file_name'], 120 );
+			$parts[] = sprintf( 'File name: %s', $value );
+			$this->note( 'file_name', $value );
 		}
-		if ( ! empty( $context['surrounding_context'] ) ) {
-			$parts[] = sprintf( "Surrounding page context:\n%s", $this->truncate( (string) $context['surrounding_context'], 500 ) );
+		if ( ! empty( $context['surrounding_context'] ) && $this->allow( 'surrounding_context' ) ) {
+			$value   = $this->truncate( (string) $context['surrounding_context'], 500 );
+			$parts[] = sprintf( "Surrounding page context:\n%s", $value );
+			$this->note( 'surrounding_context', $value );
 		}
-		if ( ! empty( $context['content_title'] ) ) {
-			$parts[] = sprintf( 'Page title: %s', $this->truncate( (string) $context['content_title'], 200 ) );
+		if ( ! empty( $context['content_title'] ) && $this->allow( 'content_title' ) ) {
+			$value   = $this->truncate( (string) $context['content_title'], 200 );
+			$parts[] = sprintf( 'Page title: %s', $value );
+			$this->note( 'content_title', $value );
 		}
 
 		$user = implode( "\n", $parts ) . "\n\n" . __( 'Return only the ALT text, nothing else.', 'scanvexa-seo' );
@@ -95,6 +113,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.3,
 				'max_tokens'  => 512,
@@ -116,6 +135,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.4,
 				'max_tokens'  => 2048,
@@ -142,6 +162,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.2,
 				'max_tokens'  => 4096,
@@ -163,6 +184,7 @@ final class PromptManager {
 		return array(
 			'system'  => $system,
 			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.3,
 				'max_tokens'  => 4096,
@@ -172,8 +194,23 @@ final class PromptManager {
 	}
 
 	private function base_system_prompt(): string {
+		if ( Policy::is_excluded( 'site_identity' ) ) {
+			// Opted out: no site name or language leaves the site.
+			$this->omitted[] = 'site_identity';
+
+			return (string) apply_filters(
+				'scvx/base_system_prompt',
+				sprintf(
+					/* translators: %s: prompt version */
+					__( 'You are the AI SEO assistant inside the Scanvexa SEO — AI Website Analyzer WordPress plugin. Be precise, factual, and never invent information not present in the provided context. [prompt v%s]', 'scanvexa-seo' ),
+					self::PROMPT_VERSION
+				)
+			);
+		}
+
 		$site_name = get_bloginfo( 'name' );
 		$language  = get_bloginfo( 'language' );
+		$this->sent['site_identity'] = strlen( (string) $site_name ) + strlen( (string) $language );
 
 		$prompt = sprintf(
 			/* translators: 1: site name, 2: content language, 3: prompt version */
@@ -211,14 +248,68 @@ final class PromptManager {
 				continue;
 			}
 
+			// Opt-outs are enforced here, the single place prompt fields are assembled.
+			if ( ! $this->allow( $key ) ) {
+				continue;
+			}
+
 			$value = (string) $context[ $key ];
 			$limit = $limits[ $key ] ?? 300;
 			$value = $this->truncate( $value, $limit );
+			$this->note( $key, $value );
 
 			$lines[] = sprintf( '%s: %s', ucwords( str_replace( '_', ' ', $key ) ), $value );
 		}
 
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * May this prompt field be sent? Records the omission when it may not.
+	 */
+	private function allow( string $field ): bool {
+		if ( Policy::field_allowed( $field ) ) {
+			return true;
+		}
+
+		$type = Inventory::field_map()[ $field ] ?? '';
+		if ( '' !== $type && ! in_array( $type, $this->omitted, true ) ) {
+			$this->omitted[] = $type;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Remember how many characters of a data type went into the prompt. Only the
+	 * length is kept, never the text.
+	 */
+	private function note( string $field, string $value ): void {
+		$type = Inventory::field_map()[ $field ] ?? '';
+		if ( '' !== $type ) {
+			$this->sent[ $type ] = ( $this->sent[ $type ] ?? 0 ) + strlen( $value );
+		}
+	}
+
+	/**
+	 * Content-free summary of the prompt just built, for the data-sharing log:
+	 * which data types it contains, their sizes, and which were left out
+	 * because of an opt-out. Resets the collectors for the next prompt.
+	 *
+	 * @return array{fields:array<string,int>,omitted:string[],system_chars:int,user_chars:int}
+	 */
+	private function payload( string $system, string $user ): array {
+		$summary = array(
+			'fields'       => $this->sent,
+			'omitted'      => array_values( array_unique( $this->omitted ) ),
+			'system_chars' => strlen( $system ),
+			'user_chars'   => strlen( $user ),
+		);
+
+		$this->sent    = array();
+		$this->omitted = array();
+
+		return $summary;
 	}
 
 	private function truncate( string $text, int $max_chars ): string {

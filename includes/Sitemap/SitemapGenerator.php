@@ -39,6 +39,9 @@ final class SitemapGenerator implements Registrable {
 		add_filter( 'redirect_canonical', array( $this, 'skip_canonical_redirect' ) );
 
 		add_action( 'save_post', array( $this, 'purge_cache' ) );
+		add_action( 'created_term', array( $this, 'purge_all' ) );
+		add_action( 'edited_term', array( $this, 'purge_all' ) );
+		add_action( 'delete_term', array( $this, 'purge_all' ) );
 		add_action( 'deleted_post', array( $this, 'purge_cache' ) );
 	}
 
@@ -106,7 +109,13 @@ final class SitemapGenerator implements Registrable {
 		$xml       = get_transient( $cache_key );
 
 		if ( false === $xml ) {
-			$xml = 'index' === $target ? $this->build_index() : $this->build_urlset( sanitize_key( $target ) );
+			if ( 'index' === $target ) {
+				$xml = $this->build_index();
+			} elseif ( 0 === strpos( $target, 'tax-' ) ) {
+				$xml = $this->build_taxonomy_urlset( sanitize_key( substr( $target, 4 ) ) );
+			} else {
+				$xml = $this->build_urlset( sanitize_key( $target ) );
+			}
 
 			if ( null === $xml ) {
 				global $wp_query;
@@ -151,6 +160,12 @@ final class SitemapGenerator implements Registrable {
 			$xml .= "\t</sitemap>\n";
 		}
 
+		foreach ( $this->indexable_taxonomies() as $taxonomy ) {
+			$xml .= "\t<sitemap>\n";
+			$xml .= "\t\t<loc>" . esc_url( home_url( "/sitemap-tax-{$taxonomy}.xml" ) ) . "</loc>\n";
+			$xml .= "\t</sitemap>\n";
+		}
+
 		$xml .= '</sitemapindex>';
 
 		return $xml;
@@ -192,19 +207,102 @@ final class SitemapGenerator implements Registrable {
 			)
 		);
 
-		$xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-		$xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+		$images = $this->include_images();
+		$xml    = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+		$xml   .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . ( $images ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '' ) . '>' . "\n";
 
 		foreach ( $query->posts as $post ) {
 			$xml .= "\t<url>\n";
 			$xml .= "\t\t<loc>" . esc_url( get_permalink( $post ) ) . "</loc>\n";
 			$xml .= "\t\t<lastmod>" . esc_html( get_post_modified_time( 'c', true, $post ) ) . "</lastmod>\n";
+			if ( $images ) {
+				foreach ( self::image_urls( $post ) as $image_url ) {
+					$xml .= "\t\t<image:image><image:loc>" . esc_url( $image_url ) . "</image:loc></image:image>\n";
+				}
+			}
 			$xml .= "\t</url>\n";
 		}
 
 		$xml .= '</urlset>';
 
 		return $xml;
+	}
+
+	private function include_images(): bool {
+		$settings = get_option( Settings::OPTION, array() );
+
+		return ! empty( $settings['sitemap']['include_images'] );
+	}
+
+	/**
+	 * Featured image plus images embedded in the content (max 10, http(s) only, de-duplicated).
+	 *
+	 * @return string[]
+	 */
+	public static function image_urls( \WP_Post $post ): array {
+		$urls = array();
+
+		if ( function_exists( 'get_the_post_thumbnail_url' ) ) {
+			$thumb = get_the_post_thumbnail_url( $post, 'full' );
+			if ( $thumb ) {
+				$urls[] = (string) $thumb;
+			}
+		}
+
+		if ( preg_match_all( '/<img\b[^>]*\ssrc\s*=\s*["\']([^"\']+)["\']/i', (string) $post->post_content, $m ) ) {
+			$urls = array_merge( $urls, $m[1] );
+		}
+
+		$urls = array_filter( $urls, static fn( $u ) => 1 === preg_match( '#^https?://#i', (string) $u ) );
+
+		return array_slice( array_values( array_unique( $urls ) ), 0, 10 );
+	}
+
+	/**
+	 * Taxonomies chosen for the sitemap that have at least one term and are not set to noindex.
+	 *
+	 * @return string[]
+	 */
+	private function indexable_taxonomies(): array {
+		$settings = get_option( Settings::OPTION, array() );
+		$chosen   = (array) ( $settings['sitemap']['include_taxonomies'] ?? array() );
+		$noindex  = (array) ( $settings['titles']['noindex_taxonomies'] ?? array() );
+		$public   = array_values( (array) get_taxonomies( array( 'public' => true ), 'names' ) );
+		$result   = array();
+
+		foreach ( array_diff( array_intersect( $chosen, $public ), $noindex ) as $taxonomy ) {
+			$terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => true, 'number' => 1, 'fields' => 'ids' ) );
+			if ( is_array( $terms ) && ! empty( $terms ) ) {
+				$result[] = $taxonomy;
+			}
+		}
+
+		return $result;
+	}
+
+	private function build_taxonomy_urlset( string $taxonomy ): ?string {
+		if ( ! in_array( $taxonomy, $this->indexable_taxonomies(), true ) ) {
+			return null;
+		}
+
+		$terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => true, 'number' => self::MAX_PER_MAP ) );
+
+		$xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+		$xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . "\n";
+
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			$link = get_term_link( $term );
+			if ( is_wp_error( $link ) ) {
+				continue;
+			}
+			$xml .= "\t<url>\n\t\t<loc>" . esc_url( (string) $link ) . "</loc>\n\t</url>\n";
+		}
+
+		return $xml . '</urlset>';
+	}
+
+	public function purge_all(): void {
+		$this->purge_cache();
 	}
 
 	/**
@@ -217,7 +315,8 @@ final class SitemapGenerator implements Registrable {
 		$post_types = get_post_types( array( 'public' => true ), 'names' );
 		unset( $post_types['attachment'] );
 
-		$post_types = array_diff( $post_types, $excluded );
+		$noindex    = (array) ( $settings['titles']['noindex_post_types'] ?? array() );
+		$post_types = array_diff( $post_types, $excluded, $noindex );
 
 		return array_values( $post_types );
 	}
@@ -236,6 +335,10 @@ final class SitemapGenerator implements Registrable {
 
 		foreach ( $this->indexable_post_types() as $post_type ) {
 			delete_transient( 'scvx_sitemap_' . sanitize_key( $post_type ) );
+		}
+
+		foreach ( (array) get_taxonomies( array( 'public' => true ), 'names' ) as $taxonomy ) {
+			delete_transient( 'scvx_sitemap_tax-' . sanitize_key( $taxonomy ) );
 		}
 	}
 }

@@ -17,6 +17,7 @@ use Scvx\Admin\Settings;
 use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
+use Scvx\SEO\Templates\SearchAppearance;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -28,8 +29,11 @@ final class MetaOutput implements Registrable {
 
 	private ?SeoPluginDetector $detector = null;
 
+	private SearchAppearance $appearance;
+
 	public function __construct( MetaRepository $repository ) {
 		$this->repository = $repository;
+		$this->appearance = new SearchAppearance();
 	}
 
 	public function register(): void {
@@ -49,25 +53,29 @@ final class MetaOutput implements Registrable {
 	}
 
 	public function filter_document_title( string $title ): string {
-		if ( ! $this->controls( 'titles' ) || ! is_singular() ) {
+		if ( ! $this->controls( 'titles' ) ) {
 			return $title;
 		}
 
-		$post_id = get_queried_object_id();
-		if ( ! $post_id ) {
-			return $title;
+		if ( is_singular() ) {
+			$post_id = get_queried_object_id();
+			if ( ! $post_id ) {
+				return $title;
+			}
+
+			// A per-post title wins; it may use %variables%. A pre_get_document_title
+			// result bypasses core's own esc_html(), so escape here.
+			$custom = (string) $this->repository->get( $post_id, 'title' );
+			if ( '' !== $custom ) {
+				return esc_html( wp_strip_all_tags( $this->appearance->resolve( $custom ) ) );
+			}
 		}
 
-		$custom = (string) $this->repository->get( $post_id, 'title' );
-		// A pre_get_document_title result bypasses core's own esc_html(), so escape here.
-		if ( '' !== $custom ) {
-			return esc_html( wp_strip_all_tags( $custom ) );
-		}
+		// Templates (singular falls back to "%title% %sep% %sitename%"); other
+		// page kinds are untouched unless a template has been configured.
+		$resolved = $this->appearance->title_for_current();
 
-		$settings  = get_option( Settings::OPTION, array() );
-		$separator = $settings['seo']['title_separator'] ?? '-';
-
-		return esc_html( wp_strip_all_tags( sprintf( '%s %s %s', get_the_title( $post_id ), $separator, get_bloginfo( 'name' ) ) ) );
+		return '' === $resolved ? $title : esc_html( wp_strip_all_tags( $resolved ) );
 	}
 
 	/**
@@ -91,6 +99,17 @@ final class MetaOutput implements Registrable {
 
 		if ( ! empty( $seo['noindex_archives'] ) && ( is_date() || is_author() ) ) {
 			$robots['noindex'] = true;
+		}
+
+		$titles = $this->appearance->settings();
+
+		if ( ( is_category() || is_tag() || is_tax() ) && in_array( (string) ( get_queried_object()->taxonomy ?? '' ), (array) $titles['noindex_taxonomies'], true ) ) {
+			$robots['noindex'] = true;
+		}
+
+		if ( is_singular() && in_array( get_post_type( get_queried_object_id() ), (array) $titles['noindex_post_types'], true ) ) {
+			$robots['noindex'] = true;
+			unset( $robots['index'] );
 		}
 
 		if ( is_singular() ) {
@@ -125,12 +144,16 @@ final class MetaOutput implements Registrable {
 	}
 
 	public function output_meta_description(): void {
-		if ( ! $this->controls( 'meta' ) || ! is_singular() ) {
+		if ( ! $this->controls( 'meta' ) ) {
 			return;
 		}
 
-		$post_id     = get_queried_object_id();
-		$description = $this->resolve_description( $post_id );
+		if ( is_singular() ) {
+			$description = $this->resolve_description( get_queried_object_id() );
+		} else {
+			// Non-singular pages only get a description when a template is configured.
+			$description = esc_html( wp_strip_all_tags( $this->appearance->description_for_current() ) );
+		}
 
 		if ( '' === $description ) {
 			return;
@@ -214,9 +237,13 @@ final class MetaOutput implements Registrable {
 		}
 
 		$custom = (string) $this->repository->get( $post_id, 'description' );
-		// A pre_get_document_title result bypasses core's own esc_html(), so escape here.
 		if ( '' !== $custom ) {
-			return esc_html( wp_strip_all_tags( $custom ) );
+			return esc_html( wp_strip_all_tags( $this->appearance->resolve( $custom ) ) );
+		}
+
+		$templated = $this->appearance->description_for_current();
+		if ( '' !== $templated ) {
+			return esc_html( wp_strip_all_tags( $templated ) );
 		}
 
 		$post = get_post( $post_id );

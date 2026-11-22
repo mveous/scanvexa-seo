@@ -30,6 +30,14 @@ final class RobotsTxt implements Registrable {
 	}
 
 	public function filter_robots_txt( string $output, $public ): string {
+		$tools = get_option( 'scvx_settings', array() );
+		$tools = is_array( $tools ) && is_array( $tools['tools'] ?? null ) ? $tools['tools'] : array();
+
+		// A robots.txt written in Settings -> Data tools replaces WordPress's default rules.
+		if ( ! empty( $tools['robots_txt_enabled'] ) && '' !== trim( (string) ( $tools['robots_txt'] ?? '' ) ) ) {
+			$output = rtrim( (string) $tools['robots_txt'] ) . "\n";
+		}
+
 		if ( null !== $this->detector && ! $this->detector->controls( 'sitemap' ) ) {
 			return $output;
 		}

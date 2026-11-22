@@ -50,6 +50,13 @@ $scvx_options = array(
 	'scvx_scan_accumulator',
 	'scvx_current_scan_id',
 	'scvx_last_scan_summary',
+	'scvx_cron_status',
+	'scvx_data_sharing_log',
+	'scvx_google_credentials',
+	'scvx_google_data',
+	'scvx_google_property_lists',
+	'scvx_scan_state',
+	'scvx_scan_lock',
 );
 
 foreach ( $scvx_options as $scvx_option ) {
@@ -64,5 +71,10 @@ $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, Word
 		$wpdb->esc_like( '_scvx_' ) . '%'
 	)
 );
+
+delete_option( 'scvx_llms_version' );
+foreach ( array( 'scvx_llms_index', 'scvx_llms_full', 'scvx_llms_errors', 'scvx_llms_errors_full' ) as $scvx_transient ) {
+	delete_transient( $scvx_transient );
+}
 
 wp_cache_flush();

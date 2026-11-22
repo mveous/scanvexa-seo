@@ -42,11 +42,17 @@ abstract class AbstractGenerator {
 			return $allowed;
 		}
 
+		$options = $prompt_bundle['options'];
+		if ( isset( $prompt_bundle['payload'] ) ) {
+			// Sizes and data-type names only; removed again before the provider call.
+			$options['payload_summary'] = $prompt_bundle['payload'];
+		}
+
 		return $this->providers->generate(
 			$feature,
 			$prompt_bundle['system'],
 			$prompt_bundle['user'],
-			$prompt_bundle['options']
+			$options
 		);
 	}
 

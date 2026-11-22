@@ -12,6 +12,7 @@ use Scvx\AI\AIProviderManager;
 use Scvx\AI\PromptManager;
 use Scvx\AI\UsageTracker;
 use Scvx\Admin\Assets;
+use Scvx\Admin\ListColumns;
 use Scvx\Admin\Menu;
 use Scvx\Admin\Settings;
 use Scvx\Compatibility\SeoPluginDetector;
@@ -19,12 +20,18 @@ use Scvx\Content\Analyzer\SeoAnalyzer;
 use Scvx\Cron\Scheduler;
 use Scvx\Database\Migrator;
 use Scvx\Features\CapabilityManager;
+use Scvx\Google\Connection as GoogleConnection;
+use Scvx\Google\GoogleData;
+use Scvx\Indexing\IndexNow;
+use Scvx\LlmsTxt\LlmsTxtGenerator;
 use Scvx\REST\RestBootstrap;
 use Scvx\SEO\Audit\SiteAuditor;
+use Scvx\SEO\Archives\ArchiveControls;
 use Scvx\SEO\Breadcrumbs\BreadcrumbsGenerator;
 use Scvx\SEO\Metadata\MetaboxManager;
 use Scvx\SEO\Metadata\MetaOutput;
 use Scvx\SEO\Metadata\MetaRepository;
+use Scvx\SEO\Output\SiteOutput;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\Sitemap\RobotsTxt;
 use Scvx\Sitemap\SitemapGenerator;
@@ -113,6 +120,14 @@ final class Plugin {
 		$this->set( 'schema.generator', new SchemaGenerator( $this->get( 'seo.meta_repository' ) ) );
 		$this->set( 'sitemap.generator', new SitemapGenerator() );
 		$this->set( 'sitemap.robots', new RobotsTxt() );
+		$this->set( 'llms.generator', new LlmsTxtGenerator() );
+		$this->set( 'seo.archives', new ArchiveControls() );
+		$this->set( 'seo.output', new SiteOutput() );
+		$this->set( 'indexing.indexnow', new IndexNow() );
+
+		$google = new GoogleConnection();
+		$this->set( 'google.connection', $google );
+		$this->set( 'google.data', new GoogleData( $google ) );
 
 		$this->set( 'compat.seo_plugins', new SeoPluginDetector() );
 
@@ -126,6 +141,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			$this->set( 'admin.menu', new Menu() );
 			$this->set( 'admin.assets', new Assets() );
+			$this->set( 'admin.list_columns', new ListColumns( $this->get( 'seo.meta_repository' ) ) );
 		}
 
 		$this->set( 'rest', new RestBootstrap( $this ) );
