@@ -193,6 +193,72 @@ final class PromptManager {
 		);
 	}
 
+	/**
+	 * @return array{system:string,user:string,options:array<string,mixed>}
+	 */
+	public function for_excerpt( array $context ): array {
+		$system = $this->base_system_prompt() . "\n"
+			. __( 'Write a single plain-text excerpt that summarises the page for a reader. 80-160 characters. Natural wording, no quotation marks, no emoji, no clickbait. Use only facts present in the content.', 'scanvexa-seo' );
+
+		$user = $this->render_context( $context, array( 'content_title', 'body', 'focus_keyword' ) )
+			. "\n\n" . __( 'Return only the excerpt text, nothing else.', 'scanvexa-seo' );
+
+		return array(
+			'system'  => $system,
+			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
+			'options' => array(
+				'temperature' => 0.4,
+				'max_tokens'  => 1024,
+				'json'        => false,
+			),
+		);
+	}
+
+	/**
+	 * @return array{system:string,user:string,options:array<string,mixed>}
+	 */
+	public function for_grammar( array $context ): array {
+		$system = $this->base_system_prompt() . "\n"
+			. __( 'You are a careful proofreader. Find only clear spelling mistakes, typos, repeated words and grammar errors in the text. Do not change style, tone, facts or word choice, and do not fix anything that is merely a matter of taste. Each fix must quote the original text exactly, including 3-5 words of surrounding context, so it can be found and replaced.', 'scanvexa-seo' );
+
+		$user = $this->render_context( $context, array( 'body' ) )
+			. "\n\n" . __( 'Return strict JSON: {"fixes": [{"find": string, "replace": string}]}. "find" must be copied character-for-character from the text. Return at most 8 fixes, or {"fixes": []} if the text is clean.', 'scanvexa-seo' );
+
+		return array(
+			'system'  => $system,
+			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
+			'options' => array(
+				'temperature' => 0.1,
+				'max_tokens'  => 8192,
+				'json'        => true,
+			),
+		);
+	}
+
+	/**
+	 * @return array{system:string,user:string,options:array<string,mixed>}
+	 */
+	public function for_internal_links( array $context ): array {
+		$system = $this->base_system_prompt() . "\n"
+			. __( 'You suggest internal links. From the list of candidate pages, choose only those that are clearly useful to a reader of this page, and for each give an anchor phrase of 2-6 words that already appears word-for-word in the text. Never invent pages, URLs or anchor text.', 'scanvexa-seo' );
+
+		$user = $this->render_context( $context, array( 'content_title', 'body', 'link_candidates' ) )
+			. "\n\n" . __( 'Return strict JSON: {"links": [{"candidate_id": number, "anchor": string}]}. Choose at most 3 links, each with a different candidate, or {"links": []} if none fit.', 'scanvexa-seo' );
+
+		return array(
+			'system'  => $system,
+			'user'    => $user,
+			'payload' => $this->payload( $system, $user ),
+			'options' => array(
+				'temperature' => 0.2,
+				'max_tokens'  => 4096,
+				'json'        => true,
+			),
+		);
+	}
+
 	private function base_system_prompt(): string {
 		if ( Policy::is_excluded( 'site_identity' ) ) {
 			// Opted out: no site name or language leaves the site.
@@ -237,8 +303,9 @@ final class PromptManager {
 	 */
 	private function render_context( array $context, array $keys ): string {
 		$limits = array(
-			'body'    => 4000,
-			'excerpt' => 800,
+			'body'            => 4000,
+			'excerpt'         => 800,
+			'link_candidates' => 2500,
 		);
 
 		$lines = array();

@@ -1,0 +1,10 @@
+.scvx-local .scvx-card { margin-bottom: 16px; }
+.scvx-local__checks { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.scvx-local__checks .scvx-chip { border-radius: 8px; align-items: flex-start; }
+.scvx-local__media { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.scvx-local__media input[type="url"] { flex: 1 1 280px; }
+.scvx-local__preview { display: block; max-width: 160px; max-height: 120px; margin-top: 8px; border: 1px solid var(--scvx-border, #e5e7eb); border-radius: 6px; }
+.scvx-local__preview[hidden] { display: none; }
+.scvx-local__range { display: inline-flex; align-items: center; gap: 4px; margin: 2px 12px 2px 0; }
+.scvx-local__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 16px; margin-top: 12px; }
+.scvx-local .scvx-details { margin-bottom: 8px; }

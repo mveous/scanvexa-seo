@@ -26,7 +26,7 @@ if (!defined('ABSPATH')) {
 // -----------------------------------------------------------------------
 
 define('SCVX_VERSION', '1.0.3');
-define('SCVX_DB_VERSION', '1.0.0');
+define('SCVX_DB_VERSION', '1.1.0');
 define('SCVX_FILE', __FILE__);
 define('SCVX_DIR', plugin_dir_path(__FILE__));
 define('SCVX_URL', plugin_dir_url(__FILE__));

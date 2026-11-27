@@ -1,0 +1,14 @@
+{
+	"name": "scanvexa-seo-admin",
+	"private": true,
+	"version": "1.0.3",
+	"description": "React admin UI for Scanvexa SEO. Built with @wordpress/scripts; React and WordPress components come from WordPress itself (not bundled).",
+	"scripts": {
+		"build": "node scripts/build.js",
+		"start": "wp-scripts start --webpack-src-dir=src --output-path=build",
+		"lint:js": "wp-scripts lint-js src"
+	},
+	"devDependencies": {
+		"@wordpress/scripts": "^30.0.0"
+	}
+}

@@ -1,0 +1,246 @@
+import { __ } from '@wordpress/i18n';
+import { useState, useEffect } from '@wordpress/element';
+import { useSelect } from '@wordpress/data';
+import { useEntityProp } from '@wordpress/core-data';
+import apiFetch from '@wordpress/api-fetch';
+import { PluginDocumentSettingPanel } from '@wordpress/editor';
+import {
+	Button,
+	PanelBody,
+	TextControl,
+	TextareaControl,
+	ToggleControl,
+} from '@wordpress/components';
+import config from './config';
+import ScoreRing from './ScoreRing';
+import Snippet, { LengthMeter } from './Snippet';
+import Checks from './Checks';
+import GenerateButton from './GenerateButton';
+import PrimaryCategory from './PrimaryCategory';
+import SmartFixes from './SmartFixes';
+import { RetryIcon } from './icons';
+
+export default function Panel() {
+	const postId = useSelect(
+		( select ) => select( 'core/editor' ).getCurrentPostId(),
+		[]
+	);
+	const postType = useSelect(
+		( select ) => select( 'core/editor' ).getCurrentPostType(),
+		[]
+	);
+
+	const [ meta, setMeta ] = useEntityProp( 'postType', postType, 'meta' );
+	const [ categories ] = useEntityProp( 'postType', postType, 'categories' );
+	const [ analysis, setAnalysis ] = useState( null );
+	const [ analyzing, setAnalyzing ] = useState( false );
+	const [ analysisError, setAnalysisError ] = useState( false );
+
+	const prefix = config.metaPrefix;
+	const title = meta ? meta[ prefix + 'title' ] || '' : '';
+	const description = meta ? meta[ prefix + 'description' ] || '' : '';
+	const keyword = meta ? meta[ prefix + 'focus_keyword' ] || '' : '';
+	const canonical = meta ? meta[ prefix + 'canonical' ] || '' : '';
+	const noindex = meta ? !! meta[ prefix + 'robots_noindex' ] : false;
+
+	function updateMeta( key, value ) {
+		setMeta( { ...meta, [ prefix + key ]: value } );
+	}
+
+	function runAnalysis() {
+		if ( ! postId ) {
+			return;
+		}
+		setAnalyzing( true );
+		apiFetch( {
+			path: '/scvx/v1/analyze',
+			method: 'POST',
+			data: { post_id: postId },
+		} )
+			.then( ( response ) => {
+				setAnalyzing( false );
+				setAnalysisError( false );
+				setAnalysis( response.data );
+			} )
+			.catch( () => {
+				setAnalyzing( false );
+				setAnalysisError( true );
+			} );
+	}
+
+	useEffect( () => {
+		const timer = setTimeout( runAnalysis, 800 );
+		return () => clearTimeout( timer );
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ postId, title, description ] );
+
+	const checks = analysis && analysis.checks ? analysis.checks : [];
+	let checksBody;
+	if ( checks.length > 0 ) {
+		checksBody = <Checks checks={ checks } />;
+	} else if ( analyzing ) {
+		checksBody = (
+			<div className="scvx-skel-lines" role="status">
+				<span className="scvx-skel scvx-skel--line" />
+				<span className="scvx-skel scvx-skel--line" />
+				<span className="scvx-skel scvx-skel--line scvx-skel--short" />
+				<span className="screen-reader-text">
+					{ __( 'Analyzing…', 'scanvexa-seo' ) }
+				</span>
+			</div>
+		);
+	} else if ( analysisError ) {
+		checksBody = (
+			<div className="scvx-fix-section__empty" role="alert">
+				<p>{ __( 'Checks are unavailable right now.', 'scanvexa-seo' ) }</p>
+				<Button variant="secondary" size="small" onClick={ runAnalysis }>
+					<RetryIcon size={ 14 } />
+					{ __( 'Try again', 'scanvexa-seo' ) }
+				</Button>
+			</div>
+		);
+	} else {
+		checksBody = (
+			<p className="scvx-fix-section__empty">
+				{ __( 'Checks appear after the first analysis.', 'scanvexa-seo' ) }
+			</p>
+		);
+	}
+
+	return (
+		<PluginDocumentSettingPanel
+			name="scanvexa-seo-panel"
+			title={ __( 'Scanvexa SEO — AI Website Analyzer', 'scanvexa-seo' ) }
+			className="scvx-editor-panel"
+		>
+			<ScoreRing
+				analysis={ analysis }
+				loading={ analyzing }
+				error={ analysisError }
+				onRetry={ runAnalysis }
+			/>
+
+			<PanelBody
+				title={ __( 'Snippet and keyword', 'scanvexa-seo' ) }
+				initialOpen={ true }
+				className="scvx-section"
+			>
+				<Snippet title={ title } description={ description } />
+
+				<TextControl
+					label={ __( 'SEO Title', 'scanvexa-seo' ) }
+					value={ title }
+					maxLength={ config.titleLimit }
+					onChange={ ( value ) => updateMeta( 'title', value ) }
+				/>
+				<LengthMeter
+					value={ title }
+					limit={ config.titleLimit || 60 }
+					min={ 30 }
+					extra={ 20 }
+					label={ __( 'SEO title length', 'scanvexa-seo' ) }
+				/>
+				<GenerateButton
+					label={ __( 'Generate with AI', 'scanvexa-seo' ) }
+					requestData={ { feature: 'title', post_id: postId } }
+					onResult={ ( result ) => updateMeta( 'title', result ) }
+				/>
+
+				<TextareaControl
+					label={ __( 'Meta Description', 'scanvexa-seo' ) }
+					value={ description }
+					onChange={ ( value ) => updateMeta( 'description', value ) }
+				/>
+				<LengthMeter
+					value={ description }
+					limit={ config.descriptionLimit || 160 }
+					min={ 70 }
+					extra={ 40 }
+					label={ __( 'Meta description length', 'scanvexa-seo' ) }
+				/>
+				<GenerateButton
+					label={ __( 'Generate with AI', 'scanvexa-seo' ) }
+					requestData={ {
+						feature: 'meta_description',
+						post_id: postId,
+					} }
+					onResult={ ( result ) => updateMeta( 'description', result ) }
+				/>
+
+				<TextControl
+					label={ __( 'Focus Keyword', 'scanvexa-seo' ) }
+					value={ keyword }
+					help={ __(
+						'The main phrase this page should be found for.',
+						'scanvexa-seo'
+					) }
+					onChange={ ( value ) => updateMeta( 'focus_keyword', value ) }
+				/>
+			</PanelBody>
+
+			<PanelBody
+				title={ __( 'Advanced', 'scanvexa-seo' ) }
+				initialOpen={ false }
+				className="scvx-section"
+			>
+				{ postType === 'post' && (
+					<PrimaryCategory
+						selected={ categories }
+						value={ meta ? meta[ prefix + 'primary_category' ] : 0 }
+						onChange={ ( value ) =>
+							updateMeta( 'primary_category', value )
+						}
+					/>
+				) }
+
+				<TextControl
+					label={ __( 'Canonical URL', 'scanvexa-seo' ) }
+					value={ canonical }
+					placeholder="https://"
+					help={ __(
+						"Leave empty to use this page's own address.",
+						'scanvexa-seo'
+					) }
+					onChange={ ( value ) => updateMeta( 'canonical', value ) }
+				/>
+
+				<ToggleControl
+					label={ __( 'Discourage search engines (noindex)', 'scanvexa-seo' ) }
+					help={
+						noindex
+							? __(
+									'This page asks search engines not to list it.',
+									'scanvexa-seo'
+							  )
+							: __(
+									'This page can appear in search results.',
+									'scanvexa-seo'
+							  )
+					}
+					checked={ noindex }
+					onChange={ ( value ) => updateMeta( 'robots_noindex', value ) }
+				/>
+			</PanelBody>
+
+			<PanelBody
+				title={ __( 'Smart fixes', 'scanvexa-seo' ) }
+				initialOpen={ false }
+				className="scvx-section"
+			>
+				<SmartFixes postId={ postId } />
+			</PanelBody>
+
+			<PanelBody
+				title={
+					checks.length
+						? __( 'Checks', 'scanvexa-seo' ) + ' (' + checks.length + ')'
+						: __( 'Checks', 'scanvexa-seo' )
+				}
+				initialOpen={ true }
+				className="scvx-section"
+			>
+				{ checksBody }
+			</PanelBody>
+		</PluginDocumentSettingPanel>
+	);
+}

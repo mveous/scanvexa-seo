@@ -32,3 +32,9 @@ node_modules/
 /tests/
 /docs/
 /.claude/
+
+# React sources and Node tooling are build-time only; the compiled build/ folder ships.
+node_modules/
+src/
+package.json
+package-lock.json

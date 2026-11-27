@@ -1,0 +1,14 @@
+.scvx-rd-bar{height:8px;border-radius:4px;background:#e0e0e0;overflow:hidden;margin:4px 0 8px}
+.scvx-rd-bar>span{display:block;height:100%;transition:width .3s}
+.scvx-rd-head{display:flex;justify-content:space-between;font-size:12px;font-weight:600}
+.scvx-rd-summary{font-size:12px;margin:0 0 10px}
+.scvx-rd-list{list-style:none;margin:0;padding:0}
+.scvx-rd-item{display:flex;gap:8px;padding:6px 0;border-top:1px solid #eee;font-size:12px;line-height:1.4}
+.scvx-rd-icon{flex:0 0 auto;width:18px;height:18px;border-radius:50%;color:#fff;text-align:center;font-weight:700;line-height:18px;font-size:11px}
+.scvx-rd-good .scvx-rd-icon{background:#15803d}
+.scvx-rd-ok .scvx-rd-icon{background:#a16207}
+.scvx-rd-poor .scvx-rd-icon{background:#b91c1c}
+.scvx-rd-skipped .scvx-rd-icon{background:#757575}
+.scvx-rd-state{font-weight:600}
+.scvx-rd-detail{color:#646970}
+.scvx-rd-error{color:#b91c1c;font-size:12px}

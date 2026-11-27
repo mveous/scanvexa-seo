@@ -91,6 +91,19 @@ abstract class AbstractGenerator {
 	}
 
 	/**
+	 * Plain text of the post as the editor currently has it. The block editor
+	 * sends its unsaved content so suggestions match what the author sees;
+	 * otherwise the saved content is used.
+	 */
+	protected function plain_text( \WP_Post $post, string $editor_content = '' ): string {
+		$html = '' !== trim( $editor_content ) ? substr( $editor_content, 0, 100000 ) : $post->post_content;
+		$text = wp_strip_all_tags( strip_shortcodes( $html ) );
+		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+
+		return trim( (string) preg_replace( '/[ \t]+/', ' ', $text ) );
+	}
+
+	/**
 	 * Recursively strip tags from every string leaf in a decoded JSON
 	 * structure. Defense-in-depth for AI output that will be stored and
 	 * later rendered (e.g. as schema JSON-LD) — never trust it verbatim.

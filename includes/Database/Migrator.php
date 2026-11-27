@@ -47,6 +47,7 @@ final class Migrator {
 		$keywords  = self::table( 'keywords' );
 		$redirects = self::table( 'redirects' );
 		$ai_usage  = self::table( 'ai_usage' );
+		$log_404   = self::table( 'log_404' );
 
 		return array(
 			"CREATE TABLE {$scans} (
@@ -164,6 +165,7 @@ final class Migrator {
 				source_path VARCHAR(500) NOT NULL,
 				target_path VARCHAR(500) NOT NULL,
 				redirect_type SMALLINT UNSIGNED NOT NULL DEFAULT 301,
+				match_type VARCHAR(10) NOT NULL DEFAULT 'exact',
 				status VARCHAR(10) NOT NULL DEFAULT 'active',
 				hits BIGINT UNSIGNED NOT NULL DEFAULT 0,
 				created_by BIGINT UNSIGNED NULL,
@@ -172,6 +174,21 @@ final class Migrator {
 				PRIMARY KEY  (id),
 				KEY source_hash (source_path(191)),
 				KEY status (status)
+			) {$charset_collate};",
+
+			"CREATE TABLE {$log_404} (
+				id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+				path_hash CHAR(32) NOT NULL,
+				path VARCHAR(500) NOT NULL,
+				hits BIGINT UNSIGNED NOT NULL DEFAULT 1,
+				first_seen DATETIME NOT NULL,
+				last_seen DATETIME NOT NULL,
+				referer VARCHAR(500) NULL,
+				ignored TINYINT UNSIGNED NOT NULL DEFAULT 0,
+				PRIMARY KEY  (id),
+				UNIQUE KEY path_hash (path_hash),
+				KEY last_seen (last_seen),
+				KEY ignored (ignored)
 			) {$charset_collate};",
 
 			"CREATE TABLE {$ai_usage} (

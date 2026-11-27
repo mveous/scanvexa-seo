@@ -1,0 +1,72 @@
+/* Content Refresh. Tokens only; prefix .scvx-decay. */
+.scvx-decay { display: grid; gap: var(--scvx-sp-4); }
+.scvx-decay > * { margin: 0; }
+
+.scvx-decay__recalc { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-3) var(--scvx-sp-4); margin-block: var(--scvx-sp-3); }
+.scvx-decay__status { color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
+.scvx-decay__progress { inline-size: 100%; max-inline-size: 360px; }
+
+/* Toolbar */
+.scvx-decay__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--scvx-sp-3); margin-block-end: var(--scvx-sp-3); }
+.scvx-decay__segs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-pill); background: var(--scvx-surface); }
+.scvx-decay__seg {
+	padding: 6px 14px;
+	border-radius: var(--scvx-radius-pill);
+	color: var(--scvx-muted);
+	font-size: var(--scvx-fs-sm);
+	font-weight: 600;
+	text-decoration: none;
+	transition: background-color var(--scvx-dur) var(--scvx-ease), color var(--scvx-dur) var(--scvx-ease);
+}
+.scvx-decay__seg:hover { color: var(--scvx-ink); }
+.scvx-decay__seg.is-active { background: var(--scvx-card); color: var(--scvx-primary-ink); box-shadow: var(--scvx-shadow-sm); }
+.scvx-decay__seg:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 2px; }
+.scvx-decay__search { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2); }
+
+/* Sortable headers */
+.scvx-decay__sort.components-button.is-link { color: inherit; font-weight: inherit; text-decoration: none; }
+.scvx-decay__sort.components-button.is-link:hover { color: var(--scvx-primary-ink); }
+
+/* Risk: label + score + bar, colour and text */
+.scvx-decay__risk { display: inline-flex; flex-direction: column; gap: 4px; min-inline-size: 96px; }
+.scvx-decay__risk-label { display: inline-flex; align-items: center; gap: 5px; font-size: var(--scvx-fs-sm); font-weight: 600; }
+.scvx-decay__risk-label strong { font-variant-numeric: tabular-nums; }
+.scvx-decay__risk-bar { display: block; block-size: 5px; border-radius: var(--scvx-radius-pill); background: var(--scvx-surface); overflow: hidden; }
+.scvx-decay__risk-bar > span { display: block; block-size: 100%; border-radius: inherit; }
+.scvx-decay__risk--high .scvx-decay__risk-label { color: var(--scvx-danger-ink); }
+.scvx-decay__risk--high .scvx-decay__risk-bar > span { background: var(--scvx-danger); }
+.scvx-decay__risk--medium .scvx-decay__risk-label { color: var(--scvx-warning-ink); }
+.scvx-decay__risk--medium .scvx-decay__risk-bar > span { background: var(--scvx-warning); }
+.scvx-decay__risk--low .scvx-decay__risk-label { color: var(--scvx-success-ink); }
+.scvx-decay__risk--low .scvx-decay__risk-bar > span { background: var(--scvx-success); }
+
+.scvx-decay__reasons { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-1); margin: 0; padding: 0; list-style: none; }
+.scvx-decay__down { color: var(--scvx-danger-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.scvx-decay__up { color: var(--scvx-success-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Quiet row actions */
+.scvx-decay__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-1); }
+.scvx-decay__edit {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 6px 10px;
+	border-radius: var(--scvx-radius-ctl);
+	color: var(--scvx-primary-ink);
+	font-size: var(--scvx-fs-sm);
+	font-weight: 600;
+	text-decoration: none;
+}
+.scvx-decay__edit:hover { background: var(--scvx-primary-soft); }
+.scvx-decay__edit:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 1px; }
+
+@media (max-width: 782px) {
+	.scvx-decay__search { inline-size: 100%; }
+	.scvx-decay__search .components-base-control { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.scvx-decay__seg { transition: none; }
+}
+
+.scvx-decay__actions { flex-wrap: nowrap; white-space: nowrap; }
+.scvx-decay__actions .components-button { min-block-size: 32px; padding-inline: var(--scvx-sp-2); }

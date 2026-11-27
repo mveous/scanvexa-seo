@@ -424,6 +424,39 @@ final class Settings implements Registrable {
 		);
 	}
 
+	/**
+	 * Section ids that have a form sanitizer (used by the REST settings API).
+	 *
+	 * @return string[]
+	 */
+	public function editable_sections(): array {
+		return array_keys( $this->section_sanitizers() );
+	}
+
+	/**
+	 * Sanitise and store one section exactly like handle_save_settings() does
+	 * (array_replace into the stored section). Returns the saved section, or
+	 * null for an unknown section.
+	 *
+	 * @param array<string,mixed> $raw Unsanitised field values.
+	 * @return array<string,mixed>|null
+	 */
+	public function save_section( string $section, array $raw ): ?array {
+		$sanitizers = $this->section_sanitizers();
+
+		if ( ! isset( $sanitizers[ $section ] ) ) {
+			return null;
+		}
+
+		$clean             = call_user_func( $sanitizers[ $section ], $raw );
+		$all               = $this->get_all();
+		$all[ $section ]   = array_replace( $all[ $section ] ?? array(), $clean );
+
+		update_option( self::OPTION, $all );
+
+		return $all[ $section ];
+	}
+
 	public function handle_clear_sharing_log(): void {
 		$this->guard( 'manage_settings' );
 

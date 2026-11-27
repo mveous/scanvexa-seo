@@ -11,6 +11,9 @@
 namespace Scvx\REST\Controllers;
 
 use Scvx\AI\Generators\AltTextGenerator;
+use Scvx\AI\Generators\ExcerptGenerator;
+use Scvx\AI\Generators\GrammarChecker;
+use Scvx\AI\Generators\InternalLinkSuggester;
 use Scvx\AI\Generators\KeywordSuggester;
 use Scvx\AI\Generators\MetaDescriptionGenerator;
 use Scvx\AI\Generators\SchemaAIGenerator;
@@ -23,7 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class AIController extends AbstractController {
 
-	private const ALLOWED_FEATURES = array( 'title', 'meta_description', 'alt_text', 'keywords', 'schema' );
+	private const ALLOWED_FEATURES = array( 'title', 'meta_description', 'alt_text', 'keywords', 'schema', 'excerpt', 'grammar', 'internal_links' );
 
 	private Plugin $plugin;
 
@@ -48,6 +51,13 @@ final class AIController extends AbstractController {
 					'post_id'       => array( 'sanitize_callback' => 'absint' ),
 					'attachment_id' => array( 'sanitize_callback' => 'absint' ),
 					'schema_type'   => array( 'sanitize_callback' => 'sanitize_text_field' ),
+					// Unsaved editor content; reduced to plain text server-side before use.
+					'content'       => array(
+						'type'              => 'string',
+						'sanitize_callback' => static function ( $value ) {
+							return is_string( $value ) ? substr( $value, 0, 200000 ) : '';
+						},
+					),
 				),
 			)
 		);
@@ -59,6 +69,10 @@ final class AIController extends AbstractController {
 
 		if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
 			return $this->error( new \WP_Error( 'forbidden', __( 'You cannot edit this content.', 'scanvexa-seo' ) ), 403 );
+		}
+
+		if ( ! $post_id && in_array( $feature, array( 'title', 'meta_description', 'keywords', 'schema', 'excerpt', 'grammar', 'internal_links' ), true ) ) {
+			return $this->error( new \WP_Error( 'scvx_no_post', __( 'Save the post once, then try again.', 'scanvexa-seo' ) ), 422 );
 		}
 
 		$providers = $this->plugin->get( 'ai.providers' );
@@ -74,6 +88,9 @@ final class AIController extends AbstractController {
 			'meta_description' => ( new MetaDescriptionGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id ),
 			'keywords'         => ( new KeywordSuggester( $providers, $prompts, $usage ) )->generate_for_post( $post_id ),
 			'schema'           => ( new SchemaAIGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'schema_type' ) ),
+			'excerpt'          => ( new ExcerptGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'content' ) ),
+			'grammar'          => ( new GrammarChecker( $providers, $prompts, $usage ) )->check_post( $post_id, (string) $request->get_param( 'content' ) ),
+			'internal_links'   => ( new InternalLinkSuggester( $providers, $prompts, $usage ) )->suggest_for_post( $post_id, (string) $request->get_param( 'content' ) ),
 			'alt_text'         => $this->generate_alt_text( $request, $providers, $prompts, $usage ),
 			default            => new \WP_Error( 'scvx_unknown_feature', __( 'Unknown AI feature.', 'scanvexa-seo' ) ),
 		};

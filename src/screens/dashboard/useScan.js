@@ -1,0 +1,60 @@
+/**
+ * Batched SEO scan. Calls POST scan until the server says it is finished.
+ * Safe against double clicks (ref guard + the server-side lock) and against a
+ * batch that makes no progress, so the loop can never spin forever.
+ */
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+
+import { api } from '../../api';
+
+export default function useScan( { onFinished } ) {
+	const [ state, setState ] = useState( { running: false, done: 0, total: 0, error: null } );
+	const busy = useRef( false );
+	const alive = useRef( true );
+
+	useEffect( () => () => {
+		alive.current = false;
+	}, [] );
+
+	const start = useCallback( async () => {
+		if ( busy.current ) {
+			return;
+		}
+		busy.current = true;
+		setState( { running: true, done: 0, total: 0, error: null } );
+
+		let done = 0;
+		let error = null;
+		try {
+			// eslint-disable-next-line no-constant-condition
+			while ( true ) {
+				const data = await api.post( 'scan', {} );
+				if ( data.locked ) {
+					throw new Error( __( 'Another scan is already running. Wait for it to finish, then try again.', 'scanvexa-seo' ) );
+				}
+				const handled = ( data.processed || 0 ) + ( data.failed || 0 ) + ( data.skipped || 0 );
+				done += handled;
+				if ( data.finished ) {
+					break;
+				}
+				if ( handled === 0 ) {
+					throw new Error( __( 'The scan made no progress. Please try again.', 'scanvexa-seo' ) );
+				}
+				if ( alive.current ) {
+					setState( { running: true, done, total: done + ( data.remaining || 0 ), error: null } );
+				}
+			}
+		} catch ( err ) {
+			error = err.message;
+		}
+
+		busy.current = false;
+		if ( alive.current ) {
+			setState( { running: false, done, total: done, error } );
+			onFinished( error );
+		}
+	}, [ onFinished ] );
+
+	return { ...state, start };
+}

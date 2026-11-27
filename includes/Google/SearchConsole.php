@@ -25,6 +25,12 @@ final class SearchConsole {
 	 * @return array<int,array{url:string,permission:string}>|\WP_Error
 	 */
 	public function properties() {
+		if ( SiteKit::active() ) {
+			$url = SiteKit::properties()['search_console'];
+
+			return '' !== $url ? array( array( 'url' => $url, 'permission' => 'site_kit' ) ) : array();
+		}
+
 		$result = $this->call( 'list_properties', 'GET', self::BASE );
 		if ( is_wp_error( $result ) ) {
 			return $result;
@@ -80,7 +86,11 @@ final class SearchConsole {
 		}
 
 		$allowed = array_values( array_intersect( array( 'query', 'page', 'device', 'country', 'date' ), $dimensions ) );
-		$result  = $this->call(
+		if ( SiteKit::active() ) {
+			return SiteKit::search_analytics( $start, $end, $allowed, min( 25000, max( 1, $limit ) ) );
+		}
+
+		$result  =$this->call(
 			'search_analytics',
 			'POST',
 			self::BASE . '/' . rawurlencode( $property ) . '/searchAnalytics/query',

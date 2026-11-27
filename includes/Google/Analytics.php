@@ -24,6 +24,12 @@ final class Analytics {
 	 * @return array<int,array{id:string,name:string}>|\WP_Error id is "properties/123456".
 	 */
 	public function properties() {
+		if ( SiteKit::active() ) {
+			$id = SiteKit::properties()['ga4'];
+
+			return '' !== $id ? array( array( 'id' => $id, 'name' => __( 'Site Kit property', 'scanvexa-seo' ) ) ) : array();
+		}
+
 		$result = $this->call( 'list_properties', 'GET', self::ADMIN );
 		if ( is_wp_error( $result ) ) {
 			return $result;
@@ -53,6 +59,10 @@ final class Analytics {
 		$property = Credentials::settings()['ga4_property'];
 		if ( 1 !== preg_match( '#^properties/\d+$#', $property ) ) {
 			return new \WP_Error( 'scvx_google_no_ga4', __( 'Choose a Google Analytics 4 property in Settings → Google.', 'scanvexa-seo' ) );
+		}
+
+		if ( SiteKit::active() ) {
+			return SiteKit::page_report( $start, $end, min( 1000, max( 1, $limit ) ) );
 		}
 
 		$result = $this->call(

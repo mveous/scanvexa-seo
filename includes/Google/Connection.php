@@ -14,6 +14,7 @@
 
 namespace Scvx\Google;
 
+use Scvx\Admin\Api\GoogleStartApi;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 
@@ -32,8 +33,14 @@ final class Connection implements Registrable {
 
 	private const TOKEN_CACHE = 'scvx_google_access_token';
 	private const STATE_KEY   = 'scvx_google_oauth_state';
+	private const RETURN_KEY  = 'scvx_google_return';
+
+	/** Pages the sign-in may send the admin back to (slug => page/tab). */
+	public const RETURN_SLUGS = array( 'dashboard', 'settings-google' );
 
 	public function register(): void {
+		GoogleStartApi::register_hooks();
+
 		add_action( 'admin_post_scvx_google_save', array( $this, 'handle_save' ) );
 		add_action( 'admin_post_scvx_google_broker_connect', array( $this, 'handle_broker_connect' ) );
 		add_action( 'admin_post_scvx_google_broker_callback', array( $this, 'handle_broker_callback' ) );
@@ -80,8 +87,27 @@ final class Connection implements Registrable {
 		return '' !== $this->broker_url();
 	}
 
-	public function broker_connect_url(): string {
-		return wp_nonce_url( admin_url( 'admin-post.php?action=scvx_google_broker_connect' ), 'scvx_settings' );
+	public function broker_connect_url( string $return = '' ): string {
+		return $this->with_return( wp_nonce_url( admin_url( 'admin-post.php?action=scvx_google_broker_connect' ), 'scvx_settings' ), $return );
+	}
+
+	/**
+	 * Adds the optional, whitelisted `return` argument to a connect URL.
+	 */
+	private function with_return( string $url, string $return ): string {
+		return in_array( $return, self::RETURN_SLUGS, true ) ? add_query_arg( 'return', $return, $url ) : $url;
+	}
+
+	/**
+	 * Remember (10 minutes, like the OAuth state) where to land after sign-in. Only whitelisted slugs.
+	 */
+	private function remember_return(): void {
+		$return = isset( $_GET['return'] ) ? sanitize_key( wp_unslash( $_GET['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified in guard().
+		if ( in_array( $return, self::RETURN_SLUGS, true ) ) {
+			set_transient( self::RETURN_KEY, $return, 10 * MINUTE_IN_SECONDS );
+		} else {
+			delete_transient( self::RETURN_KEY );
+		}
 	}
 
 	public function broker_callback_url(): string {
@@ -96,6 +122,7 @@ final class Connection implements Registrable {
 		}
 
 		$this->ensure_enabled();
+		$this->remember_return();
 
 		$state = wp_generate_password( 32, false );
 		set_transient( self::STATE_KEY, $state, 10 * MINUTE_IN_SECONDS );
@@ -230,8 +257,8 @@ final class Connection implements Registrable {
 	 * One-click link that starts the Google sign-in (nonce included). Opening it
 	 * turns Google integrations on, then sends the admin straight to Google.
 	 */
-	public function connect_url(): string {
-		return wp_nonce_url( admin_url( 'admin-post.php?action=scvx_google_connect' ), 'scvx_settings' );
+	public function connect_url( string $return = '' ): string {
+		return $this->with_return( wp_nonce_url( admin_url( 'admin-post.php?action=scvx_google_connect' ), 'scvx_settings' ), $return );
 	}
 
 	/**
@@ -375,12 +402,16 @@ final class Connection implements Registrable {
 	}
 
 	private function redirect_back( string $status, string $message = '' ): void {
+		$return = get_transient( self::RETURN_KEY );
+		delete_transient( self::RETURN_KEY );
+		$home   = 'dashboard' === $return;
+
 		wp_safe_redirect(
 			add_query_arg(
 				array_filter(
 					array(
-						'page'    => 'scanvexa-seo-settings',
-						'tab'     => 'google',
+						'page'    => $home ? \Scvx\Admin\Menu::DASHBOARD_SLUG : 'scanvexa-seo-settings',
+						'tab'     => $home ? '' : 'google',
 						'status'  => $status,
 						'message' => $message ? rawurlencode( $message ) : '',
 					)
@@ -421,6 +452,7 @@ final class Connection implements Registrable {
 		}
 
 		$this->ensure_enabled();
+		$this->remember_return();
 
 		$state = wp_generate_password( 32, false );
 		set_transient( self::STATE_KEY, $state, 10 * MINUTE_IN_SECONDS );

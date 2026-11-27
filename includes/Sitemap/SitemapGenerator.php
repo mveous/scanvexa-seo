@@ -209,7 +209,7 @@ final class SitemapGenerator implements Registrable {
 
 		$images = $this->include_images();
 		$xml    = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
-		$xml   .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . ( $images ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '' ) . '>' . "\n";
+		$xml   .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . ( $images ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '' ) . (string) apply_filters( 'scvx/sitemap_urlset_namespaces', '' ) . '>' . "\n";
 
 		foreach ( $query->posts as $post ) {
 			$xml .= "\t<url>\n";
@@ -220,6 +220,14 @@ final class SitemapGenerator implements Registrable {
 					$xml .= "\t\t<image:image><image:loc>" . esc_url( $image_url ) . "</image:loc></image:image>\n";
 				}
 			}
+			/**
+			 * Extra, already-escaped XML for one sitemap <url> (for example hreflang
+			 * alternates). Declare any new XML namespace with scvx/sitemap_urlset_namespaces.
+			 *
+			 * @param string   $extra
+			 * @param \WP_Post $post
+			 */
+			$xml .= (string) apply_filters( 'scvx/sitemap_url_extra', '', $post );
 			$xml .= "\t</url>\n";
 		}
 

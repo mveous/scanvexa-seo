@@ -11,19 +11,26 @@ use Scvx\AI\AIClient;
 use Scvx\AI\AIProviderManager;
 use Scvx\AI\PromptManager;
 use Scvx\AI\UsageTracker;
+use Scvx\Admin\Api\ApiLoader;
 use Scvx\Admin\Assets;
+use Scvx\Admin\ReactApp;
 use Scvx\Admin\ListColumns;
 use Scvx\Admin\Menu;
+use Scvx\Admin\RedirectActions;
 use Scvx\Admin\Settings;
 use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Content\Analyzer\SeoAnalyzer;
 use Scvx\Cron\Scheduler;
 use Scvx\Database\Migrator;
+use Scvx\Extras\ExtrasModule;
 use Scvx\Features\CapabilityManager;
+use Scvx\Admin\ExtrasActions;
 use Scvx\Google\Connection as GoogleConnection;
 use Scvx\Google\GoogleData;
 use Scvx\Indexing\IndexNow;
 use Scvx\LlmsTxt\LlmsTxtGenerator;
+use Scvx\Redirects\RedirectManager;
+use Scvx\Modules\ModuleLoader;
 use Scvx\REST\RestBootstrap;
 use Scvx\SEO\Audit\SiteAuditor;
 use Scvx\SEO\Archives\ArchiveControls;
@@ -124,6 +131,8 @@ final class Plugin {
 		$this->set( 'seo.archives', new ArchiveControls() );
 		$this->set( 'seo.output', new SiteOutput() );
 		$this->set( 'indexing.indexnow', new IndexNow() );
+		$this->set( 'redirects.manager', new RedirectManager() );
+		$this->set( 'extras.module', new ExtrasModule() );
 
 		$google = new GoogleConnection();
 		$this->set( 'google.connection', $google );
@@ -141,10 +150,17 @@ final class Plugin {
 		if ( is_admin() ) {
 			$this->set( 'admin.menu', new Menu() );
 			$this->set( 'admin.assets', new Assets() );
+			$this->set( 'admin.react', new ReactApp() );
+			$this->set( 'admin.redirect_actions', new RedirectActions() );
+			$this->set( 'admin.extras_actions', new ExtrasActions() );
 			$this->set( 'admin.list_columns', new ListColumns( $this->get( 'seo.meta_repository' ) ) );
 		}
 
+		$this->set( 'admin.api', new ApiLoader() );
 		$this->set( 'rest', new RestBootstrap( $this ) );
+
+		// Last, so feature modules can read any core service from register().
+		$this->set( 'modules.loader', new ModuleLoader() );
 
 		foreach ( $this->services as $service ) {
 			if ( $service instanceof Registrable ) {

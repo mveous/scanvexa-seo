@@ -1,0 +1,46 @@
+.scvx-gsi {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	min-height: 44px;
+	padding: 0 22px 0 16px;
+	background: var(--scvx-card);
+	color: var(--scvx-ink);
+	border: 1px solid var(--scvx-border);
+	border-radius: 999px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06);
+	font-weight: 600;
+	font-size: 15px;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+	transition: box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.scvx-gsi:hover {
+	background: var(--scvx-bg);
+	border-color: var(--scvx-primary);
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+	color: var(--scvx-ink);
+}
+.scvx-gsi:focus-visible {
+	outline: 3px solid var(--scvx-primary);
+	outline-offset: 2px;
+	color: var(--scvx-ink);
+}
+.scvx-gsi:active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12) inset; }
+.scvx-gsi--large { min-height: 48px; font-size: 16px; padding: 0 26px 0 18px; }
+.scvx-gsi__mark { flex: none; display: block; }
+.scvx-gsi__note { margin: 10px 0 0; color: var(--scvx-muted); font-size: 13px; }
+
+.scvx-gsetup { border: 1px dashed var(--scvx-border); border-radius: var(--scvx-radius); padding: 16px; background: var(--scvx-bg); }
+.scvx-gsetup__lead { margin: 0 0 8px; font-weight: 600; color: var(--scvx-ink); }
+.scvx-gsetup__list { margin: 0 0 14px 20px; color: var(--scvx-ink); }
+.scvx-gsetup__list li { margin-bottom: 6px; }
+
+.scvx-gconn { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; padding: 18px; background: var(--scvx-card); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius); }
+.scvx-gconn__title { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--scvx-ink); font-size: 16px; }
+.scvx-gconn__status { margin: 0; color: var(--scvx-muted); }
+.scvx-gconn__meta { margin: 0; color: var(--scvx-muted); font-size: 13px; }
+.scvx-gconn__ok { color: var(--scvx-success); font-weight: 600; }
+.scvx-gconn__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

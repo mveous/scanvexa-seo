@@ -186,7 +186,22 @@ final class DashboardView implements View {
 			<?php endif; ?>
 
 			<h2 class="scvx-section-heading"><?php esc_html_e( 'Score by area', 'scanvexa-seo' ); ?></h2>
-			<div class="scvx-grid scvx-grid--categories">
+			<?php if ( null === $overall ) : ?>
+				<div class="scvx-card scvx-card--cta scvx-card--empty">
+					<div class="scvx-card__header">
+						<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
+						<h3 class="scvx-card__title"><?php esc_html_e( 'Your scores will appear here', 'scanvexa-seo' ); ?></h3>
+					</div>
+					<p class="scvx-card__description">
+						<?php
+						echo $scan_running
+							? esc_html__( 'The first scan is running. Scores for technical SEO, on-page SEO, content, schema and images show up when it finishes.', 'scanvexa-seo' )
+							: esc_html__( 'Run a scan to check every published page. You get a health score plus a score for technical SEO, on-page SEO, content, schema and images. Scanning only reads your own site.', 'scanvexa-seo' );
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+			<div class="scvx-grid scvx-grid--categories"<?php echo null === $overall ? ' hidden' : ''; ?>>
 				<?php
 				$labels = array(
 					'technical' => __( 'Technical SEO', 'scanvexa-seo' ),
@@ -369,8 +384,87 @@ final class DashboardView implements View {
 				'queued'    => __( 'Queued', 'scanvexa-seo' ),
 			);
 			?>
+			<?php
+			// Real stored scan scores, oldest first, for the trend chart.
+			$trend = array();
+			foreach ( array_reverse( $auditor ? $auditor->get_scan_history( 10 ) : array() ) as $past_scan ) {
+				$past_summary = json_decode( (string) ( $past_scan['results_summary'] ?? '' ), true );
+				if ( 'completed' === ( $past_scan['status'] ?? '' ) && is_array( $past_summary ) && isset( $past_summary['overall'] ) ) {
+					$trend[] = max( 0, min( 100, (int) $past_summary['overall'] ) );
+				}
+			}
+			$trend_count = count( $trend );
+			?>
 			<h2 class="scvx-section-heading"><?php esc_html_e( 'History', 'scanvexa-seo' ); ?></h2>
 			<div class="scvx-cards">
+				<section class="scvx-card" aria-labelledby="scvx-card-trend">
+					<div class="scvx-card__header">
+						<span class="dashicons dashicons-chart-line" aria-hidden="true"></span>
+						<h3 class="scvx-card__title" id="scvx-card-trend"><?php esc_html_e( 'Score trend', 'scanvexa-seo' ); ?></h3>
+					</div>
+					<?php if ( $trend_count < 2 ) : ?>
+						<p class="scvx-card__description">
+							<?php
+							echo 0 === $trend_count
+								? esc_html__( 'No completed scans yet. After your second scan, a chart of how your health score changes over time appears here.', 'scanvexa-seo' )
+								: esc_html__( 'One scan is complete. Run another scan after you fix some issues and the chart will show whether your score improved.', 'scanvexa-seo' );
+							?>
+						</p>
+					<?php else : ?>
+						<?php
+						$width  = 320;
+						$height = 96;
+						$pad    = 8;
+						$points = array();
+						foreach ( $trend as $i => $point_score ) {
+							$px       = $pad + ( $width - 2 * $pad ) * $i / ( $trend_count - 1 );
+							$py       = $pad + ( $height - 2 * $pad ) * ( 100 - $point_score ) / 100;
+							$points[] = array( round( $px, 1 ), round( $py, 1 ) );
+						}
+						$line   = implode( ' ', array_map( static fn( $p ) => $p[0] . ',' . $p[1], $points ) );
+						$delta  = $trend[ $trend_count - 1 ] - $trend[ $trend_count - 2 ];
+						$last   = $points[ $trend_count - 1 ];
+						$y_good = $pad + ( $height - 2 * $pad ) * 0.2;
+						$y_ok   = $pad + ( $height - 2 * $pad ) * 0.5;
+						?>
+						<p class="scvx-metric">
+							<?php echo esc_html( (string) $trend[ $trend_count - 1 ] ); ?>
+							<small>
+								<?php
+								if ( 0 === $delta ) {
+									esc_html_e( 'no change since the previous scan', 'scanvexa-seo' );
+								} else {
+									echo esc_html(
+										sprintf(
+											/* translators: %s: signed point change, e.g. +4 or -3 */
+											_n( '%s point since the previous scan', '%s points since the previous scan', abs( $delta ), 'scanvexa-seo' ),
+											( $delta > 0 ? '+' : '−' ) . abs( $delta )
+										)
+									);
+								}
+								?>
+							</small>
+						</p>
+						<svg class="scvx-trend" viewBox="0 0 <?php echo (int) $width; ?> <?php echo (int) $height; ?>" role="img" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: comma-separated scores, oldest first */ __( 'Health score over the last scans, oldest first: %s', 'scanvexa-seo' ), implode( ', ', $trend ) ) ); ?>" focusable="false">
+							<line class="scvx-trend__grid" x1="<?php echo (int) $pad; ?>" x2="<?php echo (int) ( $width - $pad ); ?>" y1="<?php echo esc_attr( (string) $y_good ); ?>" y2="<?php echo esc_attr( (string) $y_good ); ?>" />
+							<line class="scvx-trend__grid" x1="<?php echo (int) $pad; ?>" x2="<?php echo (int) ( $width - $pad ); ?>" y1="<?php echo esc_attr( (string) $y_ok ); ?>" y2="<?php echo esc_attr( (string) $y_ok ); ?>" />
+							<polyline class="scvx-trend__line" points="<?php echo esc_attr( $line ); ?>" />
+							<circle class="scvx-trend__dot" cx="<?php echo esc_attr( (string) $last[0] ); ?>" cy="<?php echo esc_attr( (string) $last[1] ); ?>" r="4" />
+						</svg>
+						<p class="scvx-field__help">
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: %d: number of scans in the chart */
+									_n( 'Last %d completed scan. Dashed lines mark 80 (good) and 50 (needs work).', 'Last %d completed scans. Dashed lines mark 80 (good) and 50 (needs work).', $trend_count, 'scanvexa-seo' ),
+									$trend_count
+								)
+							);
+							?>
+						</p>
+					<?php endif; ?>
+				</section>
+
 				<section class="scvx-card" aria-labelledby="scvx-card-scans">
 					<div class="scvx-card__header">
 						<span class="dashicons dashicons-backup" aria-hidden="true"></span>

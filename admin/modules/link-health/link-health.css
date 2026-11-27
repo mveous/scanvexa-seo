@@ -1,0 +1,8 @@
+.scvx-linkhealth .scvx-lh-url { word-break: break-all; display: inline-block; max-width: 420px; }
+.scvx-linkhealth .scvx-lh-actions { min-width: 220px; }
+.scvx-linkhealth .scvx-lh-inline { display: inline; }
+.scvx-linkhealth .scvx-lh-inline .scvx-link-button { padding: 0 10px 0 0; }
+.scvx-linkhealth .scvx-lh-details { margin: 4px 0; }
+.scvx-linkhealth .scvx-lh-details summary { cursor: pointer; color: var(--scvx-primary); font-size: var(--scvx-fs-sm); }
+.scvx-linkhealth .scvx-lh-details .scvx-inline-fix { margin-top: 6px; min-width: 0; flex-wrap: wrap; }
+.scvx-linkhealth .scvx-lh-badge--broken { background: #fef2f2; color: var(--scvx-danger); }

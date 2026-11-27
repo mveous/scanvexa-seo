@@ -1,0 +1,15 @@
+/* "SEO at a glance" dashboard widget. */
+.scvx-glance { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.scvx-glance__score { display: flex; align-items: baseline; gap: 4px; padding: 8px 14px; border-radius: 6px; border: 2px solid #646970; color: #1d2327; }
+.scvx-glance__score--good { border-color: #008a20; }
+.scvx-glance__score--ok { border-color: #996800; }
+.scvx-glance__score--poor { border-color: #b32d2e; }
+.scvx-glance__num { font-size: 32px; font-weight: 700; line-height: 1; }
+.scvx-glance__of { color: #50575e; }
+.scvx-glance__word { margin-left: 6px; font-weight: 600; }
+.scvx-glance__counts { display: flex; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.scvx-glance__counts strong { font-size: 16px; }
+.scvx-glance__time { color: #50575e; margin: 10px 0; }
+.scvx-glance__heading { margin: 12px 0 4px; padding: 0; font-size: 13px; }
+.scvx-glance__steps { margin: 0 0 10px 18px; }
+.scvx-glance__footer { margin: 8px 0 0; }

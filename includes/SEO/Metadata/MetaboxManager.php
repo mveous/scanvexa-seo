@@ -142,6 +142,72 @@ final class MetaboxManager implements Registrable {
 			return;
 		}
 
+		if ( ! self::enqueue_react_bundle() ) {
+			$this->enqueue_legacy_script();
+		}
+
+		$editor_css_time = (int) @filemtime( SCVX_DIR . 'admin/css/editor.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		wp_enqueue_style(
+			'scanvexa-seo-editor',
+			SCVX_URL . 'admin/css/editor.css',
+			array(),
+			SCVX_VERSION . '.' . $editor_css_time
+		);
+	}
+
+	/**
+	 * Enqueue the React editor bundle (SEO + Readability panels) once.
+	 *
+	 * @return bool True when build/editor.js is in use, false to fall back to the legacy script.
+	 */
+	public static function enqueue_react_bundle(): bool {
+		$file = SCVX_DIR . 'build/editor.js';
+		if ( ! is_readable( $file ) ) {
+			return false;
+		}
+		if ( wp_script_is( 'scanvexa-seo-editor', 'enqueued' ) ) {
+			return true;
+		}
+
+		$asset_file = SCVX_DIR . 'build/editor.asset.php';
+		$deps       = array( 'wp-plugins', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch', 'wp-editor' );
+		$version    = SCVX_VERSION;
+		if ( is_readable( $asset_file ) ) {
+			$asset   = require $asset_file;
+			$deps    = $asset['dependencies'] ?? $deps;
+			$version = $asset['version'] ?? $version;
+		}
+		// Tie the cache-busting query string to the file itself.
+		$version .= '.' . (int) @filemtime( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+
+		wp_enqueue_script( 'scanvexa-seo-editor', SCVX_URL . 'build/editor.js', $deps, $version, true );
+		wp_set_script_translations( 'scanvexa-seo-editor', 'scanvexa-seo', SCVX_DIR . 'languages' );
+
+		$style = SCVX_DIR . 'build/style-editor.css';
+		if ( is_readable( $style ) ) {
+			wp_enqueue_style( 'scanvexa-seo-editor-build', SCVX_URL . 'build/style-editor.css', array(), SCVX_VERSION . '.' . (int) @filemtime( $style ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		}
+
+		self::localize_editor_config();
+		return true;
+	}
+
+	private static function localize_editor_config(): void {
+		wp_localize_script(
+			'scanvexa-seo-editor',
+			'scvxEditor',
+			array(
+				'restUrl'          => esc_url_raw( rest_url( 'scvx/v1' ) ),
+				'nonce'            => wp_create_nonce( 'wp_rest' ),
+				'metaPrefix'       => '_scvx_',
+				'titleLimit'       => 60,
+				'descriptionLimit' => 160,
+			)
+		);
+	}
+
+	private function enqueue_legacy_script(): void {
 		$asset_file = SCVX_DIR . 'admin/js/editor.asset.php';
 		$deps       = array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data', 'wp-core-data', 'wp-i18n', 'wp-api-fetch', 'wp-editor' );
 		$version    = SCVX_VERSION;
@@ -152,32 +218,12 @@ final class MetaboxManager implements Registrable {
 			$version = $asset['version'] ?? $version;
 		}
 
-		wp_enqueue_script(
-			'scanvexa-seo-editor',
-			SCVX_URL . 'admin/js/editor.js',
-			$deps,
-			$version,
-			true
-		);
+		// Tie the cache-busting query string to the file itself so an updated script is never served stale.
+		$editor_js_time = (int) @filemtime( SCVX_DIR . 'admin/js/editor.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$version        = $version . '.' . $editor_js_time;
 
-		wp_enqueue_style(
-			'scanvexa-seo-editor',
-			SCVX_URL . 'admin/css/editor.css',
-			array(),
-			SCVX_VERSION
-		);
-
-		wp_localize_script(
-			'scanvexa-seo-editor',
-			'scvxEditor',
-			array(
-				'restUrl'      => esc_url_raw( rest_url( 'scvx/v1' ) ),
-				'nonce'        => wp_create_nonce( 'wp_rest' ),
-				'metaPrefix'   => '_scvx_',
-				'titleLimit'   => 60,
-				'descriptionLimit' => 160,
-			)
-		);
+		wp_enqueue_script( 'scanvexa-seo-editor', SCVX_URL . 'admin/js/editor.js', $deps, $version, true );
+		self::localize_editor_config();
 	}
 
 	/**

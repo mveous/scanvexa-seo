@@ -35,10 +35,19 @@ final class Credentials {
 		$google = is_array( $stored ) && is_array( $stored['google'] ?? null ) ? $stored['google'] : array();
 		$google = array_replace( Settings::defaults()['google'], $google );
 
+		$sc  = (string) $google['sc_property'];
+		$ga4 = (string) $google['ga4_property'];
+		if ( SiteKit::active() ) {
+			// Site Kit already knows the properties; use them unless the admin picked others.
+			$kit = SiteKit::properties();
+			$sc  = '' !== $sc ? $sc : $kit['search_console'];
+			$ga4 = '' !== $ga4 ? $ga4 : $kit['ga4'];
+		}
+
 		return array(
-			'enabled'           => ! empty( $google['enabled'] ),
-			'sc_property'       => (string) $google['sc_property'],
-			'ga4_property'      => (string) $google['ga4_property'],
+			'enabled'           => ! empty( $google['enabled'] ) || SiteKit::active(),
+			'sc_property'       => $sc,
+			'ga4_property'      => $ga4,
 			'pagespeed_enabled' => ! empty( $google['pagespeed_enabled'] ),
 		);
 	}
@@ -87,7 +96,7 @@ final class Credentials {
 	}
 
 	public static function is_connected(): bool {
-		return self::has( 'refresh_token' );
+		return self::has( 'refresh_token' ) || SiteKit::active();
 	}
 
 	public static function has_oauth_client(): bool {

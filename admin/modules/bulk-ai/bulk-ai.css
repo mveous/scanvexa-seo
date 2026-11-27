@@ -1,0 +1,13 @@
+.scvx-bulk-ai .scvx-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+.scvx-bulk-ai__count { margin-left: auto; opacity: .75; }
+.scvx-bulk-ai__progress { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.scvx-bulk-ai__progress progress { flex: 1; max-width: 360px; height: 10px; }
+.scvx-bulk-ai__check { width: 32px; }
+.scvx-bulk-ai__meta { margin-top: 4px; }
+.scvx-bulk-ai__current { opacity: .8; font-size: 12px; margin-bottom: 4px; word-break: break-word; }
+.scvx-bulk-ai__suggest textarea { width: 100%; min-height: 56px; box-sizing: border-box; }
+.scvx-bulk-ai__suggest label { display: flex; gap: 6px; align-items: flex-start; }
+.scvx-bulk-ai__len { font-size: 11px; opacity: .7; }
+.scvx-bulk-ai__err { color: #b32d2e; font-size: 12px; }
+.scvx-bulk-ai__saved { color: #1a7f37; font-size: 12px; font-weight: 600; }
+@media (max-width: 782px) { .scvx-bulk-ai .scvx-table-wrap { overflow-x: auto; } }

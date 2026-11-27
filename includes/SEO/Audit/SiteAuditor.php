@@ -1241,7 +1241,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 	public const ISSUE_STATUSES   = array( 'open', 'dismissed', 'resolved' );
 	public const ISSUE_SEVERITIES = array( 'high', 'medium', 'low' );
-	public const ISSUE_CATEGORIES = array( 'technical', 'on_page', 'content', 'schema', 'images' );
+	public const ISSUE_CATEGORIES = array( 'technical', 'on_page', 'content', 'schema', 'images', 'geo' );
 
 	/**
 	 * Build the WHERE clause shared by query_issues() and count_issues().

@@ -14,6 +14,7 @@ use Scvx\Admin\Views\SettingsTabs\AiTab;
 use Scvx\Admin\Views\SettingsTabs\BreadcrumbsTab;
 use Scvx\Admin\Views\SettingsTabs\CompatibilityTab;
 use Scvx\Admin\Views\SettingsTabs\ContentTab;
+use Scvx\Admin\Views\SettingsTabs\ExtrasTab;
 use Scvx\Admin\Views\SettingsTabs\GeneralTab;
 use Scvx\Admin\Views\SettingsTabs\GoogleTab;
 use Scvx\Admin\Views\SettingsTabs\LlmsTab;
@@ -42,24 +43,14 @@ final class SettingsView implements View {
 
 		$plugin = Plugin::instance();
 
-		$tabs = array(
-			'general'       => array( 'label' => __( 'General', 'scanvexa-seo' ) ),
-			'ai'            => array( 'label' => __( 'AI Providers', 'scanvexa-seo' ) ),
-			'seo'           => array( 'label' => __( 'SEO', 'scanvexa-seo' ) ),
-			'titles'        => array( 'label' => __( 'Search appearance', 'scanvexa-seo' ) ),
-			'output'        => array( 'label' => __( 'Site output', 'scanvexa-seo' ) ),
-			'tools'         => array( 'label' => __( 'Tools', 'scanvexa-seo' ) ),
-			'google'        => array( 'label' => __( 'Google', 'scanvexa-seo' ) ),
-			'content'       => array( 'label' => __( 'Content', 'scanvexa-seo' ) ),
-			'schema'        => array( 'label' => __( 'Schema', 'scanvexa-seo' ) ),
-			'sitemap'       => array( 'label' => __( 'Sitemap', 'scanvexa-seo' ) ),
-			'breadcrumbs'   => array( 'label' => __( 'Breadcrumbs', 'scanvexa-seo' ) ),
-			'llms'          => array( 'label' => __( 'llms.txt', 'scanvexa-seo' ) ),
-			'privacy'       => array( 'label' => __( 'Data sharing', 'scanvexa-seo' ) ),
-			'social'        => array( 'label' => __( 'Social', 'scanvexa-seo' ) ),
-			'compatibility' => array( 'label' => __( 'Compatibility', 'scanvexa-seo' ) ),
-			'advanced'      => array( 'label' => __( 'Advanced', 'scanvexa-seo' ) ),
-		);
+		$tabs = array();
+		foreach ( $this->tab_labels() as $key => $label ) {
+			$tabs[ $key ] = array( 'label' => $label );
+		}
+
+		foreach ( $this->module_tabs() as $key => $module_tab ) {
+			$tabs[ $key ] = array( 'label' => (string) $module_tab['label'] );
+		}
 
 		$current = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! isset( $tabs[ $current ] ) ) {
@@ -82,27 +73,44 @@ final class SettingsView implements View {
 			<?php endif; ?>
 
 			<div class="scvx-settings-layout">
-				<nav class="scvx-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'scanvexa-seo' ); ?>">
+				<nav class="scvx-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'scanvexa-seo' ); ?>"
+					data-scvx-nav
+					data-count-one="<?php echo esc_attr__( '1 section found', 'scanvexa-seo' ); ?>"
+					data-count-many="<?php /* translators: %d: number of settings sections matching the search */ echo esc_attr__( '%d sections found', 'scanvexa-seo' ); ?>"
+					data-count-none="<?php echo esc_attr__( 'No sections match your search', 'scanvexa-seo' ); ?>">
+					<div class="scvx-settings-search" role="search">
+						<label class="screen-reader-text" for="scvx-settings-search"><?php esc_html_e( 'Search settings sections', 'scanvexa-seo' ); ?></label>
+						<span class="dashicons dashicons-search" aria-hidden="true"></span>
+						<input type="search" id="scvx-settings-search" class="scvx-settings-search__input" placeholder="<?php esc_attr_e( 'Search settings', 'scanvexa-seo' ); ?>" autocomplete="off" aria-controls="scvx-settings-nav-list" />
+					</div>
+					<p class="screen-reader-text" role="status" aria-live="polite" data-scvx-nav-status></p>
+					<div id="scvx-settings-nav-list" class="scvx-settings-nav__list">
 					<?php foreach ( $this->groups() as $group_label => $keys ) : ?>
+						<div class="scvx-settings-nav__section" data-scvx-nav-section>
 						<span class="scvx-settings-nav__group"><?php echo esc_html( $group_label ); ?></span>
 						<?php foreach ( $keys as $key ) : ?>
 							<?php
 							if ( ! isset( $tabs[ $key ] ) ) {
 								continue;
 							}
+							$nav_desc = (string) ( $this->meta()[ $key ]['desc'] ?? '' );
 							?>
 							<a class="scvx-settings-nav__link <?php echo $current === $key ? 'is-active' : ''; ?>"
 								href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG . '&tab=' . $key ) ); ?>"
+								data-scvx-search="<?php echo esc_attr( $tabs[ $key ]['label'] . ' ' . $group_label . ' ' . $nav_desc ); ?>"
 								<?php echo $current === $key ? 'aria-current="page"' : ''; ?>>
 								<span class="dashicons dashicons-<?php echo esc_attr( $this->meta()[ $key ]['icon'] ?? 'admin-generic' ); ?>" aria-hidden="true"></span>
 								<span class="scvx-settings-nav__label"><?php echo esc_html( $tabs[ $key ]['label'] ); ?></span>
 								<?php if ( 'google' === $key ) : ?>
 									<?php $google_on = \Scvx\Google\Credentials::enabled() && \Scvx\Google\Credentials::is_connected(); ?>
-									<span class="scvx-badge <?php echo $google_on ? 'scvx-badge--ok' : 'scvx-badge--off'; ?>"><?php echo $google_on ? esc_html__( 'Connected', 'scanvexa-seo' ) : esc_html__( 'Not connected', 'scanvexa-seo' ); ?></span>
+									<span class="scvx-badge scvx-badge--sm <?php echo $google_on ? 'scvx-badge--ok' : 'scvx-badge--off'; ?>"><?php echo $google_on ? esc_html__( 'On', 'scanvexa-seo' ) : esc_html__( 'Off', 'scanvexa-seo' ); ?><span class="screen-reader-text"> <?php echo $google_on ? esc_html__( '(connected)', 'scanvexa-seo' ) : esc_html__( '(not connected)', 'scanvexa-seo' ); ?></span></span>
 								<?php endif; ?>
 							</a>
 						<?php endforeach; ?>
+						</div>
 					<?php endforeach; ?>
+					</div>
+					<p class="scvx-settings-nav__empty" data-scvx-nav-empty hidden><?php esc_html_e( 'No match. Try a different word, such as "sitemap" or "AI".', 'scanvexa-seo' ); ?></p>
 				</nav>
 
 				<div class="scvx-settings-content">
@@ -130,8 +138,109 @@ final class SettingsView implements View {
 	 *
 	 * @return array<string,array{icon:string,desc:string}>
 	 */
-	private function meta(): array {
+	/**
+	 * Settings tabs contributed by feature modules through the
+	 * scvx/settings_tabs filter: key => label, icon (Dashicons name), desc and
+	 * render (a callable that echoes the tab body).
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	/**
+	 * Core tab keys and labels, in display order.
+	 *
+	 * @return array<string,string>
+	 */
+	private function tab_labels(): array {
 		return array(
+			'general' => __( 'General', 'scanvexa-seo' ),
+			'ai' => __( 'AI Providers', 'scanvexa-seo' ),
+			'seo' => __( 'SEO', 'scanvexa-seo' ),
+			'titles' => __( 'Search appearance', 'scanvexa-seo' ),
+			'output' => __( 'Site output', 'scanvexa-seo' ),
+			'tools' => __( 'Tools', 'scanvexa-seo' ),
+			'extras' => __( 'Site tools', 'scanvexa-seo' ),
+			'google' => __( 'Google', 'scanvexa-seo' ),
+			'content' => __( 'Content', 'scanvexa-seo' ),
+			'schema' => __( 'Schema', 'scanvexa-seo' ),
+			'sitemap' => __( 'Sitemap', 'scanvexa-seo' ),
+			'breadcrumbs' => __( 'Breadcrumbs', 'scanvexa-seo' ),
+			'llms' => __( 'llms.txt', 'scanvexa-seo' ),
+			'privacy' => __( 'Data sharing', 'scanvexa-seo' ),
+			'social' => __( 'Social', 'scanvexa-seo' ),
+			'compatibility' => __( 'Compatibility', 'scanvexa-seo' ),
+			'advanced' => __( 'Advanced', 'scanvexa-seo' ),
+		);
+	}
+
+	/**
+	 * Sidebar structure for the React settings screen: groups of tabs, each with
+	 * key, label, icon and description. Same source as the PHP sidebar, so core
+	 * and module tabs always agree.
+	 *
+	 * @return array<int,array{label:string,tabs:array<int,array{key:string,label:string,icon:string,desc:string}>}>
+	 */
+	public function nav_data(): array {
+		$labels = array();
+		foreach ( $this->tab_labels() as $key => $label ) {
+			$labels[ $key ] = $label;
+		}
+		foreach ( $this->module_tabs() as $key => $tab ) {
+			$labels[ $key ] = (string) $tab['label'];
+		}
+		$meta = $this->meta();
+		$out  = array();
+
+		foreach ( $this->groups() as $group => $keys ) {
+			$tabs = array();
+			foreach ( $keys as $key ) {
+				if ( ! isset( $labels[ $key ] ) ) {
+					continue;
+				}
+				$tabs[] = array(
+					'key'   => $key,
+					'label' => $labels[ $key ],
+					'icon'  => (string) ( $meta[ $key ]['icon'] ?? 'admin-generic' ),
+					'desc'  => (string) ( $meta[ $key ]['desc'] ?? '' ),
+				);
+			}
+			if ( $tabs ) {
+				$out[] = array( 'label' => (string) $group, 'tabs' => $tabs );
+			}
+		}
+
+		return $out;
+	}
+
+	private function module_tabs(): array {
+		$tabs = array();
+		foreach ( (array) apply_filters( 'scvx/settings_tabs', array() ) as $key => $tab ) {
+			$key = sanitize_key( (string) $key );
+			if ( '' !== $key && is_array( $tab ) && isset( $tab['label'], $tab['render'] ) && is_callable( $tab['render'] ) ) {
+				$tabs[ $key ] = $tab;
+			}
+		}
+
+		return $tabs;
+	}
+
+	private function meta(): array {
+		$module_meta = array();
+		foreach ( $this->module_tabs() as $key => $tab ) {
+			$module_meta[ $key ] = array(
+				'icon' => (string) ( $tab['icon'] ?? 'admin-plugins' ),
+				'desc' => (string) ( $tab['desc'] ?? '' ),
+			);
+		}
+
+		return $module_meta + $this->core_meta();
+	}
+
+	private function core_meta(): array {
+		return array(
+			'extras'        => array(
+				'icon' => 'admin-tools',
+				'desc' => __( 'Image ALT text, header and footer code, an HTML sitemap, the primary category and who can use what.', 'scanvexa-seo' ),
+			),
 			'general'       => array(
 				'icon' => 'admin-generic',
 				'desc' => __( 'Tell the plugin what kind of site this is.', 'scanvexa-seo' ),
@@ -205,11 +314,21 @@ final class SettingsView implements View {
 	 * @return array<string,string[]>
 	 */
 	private function groups(): array {
+		$groups = $this->core_groups();
+		$extra  = array_keys( $this->module_tabs() );
+		if ( $extra ) {
+			$groups[ __( 'Modules', 'scanvexa-seo' ) ] = $extra;
+		}
+
+		return $groups;
+	}
+
+	private function core_groups(): array {
 		return array(
 			__( 'Setup', 'scanvexa-seo' )              => array( 'general', 'ai', 'google' ),
 			__( 'Search appearance', 'scanvexa-seo' )  => array( 'seo', 'titles', 'social', 'breadcrumbs' ),
 			__( 'Content and markup', 'scanvexa-seo' ) => array( 'content', 'schema', 'sitemap', 'llms' ),
-			__( 'Site and tools', 'scanvexa-seo' )     => array( 'output', 'tools', 'compatibility', 'advanced' ),
+			__( 'Site and tools', 'scanvexa-seo' )     => array( 'output', 'tools', 'extras', 'compatibility', 'advanced' ),
 			__( 'Privacy', 'scanvexa-seo' )            => array( 'privacy' ),
 		);
 	}
@@ -218,6 +337,12 @@ final class SettingsView implements View {
 	 * @param array<string,mixed> $values
 	 */
 	private function render_tab( string $tab, array $values, Plugin $plugin ): void {
+		$module_tabs = $this->module_tabs();
+		if ( isset( $module_tabs[ $tab ] ) ) {
+			call_user_func( $module_tabs[ $tab ]['render'] );
+			return;
+		}
+
 		$tab_view = match ( $tab ) {
 			'ai'            => new AiTab( $values, $plugin->get( 'ai.providers' ) ),
 			'compatibility' => new CompatibilityTab( $values, $plugin->get( 'compat.seo_plugins' ) ),
@@ -225,6 +350,7 @@ final class SettingsView implements View {
 			'titles'        => new TitlesTab( $values ),
 			'output'        => new OutputTab( $values ),
 			'tools'         => new ToolsTab( $values ),
+			'extras'        => new ExtrasTab( $values ),
 			'google'        => new GoogleTab( $values, $plugin->get( 'google.connection' ), $plugin->get( 'google.data' ) ),
 			'content'       => new ContentTab( $values ),
 			'schema'        => new SchemaTab( $values ),

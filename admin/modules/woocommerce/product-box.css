@@ -1,0 +1,13 @@
+.scvx-wc-box__label { margin: 0 0 6px; font-weight: 600; }
+.scvx-wc-box__hint { color: #646970; font-size: 12px; margin: 8px 0; }
+.scvx-wc-snippet { border: 1px solid #dcdcde; border-radius: 6px; padding: 10px 12px; background: #fff; }
+.scvx-wc-snippet__url { color: #1e6a3a; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scvx-wc-snippet__title { color: #1a0dab; font-size: 17px; line-height: 1.3; margin: 2px 0; word-wrap: break-word; }
+.scvx-wc-snippet__desc { color: #4d5156; font-size: 13px; line-height: 1.4; word-wrap: break-word; }
+.scvx-wc-snippet__title.is-long, .scvx-wc-snippet__desc.is-long { outline: 1px dashed #b32d2e; }
+.scvx-wc-check { margin: 10px 0; padding: 0; list-style: none; }
+.scvx-wc-check li { margin: 0 0 4px; }
+.scvx-wc-check .is-ok .scvx-wc-check__mark { color: #1a7f37; }
+.scvx-wc-check .is-bad .scvx-wc-check__mark { color: #b32d2e; }
+.scvx-wc-check__mark { display: inline-block; width: 1.2em; font-weight: 700; }
+.scvx-wc-box__exclude { display: block; margin-top: 8px; }

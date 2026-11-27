@@ -1,0 +1,21 @@
+.scvx-local__checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--scvx-sp-2); }
+.scvx-local__checks li { margin: 0; display: flex; }
+.scvx-local__checks .scvx-chip { border-radius: var(--scvx-radius-sm); align-items: flex-start; inline-size: 100%; }
+.scvx-local__logo { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-4); align-items: flex-start; }
+.scvx-local__logo-preview { display: grid; place-items: center; inline-size: 96px; block-size: 96px; flex: none; border: 1px dashed var(--scvx-border-strong); border-radius: var(--scvx-radius); background: var(--scvx-surface); color: var(--scvx-muted); overflow: hidden; }
+.scvx-local__logo-preview img { display: block; max-inline-size: 100%; max-block-size: 100%; object-fit: contain; }
+.scvx-local__logo-fields { flex: 1 1 260px; min-width: 0; }
+.scvx-local__media { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-2); align-items: center; margin-block-start: var(--scvx-sp-2); }
+.scvx-local__week { display: flex; flex-direction: column; border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius); overflow: hidden; }
+.scvx-local__day { display: grid; grid-template-columns: 110px 190px minmax(0, 1fr); align-items: center; gap: var(--scvx-sp-2) var(--scvx-sp-4); margin: 0; padding: var(--scvx-sp-3) var(--scvx-sp-4); border: 0; border-block-start: 1px solid var(--scvx-border); min-width: 0; }
+.scvx-local__day:first-child { border-block-start: 0; }
+.scvx-local__day:nth-child(even) { background: var(--scvx-surface); }
+.scvx-local__daylabel { font-weight: 600; }
+.scvx-local__ranges { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2) var(--scvx-sp-3); min-width: 0; }
+.scvx-local__range { display: inline-flex; align-items: center; gap: var(--scvx-sp-2); }
+.scvx-local__range .components-base-control { inline-size: 120px; }
+.scvx-local__special { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--scvx-sp-2) var(--scvx-sp-3); padding: var(--scvx-sp-3); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-sm); background: var(--scvx-card); }
+.scvx-local .scvx-tk-adv + .scvx-tk-adv { margin-block-start: 0; }
+@media (max-width: 782px) {
+	.scvx-local__day { grid-template-columns: 1fr; }
+}

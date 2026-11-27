@@ -31,6 +31,7 @@ $scvx_tables = array(
 	$wpdb->prefix . 'scvx_index',
 	$wpdb->prefix . 'scvx_keywords',
 	$wpdb->prefix . 'scvx_redirects',
+	$wpdb->prefix . 'scvx_log_404',
 	$wpdb->prefix . 'scvx_ai_usage',
 );
 
@@ -57,7 +58,10 @@ $scvx_options = array(
 	'scvx_google_property_lists',
 	'scvx_scan_state',
 	'scvx_scan_lock',
+	'scvx_redirect_options',
 );
+
+wp_clear_scheduled_hook( 'scvx_prune_404_log' );
 
 foreach ( $scvx_options as $scvx_option ) {
 	delete_option( $scvx_option );

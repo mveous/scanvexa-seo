@@ -1,0 +1,1 @@
+"use strict";(Array.isArray(globalThis.webpackChunkscanvexa_seo_admin)?globalThis.webpackChunkscanvexa_seo_admin:globalThis.webpackChunkscanvexa_seo_admin=[]).push([[5730],{4569(a,s,e){e.r(s)}}]);

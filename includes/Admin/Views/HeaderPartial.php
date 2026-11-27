@@ -30,6 +30,7 @@ final class HeaderPartial implements View {
 
 		$nav = array(
 			'dashboard' => array( 'label' => __( 'Dashboard', 'scanvexa-seo' ), 'page' => Menu::DASHBOARD_SLUG ),
+			'redirects' => array( 'label' => __( 'Redirects & 404s', 'scanvexa-seo' ), 'page' => Menu::REDIRECTS_SLUG ),
 			'settings'  => array( 'label' => __( 'Settings', 'scanvexa-seo' ), 'page' => Menu::SETTINGS_SLUG ),
 		);
 		?>
@@ -39,9 +40,10 @@ final class HeaderPartial implements View {
 					<span class="dashicons dashicons-superhero-alt" aria-hidden="true"></span>
 					<span class="scvx-topbar__title"><?php esc_html_e( 'Scanvexa SEO — AI Website Analyzer', 'scanvexa-seo' ); ?></span>
 				</div>
-				<nav class="scvx-topbar__nav">
+				<nav class="scvx-topbar__nav" aria-label="<?php esc_attr_e( 'Scanvexa SEO', 'scanvexa-seo' ); ?>">
 					<?php foreach ( $nav as $key => $item ) : ?>
 						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . $item['page'] ) ); ?>"
+							<?php echo $active_tab === $key ? 'aria-current="page"' : ''; ?>
 							class="scvx-topbar__link <?php echo $active_tab === $key ? 'is-active' : ''; ?>">
 							<?php echo esc_html( $item['label'] ); ?>
 						</a>

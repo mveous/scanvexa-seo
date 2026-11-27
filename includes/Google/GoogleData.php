@@ -115,6 +115,10 @@ final class GoogleData implements Registrable {
 					'striking_pages'   => Insights::striking_distance( $pages ),
 					'low_ctr_pages'    => Insights::low_ctr( $pages ),
 				);
+
+				if ( SiteKit::active() ) {
+					$data['search_console'] += $this->sc_extras( $range );
+				}
 			}
 		}
 
@@ -128,12 +132,84 @@ final class GoogleData implements Registrable {
 					'top_pages'      => array_slice( $rows, 0, 10 ),
 					'low_engagement' => Insights::low_engagement( $rows ),
 				);
+
+				if ( SiteKit::active() ) {
+					$data['analytics'] += $this->ga4_extras( $range );
+				}
 			}
 		}
 
 		update_option( self::DATA_OPTION, $data, false );
 
 		return $data;
+	}
+
+	/**
+	 * Extra Search Console breakdowns (Site Kit only): devices, countries, daily.
+	 *
+	 * @param array{start:string,end:string} $range
+	 *
+	 * @return array<string,array<int,array<string,mixed>>>
+	 */
+	private function sc_extras( array $range ): array {
+		$out = array();
+		foreach ( array( 'devices' => 'device', 'countries' => 'country', 'daily' => 'date' ) as $key => $dimension ) {
+			$rows = SiteKit::search_analytics( $range['start'], $range['end'], array( $dimension ), 'date' === $dimension ? 100 : 50 );
+			if ( ! is_wp_error( $rows ) ) {
+				$out[ $key ] = 'date' === $dimension ? $rows : Insights::top( $rows, 15 );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Extra GA4 reports (Site Kit only): totals, channels, devices, countries, daily.
+	 *
+	 * @param array{start:string,end:string} $range
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function ga4_extras( array $range ): array {
+		$metrics = array( 'screenPageViews', 'sessions', 'totalUsers', 'engagementRate' );
+		$out     = array();
+
+		$totals = SiteKit::ga4_report( $range['start'], $range['end'], array(), array_merge( $metrics, array( 'newUsers' ) ), 1 );
+		if ( ! is_wp_error( $totals ) && $totals ) {
+			$out['totals'] = $totals[0];
+		}
+
+		$dimensions = array(
+			'channels'  => 'sessionDefaultChannelGroup',
+			'devices'   => 'deviceCategory',
+			'countries' => 'country',
+			'daily'     => 'date',
+		);
+		foreach ( $dimensions as $key => $dimension ) {
+			$rows = SiteKit::ga4_report( $range['start'], $range['end'], array( $dimension ), $metrics, 'date' === $dimension ? 100 : 15 );
+			if ( is_wp_error( $rows ) ) {
+				continue;
+			}
+			$list = array_map(
+				static fn( $r ) => array(
+					'label'           => (string) $r[ $dimension ],
+					'views'           => (int) $r['screenPageViews'],
+					'sessions'        => (int) $r['sessions'],
+					'users'           => (int) $r['totalUsers'],
+					'engagement_rate' => (float) $r['engagementRate'],
+				),
+				$rows
+			);
+			usort(
+				$list,
+				'date' === $dimension
+					? static fn( $a, $b ) => strcmp( $a['label'], $b['label'] )
+					: static fn( $a, $b ) => $b['sessions'] <=> $a['sessions']
+			);
+			$out[ $key ] = $list;
+		}
+
+		return $out;
 	}
 
 	/**

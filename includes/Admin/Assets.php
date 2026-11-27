@@ -31,14 +31,14 @@ final class Assets implements Registrable {
 			self::HANDLE,
 			SCVX_URL . 'admin/css/admin.css',
 			array(),
-			SCVX_VERSION
+			SCVX_VERSION . '.' . (int) @filemtime( SCVX_DIR . 'admin/css/admin.css' ) // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- cache-busting by file time.
 		);
 
 		wp_enqueue_script(
 			self::HANDLE,
 			SCVX_URL . 'admin/js/admin.js',
 			array( 'wp-i18n' ),
-			SCVX_VERSION,
+			SCVX_VERSION . '.' . (int) @filemtime( SCVX_DIR . 'admin/js/admin.js' ), // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- cache-busting by file time.
 			true
 		);
 

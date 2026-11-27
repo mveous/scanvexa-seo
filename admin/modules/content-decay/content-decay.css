@@ -1,0 +1,10 @@
+.scvx-decay__recalc { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 12px; }
+.scvx-decay__reasons { margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 1.5; }
+.scvx-decay__reasons li { margin: 0; }
+.scvx-decay__actions { white-space: nowrap; }
+.scvx-decay__actions > * { display: inline-block; margin-inline-end: 10px; }
+.scvx-decay__inline { display: inline; margin: 0; }
+.scvx-decay__down { color: #b91c1c; font-weight: 600; }
+.scvx-decay__up { color: #166534; font-weight: 600; }
+.scvx-badge.scvx-decay__high { background: #fee2e2; color: #991b1b; }
+.scvx-decay .scvx-toolbar__search { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }

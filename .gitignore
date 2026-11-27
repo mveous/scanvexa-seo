@@ -40,3 +40,6 @@ vendor/yoast/
 
 # Bundled AI provider SDKs ship their own test suites upstream; never track them.
 includes/ai-providers/vendor/wordpress/*/tests/
+node_modules/
+build/*.map
+.build.lock/
