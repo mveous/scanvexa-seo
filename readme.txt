@@ -1,4 +1,4 @@
-=== Scanvexa SEO — AI Website Analyzer ===
+=== Scanvexa SEO - AI Website Analyzer ===
 Contributors: deep7197
 Tags: seo, ai seo, schema, sitemap, meta tags
 Requires at least: 7.0
@@ -12,7 +12,7 @@ AI-powered SEO agent for WordPress. Connect your own AI provider, scan your site
 
 == Description ==
 
-**Scanvexa SEO — AI Website Analyzer** is a modern, intelligent WordPress SEO plugin designed to audit, optimize, and streamline your search engine performance using artificial intelligence.
+**Scanvexa SEO - AI Website Analyzer** is a modern, intelligent WordPress SEO plugin designed to audit, optimize, and streamline your search engine performance using artificial intelligence.
 
 Bring Your Own Key (BYOK) to connect directly with leading AI providers—including **OpenAI (ChatGPT)**, **Anthropic (Claude)**, and **Google Gemini**—to generate high-converting meta titles, meta descriptions, image ALT text, and structured data schemas with no middleman markup or vendor lock-in.
 

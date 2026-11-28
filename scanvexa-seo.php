@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name:       Scanvexa SEO — AI Website Analyzer
+ * Plugin Name:       Scanvexa SEO - AI Website Analyzer
  * Description:       AI-powered SEO agent for WordPress. Connect your own AI provider, scan your site, and let AI analyze and improve your SEO.
  * Version:           1.0.3
  * Requires at least: 7.0
