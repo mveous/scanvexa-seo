@@ -152,8 +152,9 @@ final class SchemaGenerator implements Registrable {
 		$schema   = $settings['schema'] ?? array();
 		$url      = (string) get_permalink( $post );
 
+		$is_person    = 'person' === ( $schema['represents'] ?? 'organization' );
 		$organization = array(
-			'@type' => $schema['organization_type'] ?? 'Organization',
+			'@type' => $is_person ? 'Person' : ( $schema['organization_type'] ?? 'Organization' ),
 			'@id'   => home_url( '/#organization' ),
 			'name'  => $schema['organization_name'] ?? get_bloginfo( 'name' ),
 			'url'   => home_url( '/' ),
@@ -165,9 +166,37 @@ final class SchemaGenerator implements Registrable {
 			);
 		}
 
+		if ( $is_person ) {
+			$user = ! empty( $schema['person_user'] ) ? get_userdata( (int) $schema['person_user'] ) : false;
+			if ( $user ) {
+				$organization['name'] = $user->display_name;
+			}
+			if ( ! empty( $schema['person_image'] ) ) {
+				$organization['image'] = array( '@type' => 'ImageObject', 'url' => esc_url_raw( $schema['person_image'] ) );
+			}
+			unset( $organization['logo'] );
+		}
+		if ( ! empty( $schema['alt_name'] ) ) {
+			$organization['alternateName'] = (string) $schema['alt_name'];
+		}
+		if ( ! empty( $schema['description'] ) ) {
+			$organization['description'] = (string) $schema['description'];
+		}
+		if ( ! $is_person ) {
+			$map = array( 'email' => 'email', 'phone' => 'telephone', 'legal_name' => 'legalName', 'founding_date' => 'foundingDate', 'vat_id' => 'vatID', 'tax_id' => 'taxID', 'iso6523' => 'iso6523Code', 'duns' => 'duns', 'lei_code' => 'leiCode', 'naics' => 'naics' );
+			foreach ( $map as $key => $property ) {
+				if ( ! empty( $schema[ $key ] ) ) {
+					$organization[ $property ] = (string) $schema[ $key ];
+				}
+			}
+			if ( ! empty( $schema['employees'] ) ) {
+				$organization['numberOfEmployees'] = array( '@type' => 'QuantitativeValue', 'value' => (string) $schema['employees'] );
+			}
+		}
+
 		$social = is_array( $settings['social'] ?? null ) ? $settings['social'] : array();
 		$same   = array();
-		foreach ( array( 'facebook_url', 'instagram_url', 'linkedin_url', 'youtube_url', 'pinterest_url' ) as $profile ) {
+		foreach ( array( 'facebook_url', 'instagram_url', 'linkedin_url', 'youtube_url', 'pinterest_url', 'mastodon_url' ) as $profile ) {
 			if ( ! empty( $social[ $profile ] ) ) {
 				$same[] = esc_url_raw( (string) $social[ $profile ] );
 			}
@@ -187,6 +216,9 @@ final class SchemaGenerator implements Registrable {
 			'inLanguage' => get_bloginfo( 'language' ),
 			'publisher'  => array( '@id' => home_url( '/#organization' ) ),
 		);
+		if ( ! empty( $settings['seo']['alt_site_name'] ) ) {
+			$website['alternateName'] = (string) $settings['seo']['alt_site_name'];
+		}
 
 		$webpage = array(
 			'@type'    => 'WebPage',
@@ -199,8 +231,9 @@ final class SchemaGenerator implements Registrable {
 
 		$graph = array( $organization, $website, $webpage );
 
-		if ( 'post' === $post->post_type || post_type_supports( $post->post_type, 'excerpt' ) ) {
-			$article_type = 'post' === $post->post_type ? 'BlogPosting' : 'Article';
+		$article_choice = (string) ( $settings['features']['article_types'][ $post->post_type ] ?? '' );
+		if ( 'None' !== $article_choice && ( 'post' === $post->post_type || post_type_supports( $post->post_type, 'excerpt' ) || '' !== $article_choice ) ) {
+			$article_type = '' !== $article_choice ? $article_choice : ( 'post' === $post->post_type ? 'BlogPosting' : 'Article' );
 
 			$article = array(
 				'@type'         => $article_type,

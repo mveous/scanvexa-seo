@@ -63,6 +63,7 @@ final class SettingsApi extends AbstractController {
 			)
 		);
 
+		register_rest_route( self::NAMESPACE, '/settings-batch', array( 'methods' => \WP_REST_Server::READABLE, 'callback' => array( $this, 'get_batch' ), 'permission_callback' => $perm ) );
 		register_rest_route( self::NAMESPACE, '/settings-meta/titles', array( 'methods' => \WP_REST_Server::READABLE, 'callback' => array( $this, 'titles_meta' ), 'permission_callback' => $perm ) );
 		register_rest_route( self::NAMESPACE, '/status', array( 'methods' => \WP_REST_Server::READABLE, 'callback' => array( $this, 'status' ), 'permission_callback' => $perm ) );
 
@@ -98,7 +99,32 @@ final class SettingsApi extends AbstractController {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
 		}
 
-		return $this->success( $all[ $section ] );
+		$data = $all[ $section ];
+		if ( 'seo' === $section ) {
+			$data['tagline'] = (string) get_option( 'blogdescription', '' );
+		}
+
+		return $this->success( $data );
+	}
+
+	/**
+	 * Several sections in one request (pages that edit more than one section).
+	 */
+	public function get_batch( \WP_REST_Request $request ): \WP_REST_Response {
+		$all  = $this->settings()->get_all();
+		$out  = array();
+		$list = array_filter( array_map( 'sanitize_key', explode( ',', (string) $request->get_param( 'sections' ) ) ) );
+
+		foreach ( $list as $section ) {
+			if ( isset( $all[ $section ] ) ) {
+				$out[ $section ] = $all[ $section ];
+				if ( 'seo' === $section ) {
+					$out[ $section ]['tagline'] = (string) get_option( 'blogdescription', '' );
+				}
+			}
+		}
+
+		return $this->success( $out );
 	}
 
 	public function save_section( \WP_REST_Request $request ): \WP_REST_Response {
@@ -109,6 +135,14 @@ final class SettingsApi extends AbstractController {
 		$saved = $this->settings()->save_section( $section, $values );
 		if ( null === $saved ) {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
+		}
+
+		// The tagline is the WordPress one (Settings > General), like Yoast's Site basics.
+		if ( 'seo' === $section ) {
+			if ( isset( $values['tagline'] ) ) {
+				update_option( 'blogdescription', sanitize_text_field( (string) $values['tagline'] ) );
+			}
+			$saved['tagline'] = (string) get_option( 'blogdescription', '' );
 		}
 
 		return $this->success( $saved );
@@ -129,9 +163,10 @@ final class SettingsApi extends AbstractController {
 
 		return $this->success(
 			array(
-				'post_types' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name ), $types ) ),
-				'taxonomies' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name ), $taxes ) ),
+				'post_types' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name, 'nav' => (bool) $t->show_in_nav_menus ), $types ) ),
+				'taxonomies' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name, 'nav' => (bool) $t->show_in_nav_menus ), $taxes ) ),
 				'variables'  => $vars,
+				'separator'  => (string) $this->settings()->get( 'seo', 'title_separator', '-' ),
 			)
 		);
 	}

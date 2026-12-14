@@ -153,6 +153,7 @@ final class SettingsView implements View {
 	private function tab_labels(): array {
 		return array(
 			'general' => __( 'General', 'scanvexa-seo' ),
+			'features' => __( 'Site features', 'scanvexa-seo' ),
 			'ai' => __( 'AI Providers', 'scanvexa-seo' ),
 			'seo' => __( 'SEO', 'scanvexa-seo' ),
 			'titles' => __( 'Search appearance', 'scanvexa-seo' ),
@@ -241,6 +242,10 @@ final class SettingsView implements View {
 				'icon' => 'admin-tools',
 				'desc' => __( 'Image ALT text, header and footer code, an HTML sitemap, the primary category and who can use what.', 'scanvexa-seo' ),
 			),
+			'features'      => array(
+				'icon' => 'screenoptions',
+				'desc' => __( 'Switch features on or off: content analysis, social sharing, admin bar, public endpoints and per-content-type controls.', 'scanvexa-seo' ),
+			),
 			'general'       => array(
 				'icon' => 'admin-generic',
 				'desc' => __( 'Tell the plugin what kind of site this is.', 'scanvexa-seo' ),
@@ -325,7 +330,7 @@ final class SettingsView implements View {
 
 	private function core_groups(): array {
 		return array(
-			__( 'Setup', 'scanvexa-seo' )              => array( 'general', 'ai', 'google' ),
+			__( 'Setup', 'scanvexa-seo' )              => array( 'general', 'features', 'ai', 'google' ),
 			__( 'Search appearance', 'scanvexa-seo' )  => array( 'seo', 'titles', 'social', 'breadcrumbs' ),
 			__( 'Content and markup', 'scanvexa-seo' ) => array( 'content', 'schema', 'sitemap', 'llms' ),
 			__( 'Site and tools', 'scanvexa-seo' )     => array( 'output', 'tools', 'extras', 'compatibility', 'advanced' ),

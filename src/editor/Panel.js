@@ -74,6 +74,7 @@ export default function Panel() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ postId, title, description ] );
 
+	const features = config.features || {};
 	const checks = analysis && analysis.checks ? analysis.checks : [];
 	let checksBody;
 	if ( checks.length > 0 ) {
@@ -113,12 +114,14 @@ export default function Panel() {
 			title={ __( 'Scanvexa SEO — AI Website Analyzer', 'scanvexa-seo' ) }
 			className="scvx-editor-panel"
 		>
-			<ScoreRing
-				analysis={ analysis }
-				loading={ analyzing }
-				error={ analysisError }
-				onRetry={ runAnalysis }
-			/>
+			{ features.seoAnalysis !== false && (
+				<ScoreRing
+					analysis={ analysis }
+					loading={ analyzing }
+					error={ analysisError }
+					onRetry={ runAnalysis }
+				/>
+			) }
 
 			<PanelBody
 				title={ __( 'Snippet and keyword', 'scanvexa-seo' ) }
@@ -178,6 +181,7 @@ export default function Panel() {
 				/>
 			</PanelBody>
 
+			{ features.advanced !== false && (
 			<PanelBody
 				title={ __( 'Advanced', 'scanvexa-seo' ) }
 				initialOpen={ false }
@@ -220,8 +224,19 @@ export default function Panel() {
 					checked={ noindex }
 					onChange={ ( value ) => updateMeta( 'robots_noindex', value ) }
 				/>
-			</PanelBody>
 
+				{ features.cornerstone !== false && (
+					<ToggleControl
+						label={ __( 'Cornerstone content', 'scanvexa-seo' ) }
+						help={ __( 'Mark this as one of your most important pages.', 'scanvexa-seo' ) }
+						checked={ !! ( meta && meta[ prefix + 'cornerstone' ] ) }
+						onChange={ ( value ) => updateMeta( 'cornerstone', value ) }
+					/>
+				) }
+			</PanelBody>
+			) }
+
+			{ features.seoAnalysis !== false && (
 			<PanelBody
 				title={ __( 'Smart fixes', 'scanvexa-seo' ) }
 				initialOpen={ false }
@@ -229,7 +244,9 @@ export default function Panel() {
 			>
 				<SmartFixes postId={ postId } />
 			</PanelBody>
+			) }
 
+			{ features.seoAnalysis !== false && (
 			<PanelBody
 				title={
 					checks.length
@@ -241,6 +258,7 @@ export default function Panel() {
 			>
 				{ checksBody }
 			</PanelBody>
+			) }
 		</PluginDocumentSettingPanel>
 	);
 }

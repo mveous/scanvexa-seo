@@ -151,6 +151,7 @@ function delete_post_meta( $id, $key ) { unset( $GLOBALS['scvx_postmeta'][ $id ]
 function esc_url_raw( $url ) { return (string) $url; }
 function sanitize_textarea_field( $text ) { return trim( strip_tags( (string) $text ) ); }
 function sanitize_key( $key ) { return strtolower( preg_replace( '/[^a-zA-Z0-9_\-]/', '', (string) $key ) ); }
+function sanitize_email( $email ) { $email = trim( (string) $email ); return false !== strpos( $email, "@" ) ? $email : ""; }
 function wp_json_encode( $data, $flags = 0 ) { return json_encode( $data, $flags ); }
 $GLOBALS['scvx_postmeta'] = array();
 

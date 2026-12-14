@@ -54,6 +54,10 @@ final class BreadcrumbsGenerator implements Registrable {
 			'home_label' => '' !== $home_label ? $home_label : __( 'Home', 'scanvexa-seo' ),
 			'taxonomy'   => sanitize_key( (string) ( $atts['taxonomy'] ?? '' ) ),
 			'taxonomies' => array_map( 'strval', (array) $global['taxonomies'] ),
+			'prefix'          => $this->clean_text( $global['prefix'] ?? '', 60 ),
+			'archive_prefix'  => $this->clean_text( $global['archive_prefix'] ?? '', 60 ),
+			'search_prefix'   => $this->clean_text( $global['search_prefix'] ?? '', 60 ),
+			'not_found_label' => $this->clean_text( $global['not_found_label'] ?? '', 60 ),
 		);
 	}
 
@@ -130,24 +134,24 @@ final class BreadcrumbsGenerator implements Registrable {
 			$term = get_queried_object();
 			if ( $term instanceof \WP_Term ) {
 				$trail[] = array(
-					'label' => $term->name,
+					'label' => trim( ( $options['archive_prefix'] ?? '' ) . ' ' . $term->name ),
 					'url'   => '',
 				);
 			}
 		} elseif ( is_post_type_archive() ) {
 			$trail[] = array(
-				'label' => post_type_archive_title( '', false ),
+				'label' => trim( ( $options['archive_prefix'] ?? '' ) . ' ' . post_type_archive_title( '', false ) ),
 				'url'   => '',
 			);
 		} elseif ( is_search() ) {
 			$trail[] = array(
 				/* translators: %s: search query */
-				'label' => sprintf( __( 'Search results for "%s"', 'scanvexa-seo' ), get_search_query() ),
+				'label' => trim( ( $options['search_prefix'] ?? '' ) . ' ' . sprintf( __( 'Search results for "%s"', 'scanvexa-seo' ), get_search_query() ) ),
 				'url'   => '',
 			);
 		} elseif ( is_404() ) {
 			$trail[] = array(
-				'label' => __( 'Page not found', 'scanvexa-seo' ),
+				'label' => '' !== ( $options['not_found_label'] ?? '' ) ? $options['not_found_label'] : __( 'Page not found', 'scanvexa-seo' ),
 				'url'   => '',
 			);
 		}
@@ -276,6 +280,11 @@ final class BreadcrumbsGenerator implements Registrable {
 
 		echo '<nav class="scvx-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumb', 'scanvexa-seo' ) . '">';
 		$last = count( $trail ) - 1;
+
+		// Optional lead-in text such as "You are here:" (not part of the trail or its schema).
+		if ( '' !== $options['prefix'] ) {
+			echo '<span class="scvx-breadcrumbs__prefix">' . esc_html( $options['prefix'] ) . ' </span>';
+		}
 
 		foreach ( $trail as $index => $item ) {
 			// Separators go between crumbs only: none before the first, none after the last.

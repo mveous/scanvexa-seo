@@ -13,8 +13,8 @@ import { FieldGrid, Hint, SettingsCard, ToggleRow, useUid } from '../parts';
 import { SettingsForm, useSection } from '../useSection';
 
 const asMap = ( value ) => ( value && ! Array.isArray( value ) ? value : {} );
-const DEFAULT_TITLE = '%title% %sep% %sitename%';
-const DESC_MAX = 160;
+export const DEFAULT_TITLE = '%title% %sep% %sitename%';
+export const DESC_MAX = 160;
 
 /** Replace %variables% with readable sample values for the preview. */
 function fill( template, sep ) {
@@ -37,7 +37,7 @@ function fill( template, sep ) {
 		.trim();
 }
 
-function TemplateInput( { label, value, onChange, placeholder, multiline, max, active } ) {
+export function TemplateInput( { label, value, onChange, placeholder, multiline, max, active } ) {
 	const id = useUid( 'scvx-st-tpl' );
 	const ref = useRef( null );
 	const Tag = multiline ? 'textarea' : 'input';
@@ -69,7 +69,7 @@ function TemplateInput( { label, value, onChange, placeholder, multiline, max, a
 	);
 }
 
-function Serp( { title, description, sep } ) {
+export function Serp( { title, description, sep } ) {
 	return (
 		<div className="scvx-st-serp" aria-label={ __( 'Search result preview', 'scanvexa-seo' ) }>
 			<p className="scvx-st-serp__url">{ `${ window.location.hostname } › …` }</p>

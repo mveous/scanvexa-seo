@@ -203,6 +203,14 @@ final class MetaboxManager implements Registrable {
 				'metaPrefix'       => '_scvx_',
 				'titleLimit'       => 60,
 				'descriptionLimit' => 160,
+				'features'         => array(
+					'seoAnalysis'  => \Scvx\Admin\Settings::feature( 'seo_analysis' ),
+					'readability'  => \Scvx\Admin\Settings::feature( 'readability_analysis' ),
+					'cornerstone'  => \Scvx\Admin\Settings::feature( 'cornerstone' ),
+					'insights'     => \Scvx\Admin\Settings::feature( 'insights' ) || \Scvx\Admin\Settings::feature( 'link_counter' ) || \Scvx\Admin\Settings::feature( 'inclusive_language' ),
+					// "Restrict advanced settings for authors": only editors and up see Advanced.
+					'advanced'     => current_user_can( 'edit_others_posts' ) || empty( ( get_option( \Scvx\Admin\Settings::OPTION, array() )['seo']['restrict_advanced'] ?? true ) ),
+				),
 			)
 		);
 	}
@@ -233,6 +241,11 @@ final class MetaboxManager implements Registrable {
 		$post_types = get_post_types( array( 'public' => true ), 'names' );
 		unset( $post_types['attachment'] );
 
+		// Site features > "Enable SEO controls" per content type.
+		$stored   = get_option( \Scvx\Admin\Settings::OPTION, array() );
+		$disabled = is_array( $stored ) ? (array) ( $stored['features']['no_controls_types'] ?? array() ) : array();
+		$post_types = array_diff( $post_types, $disabled );
+
 		/**
 		 * Filters which post types get SEO metadata fields.
 		 *
@@ -242,6 +255,6 @@ final class MetaboxManager implements Registrable {
 	}
 
 	private function is_bool_field( string $field ): bool {
-		return in_array( $field, array( 'robots_noindex', 'robots_nofollow', 'robots_noarchive' ), true );
+		return in_array( $field, array( 'robots_noindex', 'robots_nofollow', 'robots_noarchive', 'cornerstone' ), true );
 	}
 }

@@ -34,7 +34,7 @@ final class AdminBarMenu {
 	 */
 	public function add_nodes( $bar ): void {
 		// Logged-out visitors never see the bar: return before any work.
-		if ( ! is_user_logged_in() || ! is_admin_bar_showing() ) {
+		if ( ! is_user_logged_in() || ! is_admin_bar_showing() || ! \Scvx\Admin\Settings::feature( 'admin_bar' ) ) {
 			return;
 		}
 		$plugin = Plugin::instance();

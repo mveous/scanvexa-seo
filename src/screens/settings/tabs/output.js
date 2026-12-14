@@ -24,6 +24,9 @@ export default function OutputTab() {
 		clean_shortlink: __( 'Remove the shortlink tag and header', 'scanvexa-seo' ),
 		clean_feed_links: __( 'Remove RSS feed links from the head', 'scanvexa-seo' ),
 		clean_rest_link: __( 'Remove the REST API link tag and header', 'scanvexa-seo' ),
+		clean_oembed: __( 'Remove oEmbed discovery links', 'scanvexa-seo' ),
+		clean_pingback: __( 'Remove the pingback HTTP header', 'scanvexa-seo' ),
+		clean_powered_by: __( 'Remove the "powered by" HTTP header', 'scanvexa-seo' ),
 	};
 
 	return (
@@ -40,6 +43,13 @@ export default function OutputTab() {
 				{ Object.entries( clean ).map( ( [ key, label ] ) => (
 					<ToggleRow key={ key } label={ label } { ...s.bindToggle( key ) } />
 				) ) }
+			</SettingsCard>
+
+			<SettingsCard icon="share" title={ __( 'Unwanted feeds', 'scanvexa-seo' ) } description={ __( 'Feeds that most sites do not need only give crawlers more URLs to waste time on. Requests are redirected to the home page.', 'scanvexa-seo' ) }>
+				<ToggleRow label={ __( 'Disable all feeds', 'scanvexa-seo' ) } help={ __( 'Turns off every RSS and Atom feed. Only do this if nobody subscribes to your feeds.', 'scanvexa-seo' ) } { ...s.bindToggle( 'disable_feeds' ) } />
+				{ ! s.values?.disable_feeds && (
+					<ToggleRow label={ __( 'Disable comment feeds only', 'scanvexa-seo' ) } { ...s.bindToggle( 'disable_comment_feeds' ) } />
+				) }
 			</SettingsCard>
 
 			<SettingsCard icon="file" title={ __( 'Images', 'scanvexa-seo' ) } description={ __( 'Accessibility and image SEO.', 'scanvexa-seo' ) }>

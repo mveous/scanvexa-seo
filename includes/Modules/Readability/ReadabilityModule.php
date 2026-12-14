@@ -60,6 +60,9 @@ final class ReadabilityModule implements Registrable {
 
 	public function enqueue(): void {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! \Scvx\Admin\Settings::feature( 'readability_analysis' ) ) {
+			return;
+		}
 		if ( ! $screen || ! in_array( $screen->post_type, $this->post_types(), true ) || ! current_user_can( 'edit_posts' ) ) {
 			return;
 		}
@@ -98,7 +101,7 @@ final class ReadabilityModule implements Registrable {
 	 * @param \WP_Post $post    Post object.
 	 */
 	public function store_score( $post_id, $post ): void {
-		if ( ! $post instanceof \WP_Post || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+		if ( ! $post instanceof \WP_Post || wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! \Scvx\Admin\Settings::feature( 'readability_analysis' ) ) {
 			return;
 		}
 		if ( ! in_array( $post->post_type, $this->post_types(), true ) ) {

@@ -44,6 +44,10 @@ final class Settings implements Registrable {
 			),
 			'seo'     => array(
 				'title_separator'     => '-',
+				'site_name'           => '',
+				'alt_site_name'       => '',
+				'site_image'          => '',
+				'restrict_advanced'   => true,
 				'noindex_paginated'   => true,
 				'noindex_archives'    => false,
 				'strip_category_base' => false,
@@ -57,11 +61,45 @@ final class Settings implements Registrable {
 				'linkedin_url'     => '',
 				'youtube_url'      => '',
 				'pinterest_url'    => '',
+				'mastodon_url'     => '',
 			),
 			'schema'  => array(
 				'organization_name' => get_bloginfo( 'name' ),
 				'organization_type' => 'Organization',
 				'organization_logo' => '',
+				'represents'        => 'organization',
+				'alt_name'          => '',
+				'description'       => '',
+				'email'             => '',
+				'phone'             => '',
+				'legal_name'        => '',
+				'founding_date'     => '',
+				'employees'         => '',
+				'vat_id'            => '',
+				'tax_id'            => '',
+				'iso6523'           => '',
+				'duns'              => '',
+				'lei_code'          => '',
+				'naics'             => '',
+				'person_user'       => 0,
+				'person_image'      => '',
+			),
+			'features' => array(
+				'seo_analysis'         => true,
+				'readability_analysis' => true,
+				'cornerstone'          => true,
+				'insights'             => true,
+				'link_counter'         => true,
+				'inclusive_language'   => false,
+				'open_graph'           => true,
+				'twitter_card'         => true,
+				'slack_sharing'        => false,
+				'admin_bar'            => true,
+				'rest_endpoint'        => false,
+				'schema_endpoint'      => false,
+				'no_controls_types'    => array(),
+				'article_types'        => array(),
+				'type_images'          => array(),
 			),
 			'sitemap' => array(
 				'enabled'             => true,
@@ -74,6 +112,10 @@ final class Settings implements Registrable {
 				'home_label' => '',
 				'max_depth'  => 0,
 				'taxonomies' => array(),
+				'prefix'         => '',
+				'archive_prefix' => '',
+				'search_prefix'  => '',
+				'not_found_label' => '',
 			),
 			'output'  => array(
 				'verify_google'     => '',
@@ -81,11 +123,24 @@ final class Settings implements Registrable {
 				'verify_yandex'     => '',
 				'verify_pinterest'  => '',
 				'verify_baidu'      => '',
+				'verify_ahrefs'     => '',
 				'clean_generator'   => false,
 				'clean_wlw_rsd'     => false,
 				'clean_shortlink'   => false,
 				'clean_feed_links'  => false,
 				'clean_rest_link'   => false,
+				'clean_oembed'      => false,
+				'clean_pingback'    => false,
+				'clean_powered_by'  => false,
+				'disable_feeds'     => false,
+				'disable_comment_feeds' => false,
+				'disable_feed_global' => false,
+				'disable_feed_author' => false,
+				'disable_feed_post_types' => false,
+				'disable_feed_categories' => false,
+				'disable_feed_tags' => false,
+				'disable_feed_custom_tax' => false,
+				'disable_feed_search' => false,
 				'rss_before'        => '',
 				'rss_after'         => '',
 				'auto_alt'          => false,
@@ -125,6 +180,9 @@ final class Settings implements Registrable {
 				'disable_date_archives'   => false,
 				'disable_author_archives' => false,
 				'redirect_attachments'    => false,
+				'noindex_author'          => false,
+				'noindex_date'            => false,
+				'disable_format_archives' => false,
 			),
 			'privacy' => array(
 				'ai_exclude'  => array(),
@@ -421,7 +479,61 @@ final class Settings implements Registrable {
 			'social'  => array( $this, 'sanitize_social' ),
 			'advanced' => array( $this, 'sanitize_advanced' ),
 			'compatibility' => array( $this, 'sanitize_compatibility' ),
+			'features' => array( $this, 'sanitize_features' ),
 		);
+	}
+
+	/**
+	 * Whether a Site features toggle is on (defaults apply when never saved).
+	 */
+	public static function feature( string $key ): bool {
+		$stored   = get_option( self::OPTION, array() );
+		$defaults = self::defaults()['features'];
+		$value    = is_array( $stored ) && isset( $stored['features'][ $key ] ) ? $stored['features'][ $key ] : ( $defaults[ $key ] ?? false );
+
+		return ! empty( $value );
+	}
+
+	/**
+	 * Public post types, minus attachments.
+	 *
+	 * @return string[]
+	 */
+	private function public_post_types(): array {
+		$types = get_post_types( array( 'public' => true ), 'names' );
+		unset( $types['attachment'] );
+
+		return array_values( $types );
+	}
+
+	private function sanitize_features( array $raw ): array {
+		$clean = array();
+		foreach ( array( 'seo_analysis', 'readability_analysis', 'cornerstone', 'insights', 'link_counter', 'inclusive_language', 'open_graph', 'twitter_card', 'slack_sharing', 'admin_bar', 'rest_endpoint', 'schema_endpoint' ) as $flag ) {
+			$clean[ $flag ] = ! empty( $raw[ $flag ] );
+		}
+
+		$types                     = $this->public_post_types();
+		$clean['no_controls_types'] = array_values( array_intersect( $types, array_map( 'sanitize_key', (array) ( $raw['no_controls_types'] ?? array() ) ) ) );
+
+		$article_choices = array( '', 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle', 'None' );
+		$clean['article_types'] = array();
+		foreach ( (array) ( $raw['article_types'] ?? array() ) as $type => $article ) {
+			$type = sanitize_key( (string) $type );
+			if ( in_array( $type, $types, true ) && in_array( (string) $article, $article_choices, true ) && '' !== $article ) {
+				$clean['article_types'][ $type ] = (string) $article;
+			}
+		}
+
+		$clean['type_images'] = array();
+		foreach ( (array) ( $raw['type_images'] ?? array() ) as $type => $url ) {
+			$type = sanitize_key( (string) $type );
+			$url  = esc_url_raw( (string) $url );
+			if ( in_array( $type, $types, true ) && '' !== $url ) {
+				$clean['type_images'][ $type ] = $url;
+			}
+		}
+
+		return $clean;
 	}
 
 	/**
@@ -510,11 +622,15 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_seo( array $raw ): array {
-		$separators = array( '-', '|', '·', '•', '—' );
+		$separators = array( '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' );
 		$sep        = $raw['title_separator'] ?? '-';
 
 		return array(
 			'title_separator'     => in_array( $sep, $separators, true ) ? $sep : '-',
+			'site_name'           => isset( $raw['site_name'] ) ? mb_substr( sanitize_text_field( $raw['site_name'] ), 0, 100 ) : '',
+			'alt_site_name'       => isset( $raw['alt_site_name'] ) ? mb_substr( sanitize_text_field( $raw['alt_site_name'] ), 0, 100 ) : '',
+			'site_image'          => isset( $raw['site_image'] ) ? esc_url_raw( $raw['site_image'] ) : '',
+			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ),
 			'noindex_paginated'   => ! empty( $raw['noindex_paginated'] ),
 			'noindex_archives'    => ! empty( $raw['noindex_archives'] ),
 			'strip_category_base' => ! empty( $raw['strip_category_base'] ),
@@ -530,6 +646,10 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_schema( array $raw ): array {
+		// The classic Schema form only posts some fields: keep what is already stored for the rest.
+		$stored = get_option( self::OPTION, array() );
+		$raw    = array_replace( is_array( $stored ) && isset( $stored['schema'] ) && is_array( $stored['schema'] ) ? $stored['schema'] : array(), $raw );
+
 		$allowed_org_types = array( 'Organization', 'LocalBusiness', 'Corporation', 'EducationalOrganization', 'NGO' );
 		$org_type          = $raw['organization_type'] ?? 'Organization';
 
@@ -537,6 +657,22 @@ final class Settings implements Registrable {
 			'organization_name' => isset( $raw['organization_name'] ) ? sanitize_text_field( $raw['organization_name'] ) : '',
 			'organization_type' => in_array( $org_type, $allowed_org_types, true ) ? $org_type : 'Organization',
 			'organization_logo' => isset( $raw['organization_logo'] ) ? esc_url_raw( $raw['organization_logo'] ) : '',
+			'represents'        => 'person' === ( $raw['represents'] ?? '' ) ? 'person' : 'organization',
+			'alt_name'          => mb_substr( sanitize_text_field( (string) ( $raw['alt_name'] ?? '' ) ), 0, 100 ),
+			'description'       => mb_substr( sanitize_textarea_field( (string) ( $raw['description'] ?? '' ) ), 0, 500 ),
+			'email'             => sanitize_email( (string) ( $raw['email'] ?? '' ) ),
+			'phone'             => mb_substr( preg_replace( '/[^0-9+()\-.\s]/', '', (string) ( $raw['phone'] ?? '' ) ), 0, 30 ),
+			'legal_name'        => mb_substr( sanitize_text_field( (string) ( $raw['legal_name'] ?? '' ) ), 0, 120 ),
+			'founding_date'     => preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $raw['founding_date'] ?? '' ) ) ? (string) $raw['founding_date'] : '',
+			'employees'         => in_array( (string) ( $raw['employees'] ?? '' ), array( '', '1-10', '11-50', '51-200', '201-500', '501-1000', '1001-5000', '5001-10000', '10001+' ), true ) ? (string) ( $raw['employees'] ?? '' ) : '',
+			'vat_id'            => mb_substr( sanitize_text_field( (string) ( $raw['vat_id'] ?? '' ) ), 0, 40 ),
+			'tax_id'            => mb_substr( sanitize_text_field( (string) ( $raw['tax_id'] ?? '' ) ), 0, 40 ),
+			'iso6523'           => mb_substr( sanitize_text_field( (string) ( $raw['iso6523'] ?? '' ) ), 0, 40 ),
+			'duns'              => mb_substr( sanitize_text_field( (string) ( $raw['duns'] ?? '' ) ), 0, 40 ),
+			'lei_code'          => mb_substr( sanitize_text_field( (string) ( $raw['lei_code'] ?? '' ) ), 0, 40 ),
+			'naics'             => mb_substr( sanitize_text_field( (string) ( $raw['naics'] ?? '' ) ), 0, 40 ),
+			'person_user'       => absint( $raw['person_user'] ?? 0 ),
+			'person_image'      => isset( $raw['person_image'] ) ? esc_url_raw( $raw['person_image'] ) : '',
 		);
 	}
 
@@ -599,6 +735,10 @@ final class Settings implements Registrable {
 			'home_label' => mb_substr( $home_label, 0, 60 ),
 			'max_depth'  => min( 20, absint( $raw['max_depth'] ?? 0 ) ),
 			'taxonomies' => $taxonomies,
+			'prefix'         => mb_substr( sanitize_text_field( (string) ( $raw['prefix'] ?? '' ) ), 0, 60 ),
+			'archive_prefix' => mb_substr( sanitize_text_field( (string) ( $raw['archive_prefix'] ?? '' ) ), 0, 60 ),
+			'search_prefix'  => mb_substr( sanitize_text_field( (string) ( $raw['search_prefix'] ?? '' ) ), 0, 60 ),
+			'not_found_label' => mb_substr( sanitize_text_field( (string) ( $raw['not_found_label'] ?? '' ) ), 0, 60 ),
 		);
 	}
 
@@ -645,7 +785,7 @@ final class Settings implements Registrable {
 		$clean['noindex_post_types'] = array_values( array_intersect( $public_types, array_map( 'sanitize_key', (array) ( $raw['noindex_post_types'] ?? array() ) ) ) );
 		$clean['noindex_taxonomies'] = array_values( array_intersect( $public_taxes, array_map( 'sanitize_key', (array) ( $raw['noindex_taxonomies'] ?? array() ) ) ) );
 
-		foreach ( array( 'disable_date_archives', 'disable_author_archives', 'redirect_attachments' ) as $flag ) {
+		foreach ( array( 'disable_date_archives', 'disable_author_archives', 'redirect_attachments', 'noindex_author', 'noindex_date', 'disable_format_archives' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $raw[ $flag ] );
 		}
 
@@ -658,7 +798,7 @@ final class Settings implements Registrable {
 		foreach ( array_keys( \Scvx\SEO\Output\SiteOutput::VERIFICATION ) as $key ) {
 			$clean[ $key ] = \Scvx\SEO\Output\SiteOutput::clean_verification_code( (string) ( $raw[ $key ] ?? '' ) );
 		}
-		foreach ( array( 'clean_generator', 'clean_wlw_rsd', 'clean_shortlink', 'clean_feed_links', 'clean_rest_link', 'auto_alt', 'external_nofollow', 'external_new_tab' ) as $flag ) {
+		foreach ( array( 'clean_generator', 'clean_wlw_rsd', 'clean_shortlink', 'clean_feed_links', 'clean_rest_link', 'clean_oembed', 'clean_pingback', 'clean_powered_by', 'disable_feeds', 'disable_comment_feeds', 'disable_feed_global', 'disable_feed_author', 'disable_feed_post_types', 'disable_feed_categories', 'disable_feed_tags', 'disable_feed_custom_tax', 'disable_feed_search', 'auto_alt', 'external_nofollow', 'external_new_tab' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $raw[ $flag ] );
 		}
 
@@ -731,6 +871,7 @@ final class Settings implements Registrable {
 			'linkedin_url'     => isset( $raw['linkedin_url'] ) ? esc_url_raw( $raw['linkedin_url'] ) : '',
 			'youtube_url'      => isset( $raw['youtube_url'] ) ? esc_url_raw( $raw['youtube_url'] ) : '',
 			'pinterest_url'    => isset( $raw['pinterest_url'] ) ? esc_url_raw( $raw['pinterest_url'] ) : '',
+			'mastodon_url'     => isset( $raw['mastodon_url'] ) ? esc_url_raw( $raw['mastodon_url'] ) : '',
 		);
 	}
 

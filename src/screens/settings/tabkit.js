@@ -101,6 +101,7 @@ export function useModuleSection( path ) {
 		error,
 		save,
 		reload: () => setTick( ( n ) => n + 1 ),
+		reset: () => setValues( payload?.values ?? null ),
 		setValue: ( key, value ) => setValues( ( prev ) => ( { ...prev, [ key ]: value } ) ),
 	};
 }

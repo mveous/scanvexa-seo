@@ -27,6 +27,7 @@ final class SiteOutput implements Registrable {
 		'verify_yandex'    => 'yandex-verification',
 		'verify_pinterest' => 'p:domain_verify',
 		'verify_baidu'     => 'baidu-site-verification',
+		'verify_ahrefs'    => 'ahrefs-site-verification',
 	);
 
 	public function register(): void {
@@ -106,6 +107,84 @@ final class SiteOutput implements Registrable {
 		if ( ! empty( $s['clean_rest_link'] ) ) {
 			remove_action( 'wp_head', 'rest_output_link_wp_head' );
 			remove_action( 'template_redirect', 'rest_output_link_header', 11 );
+		}
+		if ( ! empty( $s['clean_oembed'] ) ) {
+			remove_action( 'wp_head', 'wp_oembed_add_discovery_links' );
+			remove_action( 'wp_head', 'wp_oembed_add_host_js' );
+		}
+		if ( ! empty( $s['clean_pingback'] ) ) {
+			add_filter(
+				'wp_headers',
+				static function ( $headers ) {
+					unset( $headers['X-Pingback'] );
+					return $headers;
+				}
+			);
+		}
+		if ( ! empty( $s['clean_powered_by'] ) ) {
+			add_action(
+				'send_headers',
+				static function () {
+					if ( function_exists( 'header_remove' ) && ! headers_sent() ) {
+						header_remove( 'X-Powered-By' );
+					}
+				},
+				99
+			);
+		}
+		$granular = array( 'disable_comment_feeds', 'disable_feed_global', 'disable_feed_author', 'disable_feed_post_types', 'disable_feed_categories', 'disable_feed_tags', 'disable_feed_custom_tax', 'disable_feed_search' );
+		$any      = ! empty( $s['disable_feeds'] );
+		foreach ( $granular as $flag ) {
+			$any = $any || ! empty( $s[ $flag ] );
+		}
+		if ( $any ) {
+			foreach ( array( 'do_feed', 'do_feed_rdf', 'do_feed_rss', 'do_feed_rss2', 'do_feed_atom' ) as $hook ) {
+				add_action( $hook, array( $this, 'maybe_block_feed' ), 1, 1 );
+			}
+		}
+	}
+
+	/**
+	 * Send visitors who request any feed to the matching HTML page (410-free,
+	 * so existing subscribers land somewhere useful).
+	 */
+	public function redirect_feed(): void {
+		wp_safe_redirect( home_url( '/' ), 301 );
+		exit;
+	}
+
+	/**
+	 * Redirect the feed being requested when its kind is switched off.
+	 *
+	 * @param bool $for_comments Whether the requested feed is a comments feed.
+	 */
+	public function maybe_block_feed( $for_comments = false ): void {
+		$s = $this->settings();
+
+		if ( ! empty( $s['disable_feeds'] ) ) {
+			$this->redirect_feed();
+		}
+
+		if ( $for_comments || is_comment_feed() ) {
+			$flag = 'disable_comment_feeds';
+		} elseif ( is_author() ) {
+			$flag = 'disable_feed_author';
+		} elseif ( is_category() ) {
+			$flag = 'disable_feed_categories';
+		} elseif ( is_tag() ) {
+			$flag = 'disable_feed_tags';
+		} elseif ( is_tax() ) {
+			$flag = 'disable_feed_custom_tax';
+		} elseif ( is_search() ) {
+			$flag = 'disable_feed_search';
+		} elseif ( is_post_type_archive() ) {
+			$flag = 'disable_feed_post_types';
+		} else {
+			$flag = 'disable_feed_global';
+		}
+
+		if ( ! empty( $s[ $flag ] ) ) {
+			$this->redirect_feed();
 		}
 	}
 

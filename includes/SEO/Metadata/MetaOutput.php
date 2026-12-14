@@ -97,7 +97,8 @@ final class MetaOutput implements Registrable {
 			$robots['noindex'] = true;
 		}
 
-		if ( ! empty( $seo['noindex_archives'] ) && ( is_date() || is_author() ) ) {
+		$titles_s = $settings['titles'] ?? array();
+		if ( ( ! empty( $seo['noindex_archives'] ) && ( is_date() || is_author() ) ) || ( ! empty( $titles_s['noindex_author'] ) && is_author() ) || ( ! empty( $titles_s['noindex_date'] ) && is_date() ) ) {
 			$robots['noindex'] = true;
 		}
 
@@ -184,8 +185,15 @@ final class MetaOutput implements Registrable {
 		if ( '' === $image && has_post_thumbnail( $post_id ) ) {
 			$image = (string) get_the_post_thumbnail_url( $post_id, 'large' );
 		}
+		if ( '' === $image ) {
+			$type_images = (array) ( $settings['features']['type_images'] ?? array() );
+			$image       = (string) ( $type_images[ get_post_type( $post_id ) ] ?? '' );
+		}
 		if ( '' === $image && ! empty( $social['default_og_image'] ) ) {
 			$image = (string) $social['default_og_image'];
+		}
+		if ( '' === $image && ! empty( $settings['seo']['site_image'] ) ) {
+			$image = (string) $settings['seo']['site_image'];
 		}
 
 		$tags = array(
@@ -199,11 +207,26 @@ final class MetaOutput implements Registrable {
 			$tags['og:image'] = $image;
 		}
 
-		foreach ( $tags as $property => $value ) {
-			if ( '' === $value ) {
-				continue;
+		if ( Settings::feature( 'open_graph' ) ) {
+			foreach ( $tags as $property => $value ) {
+				if ( '' === $value ) {
+					continue;
+				}
+				printf( "<meta property=\"%s\" content=\"%s\" />\n", esc_attr( $property ), esc_attr( $value ) );
 			}
-			printf( "<meta property=\"%s\" content=\"%s\" />\n", esc_attr( $property ), esc_attr( $value ) );
+		}
+
+		if ( Settings::feature( 'slack_sharing' ) ) {
+			$post_obj = get_post( $post_id );
+			if ( $post_obj ) {
+				$minutes = max( 1, (int) ceil( str_word_count( wp_strip_all_tags( $post_obj->post_content ) ) / 200 ) );
+				printf( "<meta name=\"twitter:label1\" content=\"%s\" />\n<meta name=\"twitter:data1\" content=\"%s\" />\n", esc_attr__( 'Written by', 'scanvexa-seo' ), esc_attr( get_the_author_meta( 'display_name', $post_obj->post_author ) ) );
+				printf( "<meta name=\"twitter:label2\" content=\"%s\" />\n<meta name=\"twitter:data2\" content=\"%s\" />\n", esc_attr__( 'Est. reading time', 'scanvexa-seo' ), esc_attr( sprintf( /* translators: %d: minutes */ _n( '%d minute', '%d minutes', $minutes, 'scanvexa-seo' ), $minutes ) ) );
+			}
+		}
+
+		if ( ! Settings::feature( 'twitter_card' ) ) {
+			return;
 		}
 
 		$twitter_title       = (string) $this->repository->get( $post_id, 'twitter_title' );

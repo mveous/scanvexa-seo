@@ -30,9 +30,9 @@ final class AbilitiesSettings {
 	public function add_tab( $tabs ): array {
 		$tabs              = is_array( $tabs ) ? $tabs : array();
 		$tabs[ self::TAB ] = array(
-			'label'  => __( 'AI assistants', 'scanvexa-seo' ),
+			'label'  => __( 'AI assistants (MCP)', 'scanvexa-seo' ),
 			'icon'   => 'superhero',
-			'desc'   => __( 'Let AI assistants that connect to your site read your SEO results, and optionally edit post SEO fields.', 'scanvexa-seo' ),
+			'desc'   => __( 'Connect Claude Code (or another MCP client) to your site so it can read your SEO issues and, if you allow it, fix them.', 'scanvexa-seo' ),
 			'render' => array( $this, 'render' ),
 		);
 
@@ -103,7 +103,10 @@ final class AbilitiesSettings {
 			array( 'scanvexa/list-issues', __( 'Issue titles, descriptions, severity, affected post IDs', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/get-ai-readiness', __( 'AI-search readiness scores and robots.txt verdict', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/get-post-seo', __( 'SEO title, description, focus keyword, noindex, canonical for one post', 'scanvexa-seo' ), $post ),
+			array( 'scanvexa/get-post-content', __( 'Title, excerpt, address and the first 6,000 characters of one post\'s text, so an assistant can write SEO text for it', 'scanvexa-seo' ), $post ),
 			array( 'scanvexa/update-post-seo', __( 'Changes those fields (only when writes are allowed)', 'scanvexa-seo' ), $post ),
+			array( 'scanvexa/dismiss-issue', __( 'Dismisses or reopens one SEO issue (only when writes are allowed)', 'scanvexa-seo' ), $post ),
+			array( 'scanvexa/create-redirect', __( 'Adds a redirect rule (only when writes are allowed)', 'scanvexa-seo' ), $redir ),
 			array( 'scanvexa/list-redirects', __( 'Redirect rules and hit counts', 'scanvexa-seo' ), $redir ),
 			array( 'scanvexa/list-404s', __( 'Missing URLs visitors requested, with hit counts', 'scanvexa-seo' ), $redir ),
 		);

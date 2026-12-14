@@ -39,6 +39,7 @@ final class MetaRepository {
 			'twitter_description' => 'sanitize_textarea_field',
 			'twitter_image'    => array( $this, 'sanitize_url_or_empty' ),
 			'focus_keyword'    => 'sanitize_text_field',
+			'cornerstone'      => array( $this, 'sanitize_bool' ),
 			'schema_type'      => 'sanitize_key',
 			'schema_json'      => array( $this, 'sanitize_schema_json' ),
 		);
@@ -126,7 +127,7 @@ final class MetaRepository {
 	}
 
 	private function is_bool_field( string $field ): bool {
-		return in_array( $field, array( 'robots_noindex', 'robots_nofollow', 'robots_noarchive' ), true );
+		return in_array( $field, array( 'robots_noindex', 'robots_nofollow', 'robots_noarchive', 'cornerstone' ), true );
 	}
 
 	public function sanitize_bool( $value ): bool {

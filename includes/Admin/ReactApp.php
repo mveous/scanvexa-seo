@@ -120,6 +120,10 @@ final class ReactApp implements Registrable {
 		$asset_file = SCVX_DIR . 'build/index.asset.php';
 		$asset      = is_readable( $asset_file ) ? require $asset_file : array( 'dependencies' => array( 'wp-element', 'wp-components', 'wp-api-fetch', 'wp-i18n' ), 'version' => SCVX_VERSION );
 
+		if ( self::SETTINGS === $screen ) {
+			wp_enqueue_media(); // Image pickers on the settings pages.
+		}
+
 		wp_enqueue_script( self::HANDLE, SCVX_URL . 'build/index.js', $asset['dependencies'], $asset['version'], true );
 		wp_set_script_translations( self::HANDLE, 'scanvexa-seo' );
 

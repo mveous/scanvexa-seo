@@ -12,6 +12,8 @@ import { useToast } from '../../../components/toasts';
 import { Button, ConfirmButton, ErrorBox, Loading, SelectField, Stat, TextField } from '../../../components/ui';
 import { FieldGrid, Hint, Meter, SettingsCard, useUid } from '../parts';
 import { SettingsForm } from '../useSection';
+import { useModuleSection } from '../tabkit';
+import { AssistantSections } from './abilities';
 
 function KeyInput( { value, onChange, hasKey, onCancel } ) {
 	const id = useUid( 'scvx-st-key' );
@@ -154,6 +156,7 @@ export default function AiTab() {
 	const [ active, setActive ] = useState( '' );
 	const [ limit, setLimit ] = useState( '0' );
 	const [ saving, setSaving ] = useState( false );
+	const assistants = useModuleSection( 'abilities' );
 
 	const adopt = ( next ) => {
 		setServer( next );
@@ -174,6 +177,8 @@ export default function AiTab() {
 			String( parseInt( limit || '0', 10 ) ) !== String( server.monthly_limit ) ||
 			server.providers.some( ( p ) => p.has_key && ( models[ p.id ] || '' ) !== p.model )
 		: false;
+
+	const anyDirty = dirty || assistants.dirty;
 
 	// Warn before leaving with unsaved edits.
 	useEffect( () => {
@@ -217,9 +222,19 @@ export default function AiTab() {
 		}
 	};
 
+	const saveAll = async () => {
+		if ( dirty ) {
+			await save();
+		}
+		if ( assistants.dirty ) {
+			await assistants.save();
+		}
+	};
+
 	const discard = () => {
 		setKeys( {} );
 		adopt( server );
+		assistants.reset();
 	};
 
 	const remove = async ( provider ) => {
@@ -243,7 +258,7 @@ export default function AiTab() {
 	}
 
 	return (
-		<SettingsForm onSubmit={ save } onReset={ discard } dirty={ dirty } saving={ saving }>
+		<SettingsForm onSubmit={ saveAll } onReset={ discard } dirty={ anyDirty } saving={ saving || assistants.saving }>
 			<p className="scvx-st-section-label">{ __( 'Providers', 'scanvexa-seo' ) }</p>
 			<Hint>{ __( 'Add your own API key for one or more providers, then pick which one is active.', 'scanvexa-seo' ) }</Hint>
 			<div className="scvx-st-providers">
@@ -298,6 +313,10 @@ export default function AiTab() {
 					/>
 				</FieldGrid>
 			</SettingsCard>
+
+			<p className="scvx-st-section-label">{ __( 'AI assistants and MCP', 'scanvexa-seo' ) }</p>
+			<Hint>{ __( 'Let tools such as Claude Code connect to this site and fix SEO issues. Your API keys above are never shared with them.', 'scanvexa-seo' ) }</Hint>
+			<AssistantSections s={ assistants } />
 		</SettingsForm>
 	);
 }

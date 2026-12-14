@@ -30,6 +30,7 @@ export default function SocialTab() {
 		linkedin_url: __( 'LinkedIn', 'scanvexa-seo' ),
 		youtube_url: __( 'YouTube', 'scanvexa-seo' ),
 		pinterest_url: __( 'Pinterest', 'scanvexa-seo' ),
+		mastodon_url: __( 'Mastodon', 'scanvexa-seo' ),
 	};
 	const image = s.values?.default_og_image || '';
 

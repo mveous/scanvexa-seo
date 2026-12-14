@@ -44,13 +44,19 @@ final class AbilitiesApi extends AbstractController {
 				'name'  => $row[0],
 				'data'  => $row[1],
 				'who'   => $row[2],
-				'write' => 'scanvexa/update-post-seo' === $row[0],
+				'write' => in_array( $row[0], array( 'scanvexa/update-post-seo', 'scanvexa/dismiss-issue', 'scanvexa/create-redirect' ), true ),
 			);
 		}
 
 		return array(
 			'values'  => AbilitiesModule::options(),
 			'has_api' => function_exists( 'wp_register_ability' ),
+			'mcp'     => array(
+				'url'          => McpServer::url(),
+				'username'     => (string) wp_get_current_user()->user_login,
+				'profile_url'  => admin_url( 'profile.php#application-passwords-section' ),
+				'passwords_ok' => function_exists( 'wp_is_application_passwords_available_for_user' ) ? (bool) wp_is_application_passwords_available_for_user( get_current_user_id() ) : false,
+			),
 			'rows'    => $rows,
 		);
 	}

@@ -164,6 +164,10 @@ export function Meter( { value, max, tone = 'ok', label } ) {
 }
 
 export function SaveBar( { dirty, saving, onReset, saveLabel } ) {
+	// Nothing changed: no bar. It appears as soon as a field is edited.
+	if ( ! dirty && ! saving ) {
+		return null;
+	}
 	let message = __( 'All changes saved', 'scanvexa-seo' );
 	if ( saving ) {
 		message = __( 'Saving…', 'scanvexa-seo' );

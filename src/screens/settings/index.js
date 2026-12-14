@@ -11,9 +11,11 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { api } from '../../api';
 import { Link, adminUrl, navigate, useParams } from '../../app/router';
 import { useToast } from '../../components/toasts';
-import { CloseIcon, DashIcon, SearchIcon } from '../../components/icons';
-import { Button, Loading, Notice } from '../../components/ui';
+import { ChevronIcon, CloseIcon, DashIcon, SearchIcon } from '../../components/icons';
+import { Loading, Notice } from '../../components/ui';
+import { useFetch } from '../../api';
 import './style.css';
+import './yoast.css';
 
 const loadTab = ( key ) =>
 	lazy( () =>
@@ -31,21 +33,81 @@ const loadTab = ( key ) =>
 		} ) )
 	);
 
-const matches = ( tab, group, query ) =>
-	`${ tab.label } ${ tab.desc } ${ group }`.toLowerCase().includes( query );
+/* Pages that replace the older tabs (their settings live in the new pages). */
+/* Old tab keys (bookmarks, links from other screens) and where they live now. */
+const MOVED = { seo: 'site-basics', titles: 'homepage', social: 'site-representation', schema: 'site-representation', output: 'crawl-optimization', abilities: 'ai' };
+const HIDDEN = [ 'seo', 'titles', 'social', 'schema', 'output', 'abilities' ];
+
+/** Navigation in the same order and grouping as Yoast SEO's settings. */
+function buildGroups( phpGroups, meta ) {
+	const page = ( key, label, desc ) => ( { key, label, desc } );
+	const postTypes = ( meta?.post_types || [] ).filter( ( t ) => t.nav !== false ).map( ( t ) => page( `post-type:${ t.name }`, t.label, sprintf( /* translators: %s: content type */ __( 'Search appearance, schema and extra settings for %s.', 'scanvexa-seo' ), t.label.toLowerCase() ) ) );
+	const taxonomies = ( meta?.taxonomies || [] ).filter( ( t ) => t.nav !== false ).map( ( t ) => page( `taxonomy:${ t.name }`, t.label, sprintf( /* translators: %s: taxonomy */ __( 'Search appearance for %s archives.', 'scanvexa-seo' ), t.label.toLowerCase() ) ) );
+
+	const groups = [
+		{
+			key: 'general',
+			label: __( 'General', 'scanvexa-seo' ),
+			icon: 'desktop',
+			tabs: [
+				page( 'tasks', __( 'Task list', 'scanvexa-seo' ), __( 'Setup steps that are still open on your site.', 'scanvexa-seo' ) ),
+				page( 'features', __( 'Site features', 'scanvexa-seo' ), __( 'Tell us which features you want to use.', 'scanvexa-seo' ) ),
+				page( 'site-basics', __( 'Site basics', 'scanvexa-seo' ), __( 'Configure the basics for your website.', 'scanvexa-seo' ) ),
+				page( 'site-representation', __( 'Site representation', 'scanvexa-seo' ), __( 'Tell search engines what your site represents and where else you are on the web.', 'scanvexa-seo' ) ),
+				page( 'site-connections', __( 'Site connections', 'scanvexa-seo' ), __( 'Verify your site with webmaster tools.', 'scanvexa-seo' ) ),
+			],
+		},
+		{ key: 'content', label: __( 'Content types', 'scanvexa-seo' ), icon: 'media-document', tabs: [ page( 'homepage', __( 'Homepage', 'scanvexa-seo' ), __( 'Choose how your homepage appears in search results.', 'scanvexa-seo' ) ), ...postTypes ] },
+	];
+	if ( taxonomies.length ) {
+		groups.push( { key: 'taxonomies', label: __( 'Categories & tags', 'scanvexa-seo' ), icon: 'category', tabs: taxonomies } );
+	}
+	groups.push( {
+		key: 'advanced',
+		label: __( 'Advanced', 'scanvexa-seo' ),
+		icon: 'admin-settings',
+		tabs: [
+			page( 'llms', __( 'llms.txt', 'scanvexa-seo' ), __( 'Publish an llms.txt index so AI assistants can find your best content.', 'scanvexa-seo' ) ),
+			page( 'sitemap', __( 'XML sitemap', 'scanvexa-seo' ), __( 'The XML sitemap search engines use to discover your pages.', 'scanvexa-seo' ) ),
+			page( 'crawl-optimization', __( 'Crawl optimization', 'scanvexa-seo' ), __( 'Remove unwanted items from your site to help search engines crawl it efficiently.', 'scanvexa-seo' ) ),
+			page( 'breadcrumbs', __( 'Breadcrumbs', 'scanvexa-seo' ), __( 'Defaults for the breadcrumb shortcode. Attributes on the shortcode override these.', 'scanvexa-seo' ) ),
+			page( 'author-archives', __( 'Author archives', 'scanvexa-seo' ), __( 'Choose how author archives appear in search results.', 'scanvexa-seo' ) ),
+			page( 'date-archives', __( 'Date archives', 'scanvexa-seo' ), __( 'Choose how date archives appear in search results.', 'scanvexa-seo' ) ),
+			page( 'format-archives', __( 'Format archives', 'scanvexa-seo' ), __( 'Choose how post format archives appear.', 'scanvexa-seo' ) ),
+			page( 'special-pages', __( 'Special pages', 'scanvexa-seo' ), __( 'Choose how internal search, post type archive and 404 pages appear.', 'scanvexa-seo' ) ),
+			page( 'media-pages', __( 'Media pages', 'scanvexa-seo' ), __( 'Choose what happens with attachment pages.', 'scanvexa-seo' ) ),
+			page( 'rss', __( 'RSS', 'scanvexa-seo' ), __( 'Add content to your RSS feed.', 'scanvexa-seo' ) ),
+		],
+	} );
+
+	// Everything else the plugin offers (AI, Google, tools, modules...) in one more group.
+	const used = new Set( [ ...HIDDEN, ...groups.flatMap( ( g ) => g.tabs.map( ( t ) => t.key ) ) ] );
+	const rest = phpGroups
+		.flatMap( ( g ) => g.tabs )
+		.filter( ( t ) => ! used.has( t.key ) )
+		.map( ( t ) => ( t.key === 'ai' ? { ...t, label: __( 'AI & MCP', 'scanvexa-seo' ), desc: __( 'Your AI provider keys, usage limits, and the MCP connection that lets Claude Code fix SEO issues.', 'scanvexa-seo' ) } : t ) );
+	if ( rest.length ) {
+		groups.push( { key: 'more', label: __( 'Scanvexa tools', 'scanvexa-seo' ), icon: 'superhero', tabs: rest } );
+	}
+	return groups;
+}
 
 export default function SettingsScreen( { config } ) {
-	const groups = config.settings || [];
 	const params = useParams();
+	const meta = useFetch( 'settings-meta/titles' );
 	const [ query, setQuery ] = useState( '' );
+	const [ closed, setClosed ] = useState( {} );
 	const [ googleOn, setGoogleOn ] = useState( null );
 	const toast = useToast();
 	const heading = useRef( null );
 	const first = useRef( true );
 
+	const groups = useMemo( () => buildGroups( config.settings || [], meta.data ), [ config.settings, meta.data ] );
 	const all = useMemo( () => groups.flatMap( ( group ) => group.tabs.map( ( tab ) => ( { ...tab, group: group.label } ) ) ), [ groups ] );
-	const current = all.find( ( tab ) => tab.key === params.tab ) || all.find( ( tab ) => tab.key === 'general' ) || all[ 0 ];
-	const Tab = useMemo( () => ( current ? loadTab( current.key ) : null ), [ current?.key ] ); // eslint-disable-line react-hooks/exhaustive-deps
+	const wanted = MOVED[ params.tab ] || params.tab;
+	const current = all.find( ( tab ) => tab.key === wanted ) || all.find( ( tab ) => tab.key === 'features' ) || all[ 0 ];
+	const [ fileKey, arg ] = ( current?.key || '' ).split( ':' );
+	const Tab = useMemo( () => ( current ? loadTab( fileKey ) : null ), [ fileKey ] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 	// Result of a classic admin-post action (e.g. coming back from Google sign-in).
 	useEffect( () => {
@@ -69,18 +131,18 @@ export default function SettingsScreen( { config } ) {
 			.catch( () => setGoogleOn( null ) );
 	}, [] );
 
-	// Move focus to the new tab's heading after navigating (not on first load).
 	useEffect( () => {
 		if ( first.current ) {
 			first.current = false;
 			return;
 		}
 		heading.current?.focus();
+		window.scrollTo( { top: 0 } );
 	}, [ current?.key ] );
 
 	const q = query.trim().toLowerCase();
 	const visible = groups
-		.map( ( group ) => ( { ...group, tabs: group.tabs.filter( ( tab ) => ! q || matches( tab, group.label, q ) ) } ) )
+		.map( ( group ) => ( { ...group, tabs: group.tabs.filter( ( tab ) => ! q || `${ tab.label } ${ group.label } ${ tab.desc }`.toLowerCase().includes( q ) ) } ) )
 		.filter( ( group ) => group.tabs.length );
 	const count = visible.reduce( ( n, group ) => n + group.tabs.length, 0 );
 
@@ -94,86 +156,75 @@ export default function SettingsScreen( { config } ) {
 		}
 	};
 
-	if ( ! current ) {
-		return <Notice status="error">{ __( 'No settings are available.', 'scanvexa-seo' ) }</Notice>;
+	useEffect( () => {
+		const shortcut = ( event ) => {
+			if ( ( event.ctrlKey || event.metaKey ) && event.key.toLowerCase() === 'k' ) {
+				event.preventDefault();
+				document.getElementById( 'scvx-settings-search' )?.focus();
+			}
+		};
+		window.addEventListener( 'keydown', shortcut );
+		return () => window.removeEventListener( 'keydown', shortcut );
+	}, [] );
+
+	if ( ! current || ( meta.loading && ( params.tab || '' ).includes( ':' ) ) ) {
+		return <Loading />;
 	}
 
 	return (
-		<div className="scvx-st-layout">
-			<nav className="scvx-st-nav" aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
-				<div className="scvx-st-search" role="search">
-					<label className="screen-reader-text" htmlFor="scvx-settings-search">{ __( 'Search settings sections', 'scanvexa-seo' ) }</label>
+		<div className="scvx-yo">
+			<nav className="scvx-yo-nav" aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
+				<div className="scvx-yo-search" role="search">
 					<SearchIcon size={ 16 } />
-					<input
-						type="search"
-						id="scvx-settings-search"
-						className="scvx-st-search__input"
-						placeholder={ __( 'Search settings', 'scanvexa-seo' ) }
-						autoComplete="off"
-						value={ query }
-						onChange={ ( event ) => setQuery( event.target.value ) }
-						onKeyDown={ onKeyDown }
-					/>
-					{ q && (
-						<button type="button" className="scvx-st-search__clear" onClick={ () => setQuery( '' ) } aria-label={ __( 'Clear search', 'scanvexa-seo' ) }>
-							<CloseIcon size={ 14 } />
-						</button>
+					<label className="screen-reader-text" htmlFor="scvx-settings-search">{ __( 'Quick search', 'scanvexa-seo' ) }</label>
+					<input type="search" id="scvx-settings-search" placeholder={ __( 'Quick search...', 'scanvexa-seo' ) } autoComplete="off" value={ query } onChange={ ( event ) => setQuery( event.target.value ) } onKeyDown={ onKeyDown } />
+					{ q ? (
+						<button type="button" className="scvx-yo-search__clear" onClick={ () => setQuery( '' ) } aria-label={ __( 'Clear search', 'scanvexa-seo' ) }><CloseIcon size={ 14 } /></button>
+					) : (
+						<kbd>Ctrl K</kbd>
 					) }
 				</div>
 				<p className="screen-reader-text" role="status" aria-live="polite">
-					{ q
-						? sprintf( /* translators: %d: number of matching settings sections */ _n( '%d section found', '%d sections found', count, 'scanvexa-seo' ), count )
-						: '' }
+					{ q ? sprintf( /* translators: %d: number of matching settings pages */ _n( '%d page found', '%d pages found', count, 'scanvexa-seo' ), count ) : '' }
 				</p>
-				<div className="scvx-st-nav__list">
-					{ visible.map( ( group ) => (
-						<div key={ group.label } className="scvx-st-nav__section">
-							<p className="scvx-st-nav__group">{ group.label }</p>
-							{ group.tabs.map( ( tab ) => (
-								<Link
-									key={ tab.key }
-									params={ { tab: tab.key } }
-									className={ `scvx-st-nav__link ${ current.key === tab.key ? 'is-active' : '' }` }
-									aria-current={ current.key === tab.key ? 'page' : undefined }
-								>
-									<DashIcon name={ tab.icon || 'admin-generic' } size={ 18 } />
-									<span className="scvx-st-nav__label">{ tab.label }</span>
-									{ tab.key === 'google' && googleOn !== null && (
-										<span className={ `scvx-st-dot ${ googleOn ? 'is-on' : '' }` }>
-											<span className="screen-reader-text">{ googleOn ? __( '(connected)', 'scanvexa-seo' ) : __( '(not connected)', 'scanvexa-seo' ) }</span>
-										</span>
-									) }
-								</Link>
-							) ) }
+				{ visible.map( ( group ) => {
+					const open = q || ! closed[ group.key ];
+					return (
+						<div key={ group.key } className="scvx-yo-group">
+							<button type="button" className="scvx-yo-group__head" aria-expanded={ !! open } onClick={ () => setClosed( ( c ) => ( { ...c, [ group.key ]: ! c[ group.key ] } ) ) }>
+								<DashIcon name={ group.icon } size={ 20 } />
+								<span>{ group.label }</span>
+								<ChevronIcon size={ 16 } className="scvx-yo-group__chev" />
+							</button>
+							{ open && (
+								<ul className="scvx-yo-group__list">
+									{ group.tabs.map( ( tab ) => (
+										<li key={ tab.key }>
+											<Link params={ { tab: tab.key } } className={ `scvx-yo-link ${ current.key === tab.key ? 'is-active' : '' }` } aria-current={ current.key === tab.key ? 'page' : undefined }>
+												{ tab.label }
+												{ tab.key === 'google' && googleOn !== null && <span className={ `scvx-st-dot ${ googleOn ? 'is-on' : '' }` } /> }
+											</Link>
+										</li>
+									) ) }
+								</ul>
+							) }
 						</div>
-					) ) }
-				</div>
-				{ q && ! count && (
-					<div className="scvx-st-nav__empty">
-						<SearchIcon size={ 22 } />
-						<p className="scvx-st-nav__empty-title">{ __( 'No match', 'scanvexa-seo' ) }</p>
-						<p className="scvx-st-nav__empty-text">{ __( 'Try a different word, such as "sitemap" or "AI".', 'scanvexa-seo' ) }</p>
-						<Button onClick={ () => setQuery( '' ) }>{ __( 'Clear search', 'scanvexa-seo' ) }</Button>
-					</div>
-				) }
+					);
+				} ) }
+				{ q && ! count && <p className="scvx-yo-empty">{ __( 'No match. Try a different word.', 'scanvexa-seo' ) }</p> }
 			</nav>
 
-			<div className="scvx-st-content">
-				<header className="scvx-st-head">
-					<span className="scvx-st-head__tile" aria-hidden="true">
-						<DashIcon name={ current.icon || 'admin-generic' } size={ 22 } />
-					</span>
-					<div className="scvx-st-head__text">
-						<h2 ref={ heading } tabIndex={ -1 } className="scvx-st-head__title">{ current.label }</h2>
-						{ current.desc && <p className="scvx-st-head__desc">{ current.desc }</p> }
-					</div>
+			<main className="scvx-yo-card">
+				<header className="scvx-yo-card__head">
+					<h1 ref={ heading } tabIndex={ -1 }>{ current.label }</h1>
+					{ current.desc && <p>{ current.desc }</p> }
 				</header>
-				<div className="scvx-settings-body scvx-st-body">
+				<div className="scvx-settings-body scvx-st-body scvx-yo-card__body">
 					<Suspense fallback={ <Loading /> }>
-						<Tab key={ current.key } config={ config } tab={ current.key } />
+						<Tab key={ current.key } config={ config } tab={ fileKey } arg={ arg } meta={ meta.data } />
 					</Suspense>
 				</div>
-			</div>
+			</main>
 		</div>
 	);
 }

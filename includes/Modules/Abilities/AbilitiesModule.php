@@ -20,7 +20,7 @@ final class AbilitiesModule implements Registrable {
 	public const CATEGORY = 'scanvexa-seo';
 
 	/**
-	 * @return array{enabled:bool,allow_writes:bool}
+	 * @return array{enabled:bool,allow_writes:bool,mcp_enabled:bool}
 	 */
 	public static function options(): array {
 		$stored = get_option( self::OPTION, array() );
@@ -29,6 +29,8 @@ final class AbilitiesModule implements Registrable {
 		return array(
 			'enabled'      => ! array_key_exists( 'enabled', $stored ) || ! empty( $stored['enabled'] ),
 			'allow_writes' => ! empty( $stored['allow_writes'] ),
+			// The built-in MCP endpoint is off until someone switches it on.
+			'mcp_enabled'  => ! empty( $stored['mcp_enabled'] ) && ( ! array_key_exists( 'enabled', $stored ) || ! empty( $stored['enabled'] ) ),
 		);
 	}
 
@@ -45,6 +47,7 @@ final class AbilitiesModule implements Registrable {
 			array(
 				'enabled'      => ! empty( $raw['enabled'] ),
 				'allow_writes' => ! empty( $raw['enabled'] ) && ! empty( $raw['allow_writes'] ),
+				'mcp_enabled'  => ! empty( $raw['enabled'] ) && ! empty( $raw['mcp_enabled'] ),
 			),
 			false
 		);
@@ -55,6 +58,7 @@ final class AbilitiesModule implements Registrable {
 	public function register(): void {
 		// The settings tab works on every WordPress version; the abilities need the Abilities API.
 		( new AbilitiesSettings() )->register();
+		( new McpServer() )->register();
 		add_filter(
 			'scvx/rest_controllers',
 			static function ( $controllers ) {

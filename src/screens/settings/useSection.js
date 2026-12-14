@@ -42,7 +42,7 @@ import { SaveBar } from './parts';
 
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
 
-export function useSection( section ) {
+export function useSection( section, seed ) {
 	const toast = useToast();
 	const [ saved, setSaved ] = useState( null );
 	const [ values, setValuesState ] = useState( null );
@@ -58,6 +58,16 @@ export function useSection( section ) {
 
 	useEffect( () => {
 		let current = true;
+		// seed: undefined = fetch this section; null = wait for the caller's batch; object = already loaded.
+		if ( seed === null ) {
+			return undefined;
+		}
+		if ( seed ) {
+			setSaved( seed );
+			setValuesState( seed );
+			setLoading( false );
+			return undefined;
+		}
 		setLoading( true );
 		setError( null );
 		api.get( `settings/${ section }` )
@@ -77,7 +87,7 @@ export function useSection( section ) {
 		return () => {
 			current = false;
 		};
-	}, [ section, tick ] );
+	}, [ section, tick, seed ] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const dirty = useMemo( () => values !== null && ! same( values, saved ), [ values, saved ] );
 
@@ -125,6 +135,56 @@ export function useSection( section ) {
 	const bindToggle = useCallback( ( key ) => ( { checked: !! values?.[ key ], onChange: ( v ) => setValue( key, !! v ) } ), [ values, setValue ] );
 
 	return { values, setValue, setValues, bind, bindToggle, save, saving, loading, error, dirty, reset, reload };
+}
+
+/**
+ * Several settings sections behind one form and one Save button (Yoast-style
+ * pages that edit more than one stored section). `names` must not change
+ * between renders. Returns the per-section states in `states` (same order) and
+ * a combined state that SettingsForm understands.
+ */
+export function useMulti( names ) {
+	const [ batch, setBatch ] = useState( null ); // null: loading, false: failed (fall back to one request each)
+	const [ tick, setTick ] = useState( 0 );
+	const key = names.join( ',' );
+
+	useEffect( () => {
+		let live = true;
+		setBatch( null );
+		api.get( `settings-batch?sections=${ key }` )
+			.then( ( data ) => live && setBatch( data ) )
+			.catch( () => live && setBatch( false ) );
+		return () => {
+			live = false;
+		};
+	}, [ key, tick ] );
+
+	// eslint-disable-next-line react-hooks/rules-of-hooks
+	const states = names.map( ( name ) => useSection( name, batch === false ? undefined : batch ? batch[ name ] : null ) );
+	const loaded = states.every( ( st ) => st.values );
+	const dirty = states.some( ( st ) => st.dirty );
+	const saving = states.some( ( st ) => st.saving );
+	const error = states.map( ( st ) => st.error ).find( Boolean ) || null;
+
+	const save = async () => {
+		for ( const st of states ) {
+			if ( st.dirty ) {
+				// eslint-disable-next-line no-await-in-loop
+				await st.save();
+			}
+		}
+	};
+
+	return {
+		states,
+		values: loaded ? {} : null,
+		dirty,
+		saving,
+		error,
+		save,
+		reset: () => states.forEach( ( st ) => st.reset() ),
+		reload: () => setTick( ( n ) => n + 1 ),
+	};
 }
 
 export function SettingsForm( { state, onSubmit, onReset, dirty, saving, saveLabel, children } ) {

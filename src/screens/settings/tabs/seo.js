@@ -3,10 +3,11 @@
  */
 import { __ } from '@wordpress/i18n';
 
-import { FieldRow, Segmented, SettingsCard, ToggleRow } from '../parts';
+import { TextField } from '../../../components/ui';
+import { FieldRow, FieldGrid, Segmented, SettingsCard, ToggleRow } from '../parts';
 import { SettingsForm, useSection } from '../useSection';
 
-const SEPARATORS = [ '-', '|', '·', '•', '—' ];
+const SEPARATORS = [ '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' ];
 
 export default function SeoTab() {
 	const s = useSection( 'seo' );
@@ -18,6 +19,13 @@ export default function SeoTab() {
 				<FieldRow label={ __( 'Title separator', 'scanvexa-seo' ) } help={ `${ __( 'Preview:', 'scanvexa-seo' ) } Page title ${ sep } Site name` }>
 					<Segmented label={ __( 'Title separator', 'scanvexa-seo' ) } options={ SEPARATORS.map( ( v ) => ( { value: v, label: v } ) ) } { ...s.bind( 'title_separator' ) } />
 				</FieldRow>
+			</SettingsCard>
+			<SettingsCard icon="globe" title={ __( 'Site basics', 'scanvexa-seo' ) } description={ __( 'Names and image used in schema and as a social fallback.', 'scanvexa-seo' ) }>
+				<FieldGrid>
+					<TextField label={ __( 'Alternate website name', 'scanvexa-seo' ) } help={ __( 'An acronym or shorter version of your site name. Added to WebSite schema.', 'scanvexa-seo' ) } { ...s.bind( 'alt_site_name' ) } />
+					<TextField type="url" label={ __( 'Site image URL', 'scanvexa-seo' ) } placeholder="https://" help={ __( 'Fallback share image for pages that have none. Recommended 1200x675px.', 'scanvexa-seo' ) } { ...s.bind( 'site_image' ) } />
+				</FieldGrid>
+				<ToggleRow label={ __( 'Restrict advanced settings for authors', 'scanvexa-seo' ) } help={ __( 'Only editors and administrators see the Advanced section of the editor sidebar. Turn off to allow every user.', 'scanvexa-seo' ) } { ...s.bindToggle( 'restrict_advanced' ) } />
 			</SettingsCard>
 			<SettingsCard icon="layers" title={ __( 'Archives', 'scanvexa-seo' ) } description={ __( 'Keep thin listing pages out of search results.', 'scanvexa-seo' ) }>
 				<ToggleRow label={ __( 'Noindex paginated archives', 'scanvexa-seo' ) } help={ __( 'Page 2, 3 and beyond of lists are marked noindex.', 'scanvexa-seo' ) } { ...s.bindToggle( 'noindex_paginated' ) } />

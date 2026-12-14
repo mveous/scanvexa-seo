@@ -50,6 +50,10 @@ export default function Tab() {
 							maxLength={ 60 }
 							{ ...s.bind( 'home_label' ) }
 						/>
+						<TextField label={ __( 'Prefix for the breadcrumb path', 'scanvexa-seo' ) } placeholder={ __( 'You are here:', 'scanvexa-seo' ) } maxLength={ 60 } { ...s.bind( 'prefix' ) } />
+						<TextField label={ __( 'Prefix for archive breadcrumbs', 'scanvexa-seo' ) } placeholder={ __( 'Archives for', 'scanvexa-seo' ) } maxLength={ 60 } { ...s.bind( 'archive_prefix' ) } />
+						<TextField label={ __( 'Prefix for search page breadcrumbs', 'scanvexa-seo' ) } placeholder={ __( 'You searched for', 'scanvexa-seo' ) } maxLength={ 60 } { ...s.bind( 'search_prefix' ) } />
+						<TextField label={ __( 'Breadcrumb for 404 pages', 'scanvexa-seo' ) } placeholder={ __( 'Page not found', 'scanvexa-seo' ) } maxLength={ 60 } { ...s.bind( 'not_found_label' ) } />
 						<TextField
 							type="number"
 							min={ 0 }

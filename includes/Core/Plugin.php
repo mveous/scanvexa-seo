@@ -24,6 +24,7 @@ use Scvx\Cron\Scheduler;
 use Scvx\Database\Migrator;
 use Scvx\Extras\ExtrasModule;
 use Scvx\Features\CapabilityManager;
+use Scvx\Features\PublicEndpoints;
 use Scvx\Admin\ExtrasActions;
 use Scvx\Google\Connection as GoogleConnection;
 use Scvx\Google\GoogleData;
@@ -130,6 +131,7 @@ final class Plugin {
 		$this->set( 'llms.generator', new LlmsTxtGenerator() );
 		$this->set( 'seo.archives', new ArchiveControls() );
 		$this->set( 'seo.output', new SiteOutput() );
+		$this->set( 'features.endpoints', new PublicEndpoints() );
 		$this->set( 'indexing.indexnow', new IndexNow() );
 		$this->set( 'redirects.manager', new RedirectManager() );
 		$this->set( 'extras.module', new ExtrasModule() );

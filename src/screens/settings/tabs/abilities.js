@@ -2,21 +2,75 @@
  * AI assistants: expose SEO abilities to AI assistants (WordPress Abilities
  * API). Talks to scvx/v1/abilities (option scvx_abilities).
  */
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-import { Badge, Chip, DataTable, Empty } from '../../../components/ui';
+import { Badge, Button, Chip, DataTable, Empty, TextField } from '../../../components/ui';
 import { SettingsForm } from '../useSection';
-import { Rows, Section, StatusBanner, TabPage, ToggleRow, useModuleSection } from '../tabkit';
+import { CodePanel, Rows, Section, StatusBanner, TabPage, ToggleRow, useModuleSection } from '../tabkit';
 
-export default function Tab() {
-	const s = useModuleSection( 'abilities' );
+/** Steps and a ready-to-run command for Claude Code. The password is only used in this browser to build the command. */
+function ConnectSteps( { mcp, writes } ) {
+	const [ user, setUser ] = useState( mcp.username || '' );
+	const [ password, setPassword ] = useState( '' );
+	const [ copied, setCopied ] = useState( false );
+	const token = user && password ? window.btoa( unescape( encodeURIComponent( `${ user }:${ password.replace( /\s+/g, '' ) }` ) ) ) : '';
+	const command = `claude mcp add --transport http scanvexa ${ mcp.url } --header "Authorization: Basic ${ token || '<paste-your-token-here>' }"`;
+
+	const copy = async () => {
+		try {
+			await window.navigator.clipboard.writeText( command );
+			setCopied( true );
+			window.setTimeout( () => setCopied( false ), 2000 );
+		} catch ( e ) {
+			setCopied( false );
+		}
+	};
+
+	return (
+		<ol className="scvx-tk-steps">
+			<li>
+				<strong>{ __( 'Create an application password.', 'scanvexa-seo' ) }</strong>{ ' ' }
+				{ mcp.passwords_ok ? (
+					<a href={ mcp.profile_url }>{ __( 'Open your profile', 'scanvexa-seo' ) }</a>
+				) : (
+					__( 'Application passwords are not available on this site (WordPress needs HTTPS for them).', 'scanvexa-seo' )
+				) }
+				{ ' ' }{ __( 'Name it "Claude Code" and copy the password WordPress shows once.', 'scanvexa-seo' ) }
+			</li>
+			<li>
+				<strong>{ __( 'Build your command.', 'scanvexa-seo' ) }</strong>{ ' ' }
+				{ __( 'Paste the password below. It stays in this page and is never saved or sent anywhere; it is only used to build the command.', 'scanvexa-seo' ) }
+				<div className="scvx-tk-grid">
+					<TextField label={ __( 'WordPress username', 'scanvexa-seo' ) } value={ user } onChange={ setUser } autoComplete="off" />
+					<TextField label={ __( 'Application password', 'scanvexa-seo' ) } type="password" value={ password } onChange={ setPassword } autoComplete="new-password" />
+				</div>
+			</li>
+			<li>
+				<strong>{ __( 'Run it in your terminal.', 'scanvexa-seo' ) }</strong>
+				<CodePanel title={ __( 'Terminal', 'scanvexa-seo' ) } label={ __( 'Command to connect Claude Code', 'scanvexa-seo' ) }>{ command }</CodePanel>
+				<Button onClick={ copy }>{ copied ? __( 'Copied', 'scanvexa-seo' ) : __( 'Copy command', 'scanvexa-seo' ) }</Button>
+			</li>
+			<li>
+				<strong>{ __( 'Ask Claude to fix your SEO.', 'scanvexa-seo' ) }</strong>{ ' ' }
+				{ __( 'In Claude Code type /mcp to check the connection, then for example: "Fix the open SEO issues on my site."', 'scanvexa-seo' ) }{ ' ' }
+				{ writes
+					? __( 'Claude can apply SEO titles, descriptions, redirects and dismissals because writes are allowed above.', 'scanvexa-seo' )
+					: __( 'Claude can only read and suggest until you also allow changes above.', 'scanvexa-seo' ) }
+			</li>
+		</ol>
+	);
+}
+
+/** Everything about AI assistants and MCP, driven by a useModuleSection( 'abilities' ) state. Rendered inside a form by the caller. */
+export function AssistantSections( { s } ) {
 	const v = s.values || {};
 	const rows = s.payload?.rows || [];
 	const saved = s.payload?.values || {};
 	const hasApi = s.payload ? !! s.payload.has_api : true;
 
 	return (
-		<TabPage>
+		<>
 			{ s.payload && (
 				<StatusBanner
 					tone={ ! hasApi ? 'warn' : saved.enabled ? 'ok' : 'off' }
@@ -42,7 +96,6 @@ export default function Tab() {
 				</StatusBanner>
 			) }
 
-			<SettingsForm state={ s }>
 				<Section
 					icon="bolt"
 					title={ __( 'Abilities for AI assistants', 'scanvexa-seo' ) }
@@ -61,15 +114,33 @@ export default function Tab() {
 							} }
 						/>
 						<ToggleRow
-							label={ __( 'Also allow AI assistants to change post SEO fields', 'scanvexa-seo' ) }
-							help={ __( 'Lets a signed-in user who can edit a post update its SEO title, description, focus keyword, noindex and canonical URL through an assistant. Off by default. Needs the option above.', 'scanvexa-seo' ) }
+							label={ __( 'Also allow AI assistants to make SEO changes', 'scanvexa-seo' ) }
+							help={ __( 'Lets a signed-in user update the SEO title, description, focus keyword, noindex and canonical URL, add redirects and dismiss issues through an assistant. Off by default. Needs the option above.', 'scanvexa-seo' ) }
 							checked={ !! v.allow_writes }
 							disabled={ ! v.enabled }
 							onChange={ ( on ) => s.setValue( 'allow_writes', on ) }
 						/>
 					</Rows>
 				</Section>
-			</SettingsForm>
+
+			{ s.payload && (
+				<Section
+					icon="bolt"
+					title={ __( 'Connect Claude Code (MCP)', 'scanvexa-seo' ) }
+					help={ __( 'MCP lets Claude Code connect to this site, read your SEO issues and write the fixes with AI. It signs in as you with an application password, so it can only do what your account is allowed to do. Save the toggle first.', 'scanvexa-seo' ) }
+				>
+					<Rows>
+						<ToggleRow
+							label={ __( 'Turn on the MCP connection', 'scanvexa-seo' ) }
+							help={ __( 'Adds a private endpoint that only signed-in users can use. Off by default. Needs "Expose SEO abilities" above.', 'scanvexa-seo' ) }
+							checked={ !! v.mcp_enabled }
+							disabled={ ! v.enabled }
+							onChange={ ( on ) => s.setValue( 'mcp_enabled', on ) }
+						/>
+					</Rows>
+					{ saved.mcp_enabled && s.payload.mcp && <ConnectSteps mcp={ s.payload.mcp } writes={ !! saved.allow_writes } /> }
+				</Section>
+			) }
 
 			{ s.payload && (
 				<Section
@@ -100,6 +171,17 @@ export default function Tab() {
 					/>
 				</Section>
 			) }
+		</>
+	);
+}
+
+export default function Tab() {
+	const s = useModuleSection( 'abilities' );
+	return (
+		<TabPage>
+			<SettingsForm state={ s }>
+				<AssistantSections s={ s } />
+			</SettingsForm>
 		</TabPage>
 	);
 }

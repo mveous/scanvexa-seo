@@ -32,6 +32,10 @@ final class ArchiveControls implements Registrable {
 			return home_url( '/' );
 		}
 
+		if ( ! empty( $s['disable_format_archives'] ) && is_tax( 'post_format' ) ) {
+			return home_url( '/' );
+		}
+
 		if ( ! empty( $s['disable_author_archives'] ) && is_author() ) {
 			return home_url( '/' );
 		}
