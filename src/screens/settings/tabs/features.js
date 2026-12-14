@@ -33,7 +33,7 @@ export default function FeaturesTab() {
 			<Block title={ __( 'Technical SEO', 'scanvexa-seo' ) }>
 				<Switch label={ __( 'XML sitemaps', 'scanvexa-seo' ) } help={ __( 'A sitemap lists a website\'s essential pages so search engines can find and crawl them.', 'scanvexa-seo' ) } { ...sitemap.bindToggle( 'enabled' ) } />
 				<Switch label={ __( 'REST API endpoint', 'scanvexa-seo' ) } help={ __( 'GET /wp-json/scvx/v1/head?url= returns the SEO metadata of a public URL, handy for headless WordPress sites.', 'scanvexa-seo' ) } { ...f.bindToggle( 'rest_endpoint' ) } />
-				<Switch label="IndexNow" help={ __( 'Automatically ping search engines like Bing and Yandex whenever you publish, update or delete a post.', 'scanvexa-seo' ) } { ...tools.bindToggle( 'indexnow_enabled' ) } />
+				{ window.scvxApp?.premium && <Switch label="IndexNow" help={ __( 'Automatically ping search engines like Bing and Yandex whenever you publish, update or delete a post.', 'scanvexa-seo' ) } { ...tools.bindToggle( 'indexnow_enabled' ) } /> }
 			</Block>
 
 			<Block title={ __( 'Social sharing', 'scanvexa-seo' ) }>

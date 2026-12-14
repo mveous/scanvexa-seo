@@ -33,7 +33,12 @@ final class ApiLoader implements Registrable {
 	public function add_controllers( $controllers, $plugin ) {
 		$controllers = (array) $controllers;
 
-		foreach ( glob( __DIR__ . '/*Api.php' ) ?: array() as $file ) {
+		$files = array();
+		foreach ( (array) apply_filters( 'scvx/api_dirs', array( __DIR__ ) ) as $root ) {
+			$files = array_merge( $files, glob( $root . '/*Api.php' ) ?: array() );
+		}
+
+		foreach ( $files as $file ) {
 			$class = __NAMESPACE__ . '\\' . basename( $file, '.php' );
 
 			try {

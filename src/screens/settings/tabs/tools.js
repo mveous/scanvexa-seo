@@ -280,7 +280,7 @@ export default function Tab() {
 					) }
 				</Section>
 
-				<Section
+				{ window.scvxApp?.premium && <Section
 					icon="bolt"
 					title={ __( 'IndexNow', 'scanvexa-seo' ) }
 					help={ __( 'Tell search engines about changes the moment they happen instead of waiting for a crawl.', 'scanvexa-seo' ) }
@@ -304,7 +304,7 @@ export default function Tab() {
 							{ __( 'Key file:', 'scanvexa-seo' ) } <code>{ status.data.indexnow_key_url }</code>
 						</p>
 					) }
-				</Section>
+				</Section> }
 			</SettingsForm>
 
 			{ status.loading && ! status.data && <Loading /> }

@@ -217,6 +217,11 @@ final class AbilityDefinitions {
 			);
 		}
 
+		// Redirects and the 404 log are Pro features.
+		if ( ! Plugin::premium() ) {
+			unset( $defs['scanvexa/list-redirects'], $defs['scanvexa/list-404s'], $defs['scanvexa/create-redirect'] );
+		}
+
 		foreach ( $defs as $name => $def ) {
 			$readonly = (bool) $def['readonly'];
 			unset( $def['readonly'] );

@@ -90,7 +90,7 @@ final class AIController extends AbstractController {
 			'schema'           => ( new SchemaAIGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'schema_type' ) ),
 			'excerpt'          => ( new ExcerptGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'content' ) ),
 			'grammar'          => ( new GrammarChecker( $providers, $prompts, $usage ) )->check_post( $post_id, (string) $request->get_param( 'content' ) ),
-			'internal_links'   => ( new InternalLinkSuggester( $providers, $prompts, $usage ) )->suggest_for_post( $post_id, (string) $request->get_param( 'content' ) ),
+			'internal_links'   => \Scvx\Core\Plugin::premium() ? ( new InternalLinkSuggester( $providers, $prompts, $usage ) )->suggest_for_post( $post_id, (string) $request->get_param( 'content' ) ) : new \WP_Error( 'scvx_premium', __( 'Link suggestions are part of Scanvexa SEO Pro.', 'scanvexa-seo' ), array( 'status' => 403 ) ),
 			'alt_text'         => $this->generate_alt_text( $request, $providers, $prompts, $usage ),
 			default            => new \WP_Error( 'scvx_unknown_feature', __( 'Unknown AI feature.', 'scanvexa-seo' ) ),
 		};

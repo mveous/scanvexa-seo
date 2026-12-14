@@ -182,3 +182,15 @@ function assert_contains( string $needle, string $haystack, string $message = ''
 		throw new RuntimeException( ( '' !== $message ? $message . ': ' : '' ) . "'{$needle}' not found in '{$haystack}'" );
 	}
 }
+
+// Paid classes now live in the sibling Pro plugin.
+spl_autoload_register(
+	static function ( $class ) {
+		if ( 0 === strpos( $class, 'Scvx\\' ) ) {
+			$file = __DIR__ . '/../../scanvexa-seo-pro/includes/Moved/' . str_replace( '\\', '/', substr( $class, 5 ) ) . '.php';
+			if ( is_readable( $file ) ) {
+				require $file;
+			}
+		}
+	}
+);

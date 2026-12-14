@@ -33,6 +33,10 @@ final class Menu implements Registrable {
 	}
 
 	public function render_redirects(): void {
+		if ( ! \Scvx\Core\Plugin::premium() ) {
+			return;
+		}
+
 		if ( ! current_user_can( $this->capability( 'manage_redirects' ) ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'scanvexa-seo' ) );
 		}
@@ -128,13 +132,16 @@ final class Menu implements Registrable {
 			array( 'label' => __( 'Schema', 'scanvexa-seo' ), 'slug' => $s . '&tab=schema', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'Sitemaps', 'scanvexa-seo' ), 'slug' => $s . '&tab=sitemap', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'AI Search (llms.txt)', 'scanvexa-seo' ), 'slug' => $s . '&tab=llms', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
-			array( 'label' => __( 'Redirects', 'scanvexa-seo' ), 'slug' => $r, 'cap' => 'manage_redirects', 'render' => 'render_redirects' ),
-			array( 'label' => __( '404 Monitor', 'scanvexa-seo' ), 'slug' => $r . '&tab=log', 'cap' => 'manage_redirects', 'render' => 'render_redirects' ),
 			array( 'label' => __( 'Integrations', 'scanvexa-seo' ), 'slug' => $s . '&tab=google', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'AI Providers', 'scanvexa-seo' ), 'slug' => $s . '&tab=ai', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'Tools', 'scanvexa-seo' ), 'slug' => $s . '&tab=tools', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'Settings', 'scanvexa-seo' ), 'slug' => $s, 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 		);
+
+		if ( \Scvx\Core\Plugin::premium() ) {
+			$items[] = array( 'label' => __( 'Redirects', 'scanvexa-seo' ), 'slug' => $r, 'cap' => 'manage_redirects', 'render' => 'render_redirects' );
+			$items[] = array( 'label' => __( '404 Monitor', 'scanvexa-seo' ), 'slug' => $r . '&tab=log', 'cap' => 'manage_redirects', 'render' => 'render_redirects' );
+		}
 
 		/**
 		 * Lets feature modules add their own submenu entries. Each item needs

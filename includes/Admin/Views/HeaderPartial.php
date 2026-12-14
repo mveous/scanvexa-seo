@@ -33,6 +33,9 @@ final class HeaderPartial implements View {
 			'redirects' => array( 'label' => __( 'Redirects & 404s', 'scanvexa-seo' ), 'page' => Menu::REDIRECTS_SLUG ),
 			'settings'  => array( 'label' => __( 'Settings', 'scanvexa-seo' ), 'page' => Menu::SETTINGS_SLUG ),
 		);
+		if ( ! \Scvx\Core\Plugin::premium() ) {
+			unset( $nav['redirects'] );
+		}
 		?>
 		<div class="scvx-wrap">
 			<div class="scvx-topbar">

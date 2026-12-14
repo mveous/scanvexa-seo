@@ -2,10 +2,10 @@
 /**
  * "SEO" admin bar menu with the site score and per-page shortcuts.
  *
- * @package Scvx\Modules\Reports
+ * @package Scvx\Modules\AdminBar
  */
 
-namespace Scvx\Modules\Reports;
+namespace Scvx\Modules\AdminBar;
 
 use Scvx\Admin\Menu;
 use Scvx\Core\Plugin;
@@ -39,7 +39,7 @@ final class AdminBarMenu {
 		}
 		$plugin = Plugin::instance();
 		$caps   = $plugin->get( 'capabilities' );
-		if ( ! $caps || ! $caps->current_user_can( 'view_dashboard' ) || ! ReportsOptions::get()['admin_bar'] ) {
+		if ( ! $caps || ! $caps->current_user_can( 'view_dashboard' ) || ( Plugin::premium() && ! \Scvx\Modules\Reports\ReportsOptions::get()['admin_bar'] ) ) {
 			return;
 		}
 
@@ -82,6 +82,9 @@ final class AdminBarMenu {
 			'scvx-seo-redirects' => array( __( 'Redirects', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::REDIRECTS_SLUG ) ),
 			'scvx-seo-settings'  => array( __( 'Settings', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) ),
 		);
+		if ( ! Plugin::premium() ) {
+			unset( $children['scvx-seo-redirects'] );
+		}
 		foreach ( $children as $id => $child ) {
 			$bar->add_node(
 				array(

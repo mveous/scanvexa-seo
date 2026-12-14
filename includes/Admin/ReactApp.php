@@ -160,6 +160,7 @@ final class ReactApp implements Registrable {
 			'namespace' => 'scvx/v1',
 			'nonce'     => wp_create_nonce( 'wp_rest' ),
 			'adminUrl'  => esc_url_raw( admin_url( 'admin.php' ) ),
+			'premium'   => \Scvx\Core\Plugin::premium(),
 			'pluginUrl' => esc_url_raw( SCVX_URL ),
 			'can'       => $can,
 			'initial'   => (object) $this->initial_data( $screen ),
@@ -236,17 +237,21 @@ final class ReactApp implements Registrable {
 			array( 'heading' => __( 'Audit', 'scanvexa-seo' ) ),
 			$link( __( 'Site Audit', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ),
 		);
-		if ( $can( 'view_dashboard' ) ) {
+		$premium = \Scvx\Core\Plugin::premium();
+		if ( $can( 'edit_seo_meta' ) ) {
+			$home[] = $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' );
+		}
+		if ( $premium && $can( 'view_dashboard' ) ) {
 			$home[] = $link( __( 'Content Refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
 		}
-		if ( $can( 'manage_redirects' ) ) {
+		if ( $premium && $can( 'manage_redirects' ) ) {
 			$home[] = $link( __( 'Link Health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
 		}
-		if ( $can( 'use_ai_generation' ) ) {
+		if ( $premium && $can( 'use_ai_generation' ) ) {
 			$home[] = array( 'heading' => __( 'Create', 'scanvexa-seo' ) );
 			$home[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
 		}
-		if ( $can( 'manage_redirects' ) ) {
+		if ( $premium && $can( 'manage_redirects' ) ) {
 			$home[] = array( 'heading' => __( 'Redirects', 'scanvexa-seo' ) );
 			$home[] = $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG );
 			$home[] = $link( __( '404 Monitor', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG, array( 'tab' => 'log' ) );

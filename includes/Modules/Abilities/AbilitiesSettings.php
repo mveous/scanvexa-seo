@@ -98,7 +98,7 @@ final class AbilitiesSettings {
 		$redir = __( 'Users allowed to manage redirects (Administrators by default)', 'scanvexa-seo' );
 		$post  = __( 'Users allowed to edit SEO fields, and only for posts they can edit', 'scanvexa-seo' );
 
-		return array(
+		$rows = array(
 			array( 'scanvexa/get-seo-overview', __( 'Health score, last scan time, issue counts', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/list-issues', __( 'Issue titles, descriptions, severity, affected post IDs', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/get-ai-readiness', __( 'AI-search readiness scores and robots.txt verdict', 'scanvexa-seo' ), $dash ),
@@ -110,6 +110,14 @@ final class AbilitiesSettings {
 			array( 'scanvexa/list-redirects', __( 'Redirect rules and hit counts', 'scanvexa-seo' ), $redir ),
 			array( 'scanvexa/list-404s', __( 'Missing URLs visitors requested, with hit counts', 'scanvexa-seo' ), $redir ),
 		);
+
+		if ( \Scvx\Core\Plugin::premium() ) {
+			return $rows;
+		}
+
+		$paid = array( 'scanvexa/create-redirect', 'scanvexa/list-redirects', 'scanvexa/list-404s' );
+
+		return array_values( array_filter( $rows, static fn( $row ) => ! in_array( $row[0], $paid, true ) ) );
 	}
 
 	public function handle_save(): void {

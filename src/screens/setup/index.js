@@ -316,9 +316,9 @@ function Wizard( { init } ) {
 								<div className="scvx-wizard__toggle">
 									<Toggle label={ __( 'Schema (structured data) output', 'scanvexa-seo' ) } help={ __( 'Lets Scanvexa SEO print structured data. Turn off if another plugin handles it.', 'scanvexa-seo' ) } checked={ form.schema } onChange={ ( v ) => set( { schema: v } ) } />
 								</div>
-								<div className="scvx-wizard__toggle">
+								{ window.scvxApp?.premium && <div className="scvx-wizard__toggle">
 									<Toggle label={ __( 'IndexNow', 'scanvexa-seo' ) } help={ __( 'Tells participating search engines when you publish or update a page. Sends changed page URLs to them.', 'scanvexa-seo' ) } checked={ form.indexnow } onChange={ ( v ) => set( { indexnow: v } ) } />
-								</div>
+								</div> }
 							</div>
 							{ init.conflicts.length > 0 && (
 								<Notice status="info">

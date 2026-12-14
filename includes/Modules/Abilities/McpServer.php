@@ -168,7 +168,7 @@ final class McpServer {
 			. "2. For an issue with a post_id, call scanvexa_get_post_content and read the page before writing anything.\n"
 			. "3. Write SEO text that describes that page accurately: titles about 50-60 characters, descriptions about 120-160 characters, no keyword stuffing, no invented facts.\n";
 		if ( $writes ) {
-			$text .= "4. Apply it with scanvexa_update_post_seo (only the fields you change). Use scanvexa_create_redirect for 404s that have a clear new address. Dismiss an issue only when it is intentional.\n"
+			$text .= "4. Apply it with scanvexa_update_post_seo (only the fields you change). " . ( \Scvx\Core\Plugin::premium() ? 'Use scanvexa_create_redirect for 404s that have a clear new address. ' : '' ) . "Dismiss an issue only when it is intentional.\n"
 				. "5. Tell the user what you changed. Closed issues clear on the next scan.";
 		} else {
 			$text .= "4. Writing is switched off on this site: show the user the text you suggest and where to paste it.";

@@ -132,8 +132,10 @@ final class Plugin {
 		$this->set( 'seo.archives', new ArchiveControls() );
 		$this->set( 'seo.output', new SiteOutput() );
 		$this->set( 'features.endpoints', new PublicEndpoints() );
-		$this->set( 'indexing.indexnow', new IndexNow() );
-		$this->set( 'redirects.manager', new RedirectManager() );
+		if ( self::premium() ) {
+			$this->set( 'indexing.indexnow', new IndexNow() );
+			$this->set( 'redirects.manager', new RedirectManager() );
+		}
 		$this->set( 'extras.module', new ExtrasModule() );
 
 		$google = new GoogleConnection();
@@ -153,7 +155,9 @@ final class Plugin {
 			$this->set( 'admin.menu', new Menu() );
 			$this->set( 'admin.assets', new Assets() );
 			$this->set( 'admin.react', new ReactApp() );
-			$this->set( 'admin.redirect_actions', new RedirectActions() );
+			if ( self::premium() ) {
+				$this->set( 'admin.redirect_actions', new RedirectActions() );
+			}
 			$this->set( 'admin.extras_actions', new ExtrasActions() );
 			$this->set( 'admin.list_columns', new ListColumns( $this->get( 'seo.meta_repository' ) ) );
 		}
@@ -173,6 +177,13 @@ final class Plugin {
 
 	private function set( string $id, object $service ): void {
 		$this->services[ $id ] = $service;
+	}
+
+	/**
+	 * Whether the licensed Pro add-on is supplying the paid features.
+	 */
+	public static function premium(): bool {
+		return (bool) apply_filters( 'scvx/premium_available', false );
 	}
 
 	/**

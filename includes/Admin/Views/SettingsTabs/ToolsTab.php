@@ -40,11 +40,13 @@ final class ToolsTab implements View {
 			<textarea class="large-text code" rows="8" name="settings[robots_txt]" placeholder="User-agent: *&#10;Disallow: /wp-admin/&#10;Allow: /wp-admin/admin-ajax.php"><?php echo esc_textarea( (string) $tools['robots_txt'] ); ?></textarea>
 			<p class="scvx-field__help"><?php esc_html_e( 'Your sitemap line is added automatically. Blocking AI crawlers here is reflected in the AI-search readiness check.', 'scanvexa-seo' ); ?></p>
 
+			<?php if ( \Scvx\Core\Plugin::premium() ) : ?>
 			<h3><?php esc_html_e( 'IndexNow', 'scanvexa-seo' ); ?></h3>
 			<div class="scvx-field scvx-field--checkbox"><label><input type="checkbox" name="settings[indexnow_enabled]" value="1" <?php checked( ! empty( $tools['indexnow_enabled'] ) ); ?> /> <?php esc_html_e( 'Notify search engines (Bing, Yandex and others) when a public page is published, updated or removed', 'scanvexa-seo' ); ?></label></div>
 			<p class="scvx-field__help"><?php esc_html_e( 'Sends only the page URL and your IndexNow key to api.indexnow.org, never page content. Noindex and password-protected pages are not submitted. Each request appears in the Data sharing log.', 'scanvexa-seo' ); ?></p>
 			<?php if ( ! empty( $tools['indexnow_enabled'] ) && ! empty( $tools['indexnow_key'] ) ) : ?>
 				<p class="scvx-field__help"><?php esc_html_e( 'Key file:', 'scanvexa-seo' ); ?> <code><?php echo esc_html( home_url( '/' . $tools['indexnow_key'] . '.txt' ) ); ?></code></p>
+			<?php endif; ?>
 			<?php endif; ?>
 
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>

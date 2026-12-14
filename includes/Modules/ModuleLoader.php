@@ -32,7 +32,13 @@ final class ModuleLoader implements Registrable {
 	private array $modules = array();
 
 	public function register(): void {
-		foreach ( glob( __DIR__ . '/*', GLOB_ONLYDIR ) ?: array() as $dir ) {
+		// Add-ons (Scanvexa SEO Pro) may supply more module folders.
+		$folders = array();
+		foreach ( (array) apply_filters( 'scvx/module_dirs', array( __DIR__ ) ) as $root ) {
+			$folders = array_merge( $folders, glob( $root . '/*', GLOB_ONLYDIR ) ?: array() );
+		}
+
+		foreach ( $folders as $dir ) {
 			$name  = basename( $dir );
 			$class = __NAMESPACE__ . '\\' . $name . '\\' . $name . 'Module';
 
