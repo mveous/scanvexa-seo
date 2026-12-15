@@ -55,7 +55,7 @@ final class BulkEditorModule implements Registrable {
 		}
 
 		$types = $this->post_types();
-		$type  = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$type  = isset( $_GET['content_type'] ) ? sanitize_key( wp_unslash( $_GET['content_type'] ) ) : 'post'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$type  = isset( $types[ $type ] ) ? $type : (string) array_key_first( $types );
 		$paged = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$saved = isset( $_GET['saved'] ) ? absint( $_GET['saved'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -81,7 +81,7 @@ final class BulkEditorModule implements Registrable {
 
 			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Content type', 'scanvexa-seo' ); ?>">
 				<?php foreach ( $types as $name => $label ) : ?>
-					<a class="nav-tab <?php echo $name === $type ? 'nav-tab-active' : ''; ?>" <?php echo $name === $type ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE . '&post_type=' . $name ) ); ?>"><?php echo esc_html( $label ); ?></a>
+					<a class="nav-tab <?php echo $name === $type ? 'nav-tab-active' : ''; ?>" <?php echo $name === $type ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE . '&content_type=' . $name ) ); ?>"><?php echo esc_html( $label ); ?></a>
 				<?php endforeach; ?>
 			</nav>
 
@@ -90,7 +90,7 @@ final class BulkEditorModule implements Registrable {
 			<?php else : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="scvx_bulk_editor_save" />
-					<input type="hidden" name="post_type" value="<?php echo esc_attr( $type ); ?>" />
+					<input type="hidden" name="content_type" value="<?php echo esc_attr( $type ); ?>" />
 					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $paged ); ?>" />
 					<?php wp_nonce_field( self::NONCE ); ?>
 					<table class="widefat striped" style="margin-block:12px">
@@ -162,10 +162,10 @@ final class BulkEditorModule implements Registrable {
 		wp_safe_redirect(
 			add_query_arg(
 				array(
-					'page'      => self::PAGE,
-					'post_type' => sanitize_key( wp_unslash( $_POST['post_type'] ?? 'post' ) ),
-					'paged'     => max( 1, absint( $_POST['paged'] ?? 1 ) ),
-					'saved'     => $saved,
+					'page'         => self::PAGE,
+					'content_type' => sanitize_key( wp_unslash( $_POST['content_type'] ?? 'post' ) ),
+					'paged'        => max( 1, absint( $_POST['paged'] ?? 1 ) ),
+					'saved'        => $saved,
 				),
 				admin_url( 'admin.php' )
 			)
