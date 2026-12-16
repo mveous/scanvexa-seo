@@ -25,9 +25,12 @@ final class Menu implements Registrable {
 	public const DASHBOARD_SLUG = 'scanvexa-seo';
 	public const SETTINGS_SLUG  = 'scanvexa-seo-settings';
 	public const REDIRECTS_SLUG = 'scanvexa-seo-redirects';
+	/** Submenu link to the Site audit view (a URL, not a page of its own). */
+	public const AUDIT_URL = 'admin.php?page=scanvexa-seo&view=issues';
 
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_menu', array( $this, 'order_submenu' ), 999 );
 		add_filter( 'parent_file', array( $this, 'keep_menu_active' ) );
 		add_filter( 'submenu_file', array( $this, 'keep_submenu_active' ) );
 	}
@@ -75,6 +78,15 @@ final class Menu implements Registrable {
 			array( $this, 'render_dashboard' )
 		);
 
+		// Same entries, same order and same names as the in-app top bar.
+		add_submenu_page(
+			self::DASHBOARD_SLUG,
+			__( 'Site audit', 'scanvexa-seo' ),
+			__( 'Site audit', 'scanvexa-seo' ),
+			$capability,
+			self::AUDIT_URL
+		);
+
 		foreach ( $this->submenu_items() as $item ) {
 			if ( false !== strpos( $item['slug'], '&' ) ) {
 				continue; // A deep link into a screen registered below; the in-app nav handles it.
@@ -104,8 +116,37 @@ final class Menu implements Registrable {
 			return $submenu_file;
 		}
 
-		// Settings highlights "Settings"; every other Scanvexa screen belongs to "Dashboard".
-		return self::SETTINGS_SLUG === $page ? self::SETTINGS_SLUG : self::DASHBOARD_SLUG;
+		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only, only picks the highlighted menu entry.
+		if ( self::DASHBOARD_SLUG === $page && 'issues' === $view ) {
+			return self::AUDIT_URL;
+		}
+
+		// A screen with its own entry highlights it; the hidden screens belong to "Dashboard".
+		global $submenu;
+		foreach ( (array) ( $submenu[ self::DASHBOARD_SLUG ] ?? array() ) as $entry ) {
+			if ( isset( $entry[2] ) && $entry[2] === $page ) {
+				return $page;
+			}
+		}
+
+		return self::DASHBOARD_SLUG;
+	}
+
+	/**
+	 * Keep "Settings" last in the submenu, after entries modules add later
+	 * (such as Bulk editor), so the order matches the in-app top bar.
+	 */
+	public function order_submenu(): void {
+		global $submenu;
+		if ( empty( $submenu[ self::DASHBOARD_SLUG ] ) ) {
+			return;
+		}
+
+		$items    = $submenu[ self::DASHBOARD_SLUG ];
+		$settings = array_filter( $items, static fn( $entry ) => isset( $entry[2] ) && self::SETTINGS_SLUG === $entry[2] );
+		$others   = array_filter( $items, static fn( $entry ) => ! isset( $entry[2] ) || self::SETTINGS_SLUG !== $entry[2] );
+
+		$submenu[ self::DASHBOARD_SLUG ] = array_values( array_merge( $others, $settings ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- reorders our own submenu only.
 	}
 
 	public function keep_menu_active( $parent_file ) {

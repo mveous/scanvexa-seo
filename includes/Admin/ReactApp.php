@@ -164,7 +164,7 @@ final class ReactApp implements Registrable {
 			'pluginUrl' => esc_url_raw( SCVX_URL ),
 			'can'       => $can,
 			'initial'   => (object) $this->initial_data( $screen ),
-			'nav'       => $this->nav(),
+			'nav'       => self::nav(),
 			'pages'     => array(
 				'dashboard' => Menu::DASHBOARD_SLUG,
 				'settings'  => Menu::SETTINGS_SLUG,
@@ -212,15 +212,14 @@ final class ReactApp implements Registrable {
 	}
 
 	/**
-	 * Top bar navigation: a few top-level entries, most of them dropdown groups,
-	 * so every feature is one click or two away. Each link is
-	 * { label, page, params?, heading? }; a group has `children`. Items the user
-	 * may not use are left out. Settings tabs come from the same source as the
-	 * settings sidebar, so module tabs appear here automatically.
+	 * Top bar navigation: one flat tab per screen. Each link is
+	 * { label, page, params?, icon?, exact?, match? } (match "page": active on any
+	 * view of that page); a group has `children`. Items the user may not use are
+	 * left out. Settings pages are listed only in the settings sidebar.
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function nav(): array {
+	public static function nav(): array {
 		/** @var CapabilityManager|null $caps */
 		$caps = Plugin::instance()->get( 'capabilities' );
 		$can  = static function ( string $action ) use ( $caps ): bool {
@@ -231,49 +230,37 @@ final class ReactApp implements Registrable {
 			return array( 'label' => $label, 'page' => $page, 'params' => (object) $params );
 		};
 
-		// Two menus only: "Dashboard" (overview and every working tool) and "Settings".
-		$home = array(
-			array_merge( $link( __( 'Overview', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG ), array( 'exact' => true ) ),
-			array( 'heading' => __( 'Audit', 'scanvexa-seo' ) ),
-			$link( __( 'Site Audit', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ),
-		);
+		// Flat tabs, one per screen, in the same order as the WordPress submenu. Settings
+		// is a single tab: its own sidebar lists the settings pages, so the top bar
+		// does not repeat them. Extra Pro tools share one "More tools" menu.
 		$premium = \Scvx\Core\Plugin::premium();
+		$nav     = array(
+			array_merge( $link( __( 'Dashboard', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG ), array( 'exact' => true, 'icon' => 'dashboard' ) ),
+			array_merge( $link( __( 'Site audit', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ), array( 'icon' => 'audit' ) ),
+		);
 		if ( $can( 'edit_seo_meta' ) ) {
-			$home[] = $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' );
-		}
-		if ( $premium && $can( 'view_dashboard' ) ) {
-			$home[] = $link( __( 'Content Refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
+			$nav[] = array_merge( $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' ), array( 'icon' => 'edit' ) );
 		}
 		if ( $premium && $can( 'manage_redirects' ) ) {
-			$home[] = $link( __( 'Link Health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
+			$nav[] = array_merge( $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG ), array( 'icon' => 'redirect', 'match' => 'page' ) );
+		}
+
+		$more = array();
+		if ( $premium && $can( 'view_dashboard' ) ) {
+			$more[] = $link( __( 'Content refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
+		}
+		if ( $premium && $can( 'manage_redirects' ) ) {
+			$more[] = $link( __( 'Link health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
 		}
 		if ( $premium && $can( 'use_ai_generation' ) ) {
-			$home[] = array( 'heading' => __( 'Create', 'scanvexa-seo' ) );
-			$home[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
+			$more[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
 		}
-		if ( $premium && $can( 'manage_redirects' ) ) {
-			$home[] = array( 'heading' => __( 'Redirects', 'scanvexa-seo' ) );
-			$home[] = $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG );
-			$home[] = $link( __( '404 Monitor', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG, array( 'tab' => 'log' ) );
+		if ( $more ) {
+			$nav[] = array( 'label' => __( 'More tools', 'scanvexa-seo' ), 'icon' => 'plug', 'children' => $more );
 		}
-
-		$nav = array(
-			array( 'label' => __( 'Dashboard', 'scanvexa-seo' ), 'children' => $home ),
-		);
 
 		if ( $can( 'manage_settings' ) ) {
-			$settings = array();
-			$tabs     = ( new SettingsView( Plugin::instance()->get( 'admin.settings' ) ) )->nav_data();
-			foreach ( $tabs as $group ) {
-				$settings[] = array( 'heading' => $group['label'] );
-				foreach ( $group['tabs'] as $tab ) {
-					$settings[] = $link( $tab['label'], Menu::SETTINGS_SLUG, array( 'tab' => $tab['key'] ) );
-				}
-			}
-			$settings[] = array( 'heading' => __( 'Help', 'scanvexa-seo' ) );
-			$settings[] = $link( __( 'Setup wizard', 'scanvexa-seo' ), 'scanvexa-seo-setup' );
-
-			$nav[] = array( 'label' => __( 'Settings', 'scanvexa-seo' ), 'children' => $settings, 'wide' => true );
+			$nav[] = array_merge( $link( __( 'Settings', 'scanvexa-seo' ), Menu::SETTINGS_SLUG ), array( 'icon' => 'settings', 'match' => 'page' ) );
 		}
 
 		/**

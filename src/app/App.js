@@ -44,6 +44,9 @@ function isActiveLink( item, current ) {
 	if ( ! item.page || item.page !== current.page ) {
 		return false;
 	}
+	if ( item.match === 'page' ) {
+		return true;
+	}
 	const params = item.params || {};
 	const keys = Object.keys( params );
 	if ( keys.length === 0 ) {
