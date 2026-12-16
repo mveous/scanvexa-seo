@@ -1287,7 +1287,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	/**
 	 * Filtered, paginated findings (default: open ones).
 	 *
-	 * @param array{status?:string,severity?:string,category?:string,search?:string,limit?:int,offset?:int} $args
+	 * @param array{status?:string,severity?:string,category?:string,search?:string,limit?:int,offset?:int,group?:bool} $args
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -1298,10 +1298,15 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		list( $where, $params ) = $this->issue_filter( $args );
 		$params[]              = max( 1, min( 200, (int) ( $args['limit'] ?? 50 ) ) );
 		$params[]              = max( 0, (int) ( $args['offset'] ?? 0 ) );
+		// 'group' keeps findings of the same type next to each other (within a severity), so
+		// a screen that groups them by type gets whole groups on one page.
+		$order = ! empty( $args['group'] )
+			? "FIELD(i.severity,'high','medium','low'), i.issue_type ASC, i.detected_at DESC, i.id DESC"
+			: "FIELD(i.severity,'high','medium','low'), i.detected_at DESC, i.id DESC";
 
 		$rows = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(); $where is built only from fixed column fragments with %s placeholders in issue_filter().
 			$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholder count equals the spread $params (fixed filter fragments plus LIMIT/OFFSET); the count is dynamic.
-				"SELECT i.* FROM {$table} i LEFT JOIN {$wpdb->posts} p ON p.ID = i.object_id WHERE {$where} ORDER BY FIELD(i.severity,'high','medium','low'), i.detected_at DESC, i.id DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $table is from Migrator::table(); $where is fixed fragments with placeholders matching the spread $params (the count is dynamic).
+				"SELECT i.* FROM {$table} i LEFT JOIN {$wpdb->posts} p ON p.ID = i.object_id WHERE {$where} ORDER BY {$order} LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $table is from Migrator::table(); $where is fixed fragments with placeholders matching the spread $params (the count is dynamic); $order is one of two fixed strings.
 				...$params
 			),
 			ARRAY_A

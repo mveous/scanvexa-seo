@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class IssuesApi extends AbstractController {
 
-	private const PER_PAGE = 20;
+	private const PER_PAGE = 50;
 
 	public function __construct( private Plugin $plugin ) {}
 
@@ -84,7 +84,24 @@ final class IssuesApi extends AbstractController {
 		$total       = $auditor->count_issues( $filters );
 		$total_pages = max( 1, (int) ceil( $total / self::PER_PAGE ) );
 		$page        = min( max( 1, (int) $request->get_param( 'paged' ) ), $total_pages );
-		$rows        = $auditor->query_issues( $filters + array( 'limit' => self::PER_PAGE, 'offset' => ( $page - 1 ) * self::PER_PAGE ) );
+		$rows        = $auditor->query_issues(
+			$filters + array(
+				'limit'  => self::PER_PAGE,
+				'offset' => ( $page - 1 ) * self::PER_PAGE,
+				'group'  => true,
+			)
+		);
+
+		// Counts for the severity chips (current status, category and search) and the
+		// status tabs (current severity, category and search).
+		$severity_counts = array();
+		foreach ( SiteAuditor::ISSUE_SEVERITIES as $level ) {
+			$severity_counts[ $level ] = $auditor->count_issues( array( 'severity' => $level ) + $filters );
+		}
+		$status_counts = array();
+		foreach ( SiteAuditor::ISSUE_STATUSES as $state ) {
+			$status_counts[ $state ] = $auditor->count_issues( array( 'status' => $state ) + $filters );
+		}
 
 		$issues = array();
 		foreach ( $rows as $issue ) {
@@ -95,6 +112,7 @@ final class IssuesApi extends AbstractController {
 
 			$issues[] = array(
 				'id'          => (int) $issue['id'],
+				'type'        => (string) $issue['issue_type'],
 				'severity'    => (string) $issue['severity'],
 				'status'      => (string) $issue['status'],
 				'category'    => (string) $issue['category'],
@@ -122,6 +140,8 @@ final class IssuesApi extends AbstractController {
 				'total'         => $total,
 				'page'          => $page,
 				'per_page'      => self::PER_PAGE,
+				'by_severity'   => $severity_counts,
+				'by_status'     => $status_counts,
 				'ai_configured' => $providers ? (bool) $providers->is_configured() : false,
 				'can_use_ai'    => (bool) $can_use_ai,
 			)
