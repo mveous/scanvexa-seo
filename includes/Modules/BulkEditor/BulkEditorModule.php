@@ -7,7 +7,9 @@
 
 namespace Scvx\Modules\BulkEditor;
 
+use Scvx\Admin\Views\HeaderPartial;
 use Scvx\Core\Plugin;
+use Scvx\SEO\Templates\SearchAppearance;
 use Scvx\Core\Registrable;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -59,39 +61,92 @@ final class BulkEditorModule implements Registrable {
 		$type  = isset( $types[ $type ] ) ? $type : (string) array_key_first( $types );
 		$paged = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$saved = isset( $_GET['saved'] ) ? absint( $_GET['saved'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$search = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search.
+
+		$base = array(
+			'post_type'   => $type,
+			'post_status' => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+			'perm'        => 'editable',
+		);
+		if ( '' !== $search ) {
+			$base['s'] = $search;
+		}
 
 		$query = new \WP_Query(
-			array(
-				'post_type'      => $type,
-				'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private' ),
+			$base + array(
 				'posts_per_page' => self::PER_PAGE,
 				'paged'          => $paged,
 				'orderby'        => 'modified',
-				'perm'           => 'editable',
 			)
 		);
+
+		$filtered = '' !== $search;
+		$label    = $types[ $type ] ?? '';
 		?>
-		<div class="wrap">
-			<h1><?php esc_html_e( 'Bulk editor', 'scanvexa-seo' ); ?></h1>
-			<p><?php esc_html_e( 'Edit SEO titles and meta descriptions for many pages at once. Leave a field empty to use the automatic value. Only fields you change are saved.', 'scanvexa-seo' ); ?></p>
+		<div class="wrap scvx-react-wrap">
+			<?php ( new HeaderPartial( 'bulk-editor', true ) )->render(); ?>
+			<div class="scvx-page scvx-bulk-page">
+			<div class="scvx-card scvx-bulk">
+				<h1><?php esc_html_e( 'Bulk editor', 'scanvexa-seo' ); ?></h1>
+				<p><?php esc_html_e( 'Edit SEO titles and meta descriptions for many pages at once. Leave a field empty to use the automatic value. Only fields you change are saved.', 'scanvexa-seo' ); ?></p>
+			</div>
 
 			<?php if ( null !== $saved ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: number of posts */ _n( '%d page updated.', '%d pages updated.', $saved, 'scanvexa-seo' ), $saved ) ); ?></p></div>
 			<?php endif; ?>
 
-			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Content type', 'scanvexa-seo' ); ?>">
-				<?php foreach ( $types as $name => $label ) : ?>
-					<a class="nav-tab <?php echo $name === $type ? 'nav-tab-active' : ''; ?>" <?php echo $name === $type ? 'aria-current="page"' : ''; ?> href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE . '&content_type=' . $name ) ); ?>"><?php echo esc_html( $label ); ?></a>
-				<?php endforeach; ?>
-			</nav>
+			<div class="scvx-card scvx-bulk__toolbar">
+				<form class="scvx-bulk__filters" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" role="search">
+					<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>" />
+					<label class="screen-reader-text" for="scvx-bulk-type"><?php esc_html_e( 'Content type', 'scanvexa-seo' ); ?></label>
+					<select id="scvx-bulk-type" name="content_type" class="scvx-bulk__select">
+						<?php foreach ( $types as $name => $type_label ) : ?>
+							<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $name, $type ); ?>><?php echo esc_html( $type_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<span class="scvx-bulk__search">
+						<svg class="scvx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" /></svg>
+						<label class="screen-reader-text" for="scvx-bulk-search"><?php esc_html_e( 'Search by page title', 'scanvexa-seo' ); ?></label>
+						<input type="search" id="scvx-bulk-search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search pages…', 'scanvexa-seo' ); ?>" />
+					</span>
+					<button type="submit" class="button"><?php esc_html_e( 'Apply', 'scanvexa-seo' ); ?></button>
+					<?php if ( $filtered ) : ?>
+						<a class="scvx-bulk__reset" href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'content_type' => $type ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Clear search', 'scanvexa-seo' ); ?></a>
+					<?php endif; ?>
+				</form>
+			</div>
 
+			<div class="scvx-card scvx-bulk">
 			<?php if ( ! $query->posts ) : ?>
-				<p><?php esc_html_e( 'Nothing to edit here yet.', 'scanvexa-seo' ); ?></p>
+				<div class="scvx-bulk__empty">
+					<?php if ( $filtered ) : ?>
+						<p><strong><?php echo esc_html( sprintf( /* translators: %s: search words */ __( 'No pages match "%s".', 'scanvexa-seo' ), $search ) ); ?></strong></p>
+						<p><a href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'content_type' => $type ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Clear search', 'scanvexa-seo' ); ?></a></p>
+					<?php else : ?>
+						<p><strong><?php esc_html_e( 'Nothing to edit here yet.', 'scanvexa-seo' ); ?></strong></p>
+					<?php endif; ?>
+				</div>
 			<?php else : ?>
-				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<p class="scvx-bulk__summary">
+					<?php
+					$first = ( $paged - 1 ) * self::PER_PAGE + 1;
+					echo esc_html(
+						sprintf(
+							/* translators: 1: first row number, 2: last row number, 3: total rows, 4: content type name, e.g. Posts */
+							__( 'Showing %1$s–%2$s of %3$s %4$s, most recently edited first.', 'scanvexa-seo' ),
+							number_format_i18n( $first ),
+							number_format_i18n( $first + count( $query->posts ) - 1 ),
+							number_format_i18n( (int) $query->found_posts ),
+							$label
+						)
+					);
+					?>
+				</p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-bulk__form" data-scvx-lengths="<?php echo esc_attr( (string) wp_json_encode( self::length_rules() ) ); ?>">
 					<input type="hidden" name="action" value="scvx_bulk_editor_save" />
 					<input type="hidden" name="content_type" value="<?php echo esc_attr( $type ); ?>" />
 					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $paged ); ?>" />
+					<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>" />
 					<?php wp_nonce_field( self::NONCE ); ?>
 					<table class="widefat striped" style="margin-block:12px">
 						<thead><tr>
@@ -104,13 +159,27 @@ final class BulkEditorModule implements Registrable {
 							<?php $name = wp_strip_all_tags( get_the_title( $post ) ); ?>
 							<tr>
 								<td><a href="<?php echo esc_url( (string) get_edit_post_link( $post->ID ) ); ?>"><?php echo esc_html( $name ); ?></a></td>
-								<td><input type="text" class="widefat" name="seo[<?php echo (int) $post->ID; ?>][title]" value="<?php echo esc_attr( (string) get_post_meta( $post->ID, '_scvx_title', true ) ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page name */ __( 'SEO title for %s', 'scanvexa-seo' ), $name ) ); ?>" /></td>
-								<td><textarea class="widefat" rows="2" name="seo[<?php echo (int) $post->ID; ?>][description]" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page name */ __( 'Meta description for %s', 'scanvexa-seo' ), $name ) ); ?>"><?php echo esc_textarea( (string) get_post_meta( $post->ID, '_scvx_description', true ) ); ?></textarea></td>
+								<?php
+								$seo_title = (string) get_post_meta( $post->ID, '_scvx_title', true );
+								$seo_desc  = (string) get_post_meta( $post->ID, '_scvx_description', true );
+								$auto      = $this->automatic( $post );
+								?>
+								<td>
+									<input type="text" class="widefat" name="seo[<?php echo (int) $post->ID; ?>][title]" value="<?php echo esc_attr( $seo_title ); ?>" placeholder="<?php echo esc_attr( $auto['title'] ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page name */ __( 'SEO title for %s', 'scanvexa-seo' ), $name ) ); ?>" aria-describedby="scvx-len-<?php echo (int) $post->ID; ?>-title" data-scvx-length="title" />
+									<?php self::length_hint( $post->ID, 'title', $seo_title, $auto['title'], $name ); ?>
+								</td>
+								<td>
+									<textarea class="widefat" rows="2" name="seo[<?php echo (int) $post->ID; ?>][description]" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: page name */ __( 'Meta description for %s', 'scanvexa-seo' ), $name ) ); ?>" aria-describedby="scvx-len-<?php echo (int) $post->ID; ?>-description" data-scvx-length="description" placeholder="<?php echo esc_attr( $auto['description'] ); ?>"><?php echo esc_textarea( $seo_desc ); ?></textarea>
+									<?php self::length_hint( $post->ID, 'description', $seo_desc, $auto['description'], $name ); ?>
+								</td>
 							</tr>
 						<?php endforeach; ?>
 						</tbody>
 					</table>
-					<?php submit_button( __( 'Save changes', 'scanvexa-seo' ) ); ?>
+					<div class="scvx-bulk__savebar">
+						<button type="submit" class="button button-primary"><?php esc_html_e( 'Save changes', 'scanvexa-seo' ); ?></button>
+						<p class="scvx-bulk__dirty" role="status" data-scvx-dirty="<?php esc_attr_e( 'You have unsaved changes on this page.', 'scanvexa-seo' ); ?>"></p>
+					</div>
 				</form>
 				<p>
 					<?php
@@ -127,6 +196,9 @@ final class BulkEditorModule implements Registrable {
 					?>
 				</p>
 			<?php endif; ?>
+			</div><!-- .scvx-bulk -->
+			</div><!-- .scvx-page -->
+			</div><!-- .scvx-wrap (opened by HeaderPartial) -->
 		</div>
 		<?php
 	}
@@ -165,11 +237,99 @@ final class BulkEditorModule implements Registrable {
 					'page'         => self::PAGE,
 					'content_type' => sanitize_key( wp_unslash( $_POST['content_type'] ?? 'post' ) ),
 					'paged'        => max( 1, absint( $_POST['paged'] ?? 1 ) ),
+					's'            => sanitize_text_field( wp_unslash( $_POST['s'] ?? '' ) ),
 					'saved'        => $saved,
 				),
 				admin_url( 'admin.php' )
 			)
 		);
 		exit;
+	}
+
+	/**
+	 * What a post shows in search when its field is left empty, for the field
+	 * placeholders. Empty when another SEO plugin writes that tag instead.
+	 *
+	 * @return array{title:string,description:string}
+	 */
+	private function automatic( \WP_Post $post ): array {
+		static $appearance = null, $detector = false;
+		if ( null === $appearance ) {
+			$appearance = new SearchAppearance();
+			$detector   = Plugin::instance()->get( 'compat.seo_plugins' );
+		}
+		$ours = static fn( string $area ): bool => ! $detector || $detector->controls( $area );
+
+		return array(
+			'title'       => $ours( 'titles' ) ? $appearance->automatic_for_post( $post, 'title' ) : '',
+			'description' => $ours( 'meta' ) ? $appearance->automatic_for_post( $post, 'description' ) : '',
+		);
+	}
+
+	/**
+	 * Recommended lengths, the same as the post editor's SEO panel and the Site audit.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	private static function length_rules(): array {
+		return array(
+			'title'       => array( 'min' => 30, 'max' => 60 ),
+			'description' => array( 'min' => 70, 'max' => 160 ),
+			'labels'      => array(
+				'empty' => __( 'Empty, automatic value used', 'scanvexa-seo' ),
+				'short' => __( 'Short', 'scanvexa-seo' ),
+				'good'  => __( 'Good length', 'scanvexa-seo' ),
+				'long'  => __( 'Too long, may be cut off', 'scanvexa-seo' ),
+			),
+		);
+	}
+
+	/** Length state of a value: empty, short, good or long. */
+	private static function length_state( string $field, int $length ): string {
+		$rule = self::length_rules()[ $field ];
+		if ( 0 === $length ) {
+			return 'empty';
+		}
+		if ( $length > $rule['max'] ) {
+			return 'long';
+		}
+
+		return $length < $rule['min'] ? 'short' : 'good';
+	}
+
+	/**
+	 * Row under a field: the character count ("48 / 60 · Good length", updated as
+	 * you type by admin/js/admin.js) and, while the field is empty, a button that
+	 * copies the automatic value in so it can be edited. The button needs the
+	 * script, so it starts hidden and admin.js shows it.
+	 */
+	private static function length_hint( int $post_id, string $field, string $value, string $automatic, string $name ): void {
+		$rules  = self::length_rules();
+		$length = function_exists( 'mb_strlen' ) ? mb_strlen( $value ) : strlen( $value );
+		$state  = self::length_state( $field, $length );
+
+		echo '<div class="scvx-len-row">';
+		printf(
+			'<p class="scvx-len is-%1$s" id="scvx-len-%2$d-%3$s"><span class="scvx-len__count">%4$s</span> <span class="scvx-len__verdict">%5$s</span></p>',
+			esc_attr( $state ),
+			(int) $post_id,
+			esc_attr( $field ),
+			esc_html( sprintf( /* translators: 1: characters typed, 2: recommended maximum */ __( '%1$d / %2$d', 'scanvexa-seo' ), $length, $rules[ $field ]['max'] ) ),
+			esc_html( $rules['labels'][ $state ] )
+		);
+		if ( '' !== $automatic ) {
+			$label = 'title' === $field
+				/* translators: %s: page name */
+				? __( 'Use the automatic SEO title for %s as a starting point', 'scanvexa-seo' )
+				/* translators: %s: page name */
+				: __( 'Use the automatic meta description for %s as a starting point', 'scanvexa-seo' );
+			printf(
+				'<button type="button" class="scvx-len__use" data-scvx-use="%1$s" aria-label="%2$s" hidden>%3$s</button>',
+				esc_attr( 'scvx-len-' . $post_id . '-' . $field ),
+				esc_attr( sprintf( $label, $name ) ),
+				esc_html__( 'Use automatic text', 'scanvexa-seo' )
+			);
+		}
+		echo '</div>';
 	}
 }

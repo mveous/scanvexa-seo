@@ -164,7 +164,7 @@ final class SearchAppearance {
 	}
 
 	/**
-	 * @param array{kind:string,key:string} $ctx
+	 * @param array{kind:string,key:string,post?:\WP_Post} $ctx (post: resolve for that post instead of the queried one)
 	 *
 	 * @return array<string,string>
 	 */
@@ -183,18 +183,9 @@ final class SearchAppearance {
 
 		switch ( $ctx['kind'] ) {
 			case 'post':
-				$post = get_queried_object();
+				$post = $ctx['post'] ?? get_queried_object();
 				if ( $post instanceof \WP_Post ) {
-					$obj               = get_post_type_object( $post->post_type );
-					$categories        = 'post' === $post->post_type ? get_the_category( $post->ID ) : array();
-					$source            = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
-					$vars['title']     = wp_strip_all_tags( (string) get_the_title( $post ) );
-					$vars['excerpt']   = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $source ) ), 30, '…' );
-					$vars['date']      = (string) get_the_date( '', $post );
-					$vars['modified']  = (string) get_the_modified_date( '', $post );
-					$vars['author']    = (string) get_the_author_meta( 'display_name', $post->post_author );
-					$vars['category']  = ! empty( $categories ) ? (string) $categories[0]->name : '';
-					$vars['post_type'] = $obj && isset( $obj->labels->singular_name ) ? (string) $obj->labels->singular_name : $post->post_type;
+					$vars = array_merge( $vars, $this->post_variables( $post ) );
 				}
 				break;
 			case 'term':
@@ -227,6 +218,51 @@ final class SearchAppearance {
 		}
 
 		return array_map( 'strval', $vars );
+	}
+
+	/**
+	 * Variables for one post (shared by the front end and admin previews).
+	 *
+	 * @return array<string,string>
+	 */
+	private function post_variables( \WP_Post $post ): array {
+		$obj        = get_post_type_object( $post->post_type );
+		$categories = 'post' === $post->post_type ? get_the_category( $post->ID ) : array();
+		$source     = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+
+		return array(
+			'title'     => wp_strip_all_tags( (string) get_the_title( $post ) ),
+			'excerpt'   => wp_trim_words( wp_strip_all_tags( strip_shortcodes( $source ) ), 30, '…' ),
+			'date'      => (string) get_the_date( '', $post ),
+			'modified'  => (string) get_the_modified_date( '', $post ),
+			'author'    => (string) get_the_author_meta( 'display_name', $post->post_author ),
+			'category'  => ! empty( $categories ) ? (string) $categories[0]->name : '',
+			'post_type' => $obj && isset( $obj->labels->singular_name ) ? (string) $obj->labels->singular_name : $post->post_type,
+		);
+	}
+
+	/**
+	 * The title or meta description a post gets when its own field is empty:
+	 * the same template and fallbacks MetaOutput uses on the front end.
+	 *
+	 * @param string $field "title" or "description".
+	 */
+	public function automatic_for_post( \WP_Post $post, string $field ): string {
+		$ctx      = array( 'kind' => 'post', 'key' => $post->post_type, 'post' => $post );
+		$template = $this->template( $ctx, $field );
+		if ( '' === $template && 'title' === $field ) {
+			$template = self::DEFAULT_SINGULAR_TITLE;
+		}
+		if ( '' !== $template ) {
+			return wp_strip_all_tags( Variables::replace( $template, $this->variables( $ctx ) ) );
+		}
+		if ( 'description' !== $field ) {
+			return '';
+		}
+
+		$source = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+
+		return wp_trim_words( wp_strip_all_tags( $source ), 30, '…' );
 	}
 
 	private function page_label(): string {

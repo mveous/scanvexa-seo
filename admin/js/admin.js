@@ -367,7 +367,103 @@
 		} );
 	}
 
+	/**
+	 * Bulk editor: live character count under each SEO title and description.
+	 * Rules and labels come from the form (data-scvx-lengths), set by PHP.
+	 */
+	function initLengthHints() {
+		var form = document.querySelector( '[data-scvx-lengths]' );
+		if ( ! form ) {
+			return;
+		}
+		var rules;
+		try {
+			rules = JSON.parse( form.getAttribute( 'data-scvx-lengths' ) );
+		} catch ( e ) {
+			return;
+		}
+
+		// "Use automatic text": shown only while its field is empty.
+		function fieldFor( button ) {
+			return form.querySelector( '[aria-describedby="' + button.getAttribute( 'data-scvx-use' ) + '"]' );
+		}
+		function syncButton( field ) {
+			var button = form.querySelector( '[data-scvx-use="' + field.getAttribute( 'aria-describedby' ) + '"]' );
+			if ( button ) {
+				button.hidden = '' !== field.value || ! field.placeholder;
+			}
+		}
+		form.querySelectorAll( '[data-scvx-length]' ).forEach( syncButton );
+		form.addEventListener( 'click', function ( event ) {
+			var button = event.target.closest && event.target.closest( '[data-scvx-use]' );
+			var field = button && fieldFor( button );
+			if ( ! field ) {
+				return;
+			}
+			field.value = field.placeholder;
+			field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			field.focus();
+			field.setSelectionRange( field.value.length, field.value.length );
+		} );
+
+		form.addEventListener( 'input', function ( event ) {
+			var field = event.target;
+			if ( field.hasAttribute && field.hasAttribute( 'data-scvx-length' ) ) {
+				syncButton( field );
+			}
+			var key = field.getAttribute && field.getAttribute( 'data-scvx-length' );
+			var rule = key && rules[ key ];
+			var hint = rule && document.getElementById( field.getAttribute( 'aria-describedby' ) );
+			if ( ! hint ) {
+				return;
+			}
+			var length = Array.from( field.value ).length;
+			var state = 0 === length ? 'empty' : ( length > rule.max ? 'long' : ( length < rule.min ? 'short' : 'good' ) );
+			hint.className = 'scvx-len is-' + state;
+			hint.querySelector( '.scvx-len__count' ).textContent = length + ' / ' + rule.max;
+			hint.querySelector( '.scvx-len__verdict' ).textContent = rules.labels[ state ];
+		} );
+	}
+
+	/**
+	 * Bulk editor: say when fields differ from what was loaded, and ask before
+	 * leaving the page (a filter, another page of results, any link) with them unsaved.
+	 */
+	function initUnsavedWarning() {
+		var form = document.querySelector( '.scvx-bulk__form' );
+		if ( ! form ) {
+			return;
+		}
+		var status = form.querySelector( '[data-scvx-dirty]' );
+		var submitting = false;
+		var dirty = false;
+
+		function check() {
+			var fields = form.querySelectorAll( 'input[type="text"], textarea' );
+			dirty = Array.prototype.some.call( fields, function ( field ) {
+				return field.value !== field.defaultValue;
+			} );
+			form.classList.toggle( 'is-dirty', dirty );
+			if ( status ) {
+				status.textContent = dirty ? status.getAttribute( 'data-scvx-dirty' ) : '';
+			}
+		}
+
+		form.addEventListener( 'input', check );
+		form.addEventListener( 'submit', function () {
+			submitting = true;
+		} );
+		window.addEventListener( 'beforeunload', function ( event ) {
+			if ( dirty && ! submitting ) {
+				event.preventDefault();
+				event.returnValue = ''; // Browsers show their own wording.
+			}
+		} );
+	}
+
 	document.addEventListener( 'DOMContentLoaded', function () {
+		initUnsavedWarning();
+		initLengthHints();
 		initSettingsSearch();
 		initRedirectsTables();
 		setScoreRings();

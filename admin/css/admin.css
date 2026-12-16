@@ -751,6 +751,54 @@ details.scvx-nav-group > summary::-webkit-details-marker { display: none; }
 details.scvx-nav-group[open] .scvx-nav-group__chevron { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .scvx-nav-group__chevron, .scvx-nav-menu { transition: none; animation: none; } }
 
+/* Bulk editor (PHP page inside the app shell) */
+.scvx-bulk-page { display: flex; flex-direction: column; gap: var(--scvx-sp-4); }
+.scvx-bulk-page > .scvx-card { margin: 0; }
+.scvx-bulk-page > .notice { margin: 0; }
+.scvx-bulk h1 { margin: 0 0 var(--scvx-sp-1); padding: 0; color: var(--scvx-ink); font-size: var(--scvx-fs-lg); line-height: var(--scvx-lh-tight); }
+.scvx-bulk h1 + p { margin: 0; color: var(--scvx-muted); }
+.scvx-bulk__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--scvx-sp-3); padding: var(--scvx-sp-4); }
+.scvx-bulk__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2); }
+.scvx-bulk__filters .scvx-bulk__select, .scvx-bulk__search input { min-block-size: 40px; border: 1px solid var(--scvx-border-strong); border-radius: var(--scvx-radius-ctl); background-color: var(--scvx-card); color: var(--scvx-ink); }
+.scvx-bulk__search { position: relative; display: flex; align-items: center; }
+.scvx-bulk__search > .scvx-icon { position: absolute; inset-inline-start: 12px; color: var(--scvx-muted); pointer-events: none; }
+.scvx-bulk__search input { inline-size: 240px; max-inline-size: 100%; padding-inline: 36px 12px; }
+.scvx-bulk__filters :is(.scvx-bulk__select, .scvx-bulk__search input):focus { outline: 0; border-color: var(--scvx-primary); box-shadow: var(--scvx-ring); }
+.scvx-bulk__filters .button { min-block-size: 40px; padding-inline: var(--scvx-sp-4); border-radius: var(--scvx-radius-ctl); }
+.scvx-bulk__reset { font-size: var(--scvx-fs-sm); font-weight: 600; }
+.scvx-bulk__summary { margin: 0 0 var(--scvx-sp-3); color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
+.scvx-bulk__empty { padding: var(--scvx-sp-6) var(--scvx-sp-4); text-align: center; color: var(--scvx-muted); }
+.scvx-bulk__empty p { margin: 0 0 var(--scvx-sp-2); }
+.scvx-bulk__empty strong { color: var(--scvx-ink); }
+.scvx-len { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: var(--scvx-sp-1) 0 0; color: var(--scvx-muted); font-size: var(--scvx-fs-xs); line-height: var(--scvx-lh-snug); }
+.scvx-len-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--scvx-sp-2); }
+.scvx-len-row .scvx-len { margin: 0; min-block-size: 32px; }
+.scvx-len__use { display: inline-flex; align-items: center; min-block-size: 32px; padding: 0 var(--scvx-sp-2); border: 0; border-radius: var(--scvx-radius-sm); background: none; color: var(--scvx-primary-dark); font-size: var(--scvx-fs-xs); font-weight: 600; cursor: pointer; }
+.scvx-len__use:hover { background: var(--scvx-primary-soft); color: var(--scvx-primary-ink); }
+.scvx-len__use:focus-visible { outline: 0; box-shadow: var(--scvx-ring); }
+.scvx-len__use[hidden] { display: none; }
+/* While the button shows, the grey placeholder already says it is automatic: keep the verdict for screen readers only. */
+.scvx-len-row:has(.scvx-len__use:not([hidden])) .scvx-len.is-empty .scvx-len__verdict { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.scvx-len::before { content: ""; flex: none; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--scvx-border-strong); }
+.scvx-len__count { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--scvx-ink); }
+.scvx-len.is-good::before { background: var(--scvx-success); }
+.scvx-len.is-short::before { background: var(--scvx-warning); }
+.scvx-len.is-long::before { background: var(--scvx-danger); }
+.scvx-len.is-long .scvx-len__count, .scvx-len.is-long .scvx-len__verdict { color: var(--scvx-danger); }
+.scvx-bulk__form td { vertical-align: top; }
+.scvx-bulk__savebar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-3); margin-block-start: var(--scvx-sp-3); padding: var(--scvx-sp-3) 0; }
+.scvx-bulk__savebar .button-primary { min-block-size: 40px; padding-inline: var(--scvx-sp-4); border-radius: var(--scvx-radius-ctl); }
+.scvx-bulk__dirty { margin: 0; color: var(--scvx-warning-ink, var(--scvx-ink)); font-size: var(--scvx-fs-sm); font-weight: 600; }
+.scvx-bulk__dirty:empty { display: none; }
+/* With unsaved edits, keep Save in view at the bottom of the screen. */
+.scvx-bulk__form.is-dirty .scvx-bulk__savebar { position: sticky; inset-block-end: 0; z-index: 5; margin-inline: calc(var(--scvx-sp-4) * -1); padding-inline: var(--scvx-sp-4); background: var(--scvx-card); border-block-start: 1px solid var(--scvx-border); box-shadow: 0 -6px 16px -12px rgb(15 23 42 / 25%); }
+.scvx-bulk table.widefat { border-color: var(--scvx-border); border-radius: var(--scvx-radius); overflow: hidden; }
+@media (max-width: 782px) {
+	.scvx-bulk__filters, .scvx-bulk__search, .scvx-bulk__search input { inline-size: 100%; }
+	.scvx-bulk__filters .scvx-bulk__select { flex: 1 1 100%; max-inline-size: none; }
+	.scvx-bulk-page .scvx-bulk { overflow-x: auto; }
+}
+
 /* Cards ---------------------------------------------------------------- */
 .scvx-card { border-color: var(--scvx-border); border-radius: var(--scvx-radius); padding: 20px 22px; box-shadow: var(--scvx-shadow-sm); }
 .scvx-card__header { margin-block-end: 12px; gap: 10px; }
