@@ -67,7 +67,7 @@ export function useTemplateTools( meta ) {
 			</div>
 		) : null;
 
-	return { active, bar, sep: meta?.separator || '-', postTypes: meta?.post_types || [], taxonomies: meta?.taxonomies || [] };
+	return { active, bar, insert, variables, noTarget, sep: meta?.separator || '-', postTypes: meta?.post_types || [], taxonomies: meta?.taxonomies || [] };
 }
 
 export function TemplateFields( { tools, title, description, placeholder = DEFAULT_TITLE, onChange } ) {

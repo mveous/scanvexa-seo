@@ -14,12 +14,17 @@ import { useToast } from '../../components/toasts';
 import { ChevronIcon, CloseIcon, DashIcon, SearchIcon } from '../../components/icons';
 import { Loading, Notice } from '../../components/ui';
 import { useFetch } from '../../api';
+import { prefetchBatch } from './useSection';
 import './style.css';
 import './yoast.css';
 
+const importTab = ( key ) => import( /* webpackChunkName: "settings-tab-[request]" */ `./tabs/${ key }` );
+/* Sections each multi-section page reads, so its data can load alongside its code. */
+const PAGE_SECTIONS = { taxonomy: [ 'titles', 'seo' ], 'post-type': [ 'titles', 'features' ] };
+
 const loadTab = ( key ) =>
 	lazy( () =>
-		import( /* webpackChunkName: "settings-tab-[request]" */ `./tabs/${ key }` ).catch( () => ( {
+		importTab( key ).catch( () => ( {
 			default: function MissingTab() {
 				return (
 					<Notice status="info">
@@ -37,10 +42,18 @@ const loadTab = ( key ) =>
 /* Old tab keys (bookmarks, links from other screens) and where they live now. */
 const MOVED = { seo: 'site-basics', titles: 'homepage', social: 'site-representation', schema: 'site-representation', output: 'crawl-optimization', abilities: 'ai' };
 const HIDDEN = [ 'seo', 'titles', 'social', 'schema', 'output', 'abilities' ];
+/* Pages laid out as separate cards (the others keep the two-column blocks), plus every content type and taxonomy page. */
+const CARD_PAGES = [
+	'general', 'tasks', 'features', 'site-basics', 'site-representation', 'site-connections', 'homepage',
+	'llms', 'sitemap', 'crawl-optimization', 'breadcrumbs', 'author-archives', 'date-archives', 'format-archives', 'special-pages', 'media-pages', 'rss',
+];
 
 /** Navigation in the same order and grouping as Yoast SEO's settings. */
-function buildGroups( phpGroups, meta ) {
+function buildGroups( phpGroups, meta, taskCount ) {
 	const page = ( key, label, desc ) => ( { key, label, desc } );
+	const taskLabel = taskCount
+		? sprintf( /* translators: 1: tasks done, 2: total tasks */ __( 'Task list (%1$d/%2$d)', 'scanvexa-seo' ), taskCount.done, taskCount.total )
+		: __( 'Task list', 'scanvexa-seo' );
 	const postTypes = ( meta?.post_types || [] ).filter( ( t ) => t.nav !== false ).map( ( t ) => page( `post-type:${ t.name }`, t.label, sprintf( /* translators: %s: content type */ __( 'Search appearance, schema and extra settings for %s.', 'scanvexa-seo' ), t.label.toLowerCase() ) ) );
 	const taxonomies = ( meta?.taxonomies || [] ).filter( ( t ) => t.nav !== false ).map( ( t ) => page( `taxonomy:${ t.name }`, t.label, sprintf( /* translators: %s: taxonomy */ __( 'Search appearance for %s archives.', 'scanvexa-seo' ), t.label.toLowerCase() ) ) );
 
@@ -50,11 +63,12 @@ function buildGroups( phpGroups, meta ) {
 			label: __( 'General', 'scanvexa-seo' ),
 			icon: 'desktop',
 			tabs: [
-				page( 'tasks', __( 'Task list', 'scanvexa-seo' ), __( 'Setup steps that are still open on your site.', 'scanvexa-seo' ) ),
-				page( 'features', __( 'Site features', 'scanvexa-seo' ), __( 'Tell us which features you want to use.', 'scanvexa-seo' ) ),
-				page( 'site-basics', __( 'Site basics', 'scanvexa-seo' ), __( 'Configure the basics for your website.', 'scanvexa-seo' ) ),
-				page( 'site-representation', __( 'Site representation', 'scanvexa-seo' ), __( 'Tell search engines what your site represents and where else you are on the web.', 'scanvexa-seo' ) ),
-				page( 'site-connections', __( 'Site connections', 'scanvexa-seo' ), __( 'Verify your site with webmaster tools.', 'scanvexa-seo' ) ),
+				page( 'general', __( 'Overview', 'scanvexa-seo' ), __( 'Configure how Scanvexa analyzes and represents your site.', 'scanvexa-seo' ) ),
+				page( 'tasks', taskLabel, __( 'Setup checklist, checked against your live site.', 'scanvexa-seo' ) ),
+				page( 'features', __( 'Site features', 'scanvexa-seo' ), __( 'Choose which SEO, AI and social features are active on your site.', 'scanvexa-seo' ) ),
+				page( 'site-basics', __( 'Site basics', 'scanvexa-seo' ), __( 'Your site name, tagline, title format and fallback image.', 'scanvexa-seo' ) ),
+				page( 'site-representation', __( 'Site representation', 'scanvexa-seo' ), __( 'Tell search engines who runs this website, for structured data (JSON-LD).', 'scanvexa-seo' ) ),
+				page( 'site-connections', __( 'Site connections', 'scanvexa-seo' ), __( 'Verify site ownership with search engines and webmaster tools.', 'scanvexa-seo' ) ),
 			],
 		},
 		{ key: 'content', label: __( 'Content types', 'scanvexa-seo' ), icon: 'media-document', tabs: [ page( 'homepage', __( 'Homepage', 'scanvexa-seo' ), __( 'Choose how your homepage appears in search results.', 'scanvexa-seo' ) ), ...postTypes ] },
@@ -96,16 +110,27 @@ export default function SettingsScreen( { config } ) {
 	const params = useParams();
 	const meta = useFetch( 'settings-meta/titles' );
 	const [ query, setQuery ] = useState( '' );
-	const [ closed, setClosed ] = useState( {} );
+	// Groups opened or closed by hand; the others follow the current page (only its group is open).
+	const [ toggled, setToggled ] = useState( {} );
 	const [ googleOn, setGoogleOn ] = useState( null );
 	const toast = useToast();
 	const heading = useRef( null );
-	const first = useRef( true );
+	const shown = useRef( null );
+	const [ navOpen, setNavOpen ] = useState( false );
 
-	const groups = useMemo( () => buildGroups( config.settings || [], meta.data ), [ config.settings, meta.data ] );
-	const all = useMemo( () => groups.flatMap( ( group ) => group.tabs.map( ( tab ) => ( { ...tab, group: group.label } ) ) ), [ groups ] );
+	const tasks = useFetch( 'tasks' );
+	const taskCount = useMemo( () => {
+		const list = tasks.data?.tasks;
+		return Array.isArray( list ) ? { done: list.filter( ( t ) => t.done ).length, total: list.length } : null;
+	}, [ tasks.data ] );
+
+	const groups = useMemo( () => buildGroups( config.settings || [], meta.data, taskCount ), [ config.settings, meta.data, taskCount ] );
+	const all = useMemo( () => groups.flatMap( ( group ) => group.tabs.map( ( tab ) => ( { ...tab, group: group.label, groupKey: group.key } ) ) ), [ groups ] );
 	const wanted = MOVED[ params.tab ] || params.tab;
-	const current = all.find( ( tab ) => tab.key === wanted ) || all.find( ( tab ) => tab.key === 'features' ) || all[ 0 ];
+	const current = all.find( ( tab ) => tab.key === wanted ) || all.find( ( tab ) => tab.key === 'general' ) || all[ 0 ];
+	const cards = CARD_PAGES.includes( current?.key ) || /^(post-type|taxonomy):/.test( current?.key || '' );
+	// Scanvexa tools pages: one sheet, sections stacked with dividers (see yoast.css "sheet").
+	const sheet = ! cards && current?.groupKey === 'more';
 	const [ fileKey, arg ] = ( current?.key || '' ).split( ':' );
 	const Tab = useMemo( () => ( current ? loadTab( fileKey ) : null ), [ fileKey ] ); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,14 +156,37 @@ export default function SettingsScreen( { config } ) {
 			.catch( () => setGoogleOn( null ) );
 	}, [] );
 
+	// Content type and taxonomy pages wait for the list of types: start their code and data now.
 	useEffect( () => {
-		if ( first.current ) {
-			first.current = false;
+		const [ file ] = String( wanted || '' ).split( ':' );
+		if ( PAGE_SECTIONS[ file ] ) {
+			prefetchBatch( PAGE_SECTIONS[ file ] );
+			importTab( file ).catch( () => {} );
+		}
+	}, [ wanted ] );
+
+	// The page actually on screen (not the fallback shown while the type list loads).
+	const waiting = meta.loading && ( params.tab || '' ).includes( ':' );
+	const settled = waiting ? null : current?.key;
+
+	useEffect( () => {
+		if ( ! settled ) {
+			return;
+		}
+		const previous = shown.current;
+		shown.current = settled;
+		setNavOpen( false );
+		// A new page opens its own group and folds the others again.
+		setToggled( {} );
+		if ( previous === null || previous === settled ) {
 			return;
 		}
 		heading.current?.focus();
 		window.scrollTo( { top: 0 } );
-	}, [ current?.key ] );
+		// Settings saved on the previous page may have ticked a task off.
+		tasks.reload();
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ settled ] );
 
 	const q = query.trim().toLowerCase();
 	const visible = groups
@@ -160,20 +208,31 @@ export default function SettingsScreen( { config } ) {
 		const shortcut = ( event ) => {
 			if ( ( event.ctrlKey || event.metaKey ) && event.key.toLowerCase() === 'k' ) {
 				event.preventDefault();
-				document.getElementById( 'scvx-settings-search' )?.focus();
+				setNavOpen( true );
+				window.requestAnimationFrame( () => document.getElementById( 'scvx-settings-search' )?.focus() );
 			}
 		};
 		window.addEventListener( 'keydown', shortcut );
 		return () => window.removeEventListener( 'keydown', shortcut );
 	}, [] );
 
-	if ( ! current || ( meta.loading && ( params.tab || '' ).includes( ':' ) ) ) {
+	if ( ! current || waiting ) {
 		return <Loading />;
 	}
 
 	return (
 		<div className="scvx-yo">
-			<nav className="scvx-yo-nav" aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
+			<nav className={ `scvx-yo-nav${ navOpen ? ' is-open' : '' }` } aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
+				<button type="button" className="scvx-yo-navtoggle" aria-expanded={ navOpen } aria-controls="scvx-yo-navlist" onClick={ () => setNavOpen( ( open ) => ! open ) }>
+					<DashIcon name="settings" size={ 18 } />
+					<span className="scvx-yo-navtoggle__text">
+						<span className="scvx-yo-navtoggle__group">{ current.group }</span>
+						<span className="scvx-yo-navtoggle__page">{ current.label }</span>
+					</span>
+					<span className="scvx-yo-navtoggle__hint">{ navOpen ? __( 'Close', 'scanvexa-seo' ) : __( 'All sections', 'scanvexa-seo' ) }</span>
+					<ChevronIcon size={ 16 } className="scvx-yo-navtoggle__chev" />
+				</button>
+				<div id="scvx-yo-navlist" className="scvx-yo-nav__list">
 				<div className="scvx-yo-search" role="search">
 					<SearchIcon size={ 16 } />
 					<label className="screen-reader-text" htmlFor="scvx-settings-search">{ __( 'Quick search', 'scanvexa-seo' ) }</label>
@@ -188,12 +247,19 @@ export default function SettingsScreen( { config } ) {
 					{ q ? sprintf( /* translators: %d: number of matching settings pages */ _n( '%d page found', '%d pages found', count, 'scanvexa-seo' ), count ) : '' }
 				</p>
 				{ visible.map( ( group ) => {
-					const open = q || ! closed[ group.key ];
+					const expanded = toggled[ group.key ] ?? group.key === current.groupKey;
+					const open = q || expanded;
 					return (
 						<div key={ group.key } className="scvx-yo-group">
-							<button type="button" className="scvx-yo-group__head" aria-expanded={ !! open } onClick={ () => setClosed( ( c ) => ( { ...c, [ group.key ]: ! c[ group.key ] } ) ) }>
+							<button type="button" className="scvx-yo-group__head" aria-expanded={ !! open } onClick={ () => setToggled( ( t ) => ( { ...t, [ group.key ]: ! expanded } ) ) }>
 								<DashIcon name={ group.icon } size={ 20 } />
 								<span>{ group.label }</span>
+								{ ! open && (
+									<span className="scvx-yo-group__count">
+										{ group.tabs.length }
+										<span className="screen-reader-text">{ sprintf( /* translators: %d: number of settings pages in this group */ _n( '%d page', '%d pages', group.tabs.length, 'scanvexa-seo' ), group.tabs.length ) }</span>
+									</span>
+								) }
 								<ChevronIcon size={ 16 } className="scvx-yo-group__chev" />
 							</button>
 							{ open && (
@@ -212,13 +278,36 @@ export default function SettingsScreen( { config } ) {
 					);
 				} ) }
 				{ q && ! count && <p className="scvx-yo-empty">{ __( 'No match. Try a different word.', 'scanvexa-seo' ) }</p> }
+				{ ! q && (
+					<a className="scvx-yo-wizard" href={ adminUrl( 'scanvexa-seo-setup' ) }>
+						<DashIcon name="wand" size={ 18 } />
+						{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }
+					</a>
+				) }
+				</div>
 			</nav>
 
-			<main className="scvx-yo-card">
-				<header className="scvx-yo-card__head">
-					<h1 ref={ heading } tabIndex={ -1 }>{ current.label }</h1>
-					{ current.desc && <p>{ current.desc }</p> }
-				</header>
+			<main className={ `scvx-yo-card${ cards ? ' scvx-yo-card--cards' : '' }${ sheet ? ' scvx-yo-card--sheet' : '' }` }>
+				{ cards ? (
+					<header className="scvx-yo-card__head scvx-yo-pagehead">
+						<span className="scvx-yo-pagehead__icon" aria-hidden="true"><DashIcon name={ groups.find( ( g ) => g.key === current.groupKey )?.icon || 'settings' } size={ 20 } /></span>
+						<div className="scvx-yo-pagehead__text">
+							<p className="scvx-yo-pagehead__crumb">{ current.group }</p>
+							<h1 ref={ heading } tabIndex={ -1 }>{ current.label }</h1>
+							{ current.desc && <p>{ current.desc }</p> }
+						</div>
+						{ current.key === 'tasks' && taskCount && (
+							<span className="scvx-yo-pagehead__pill">
+								{ sprintf( /* translators: 1: tasks done, 2: total tasks */ __( '%1$d of %2$d completed', 'scanvexa-seo' ), taskCount.done, taskCount.total ) }
+							</span>
+						) }
+					</header>
+				) : (
+					<header className="scvx-yo-card__head">
+						<h1 ref={ heading } tabIndex={ -1 }>{ current.label }</h1>
+						{ current.desc && <p>{ current.desc }</p> }
+					</header>
+				) }
 				<div className="scvx-settings-body scvx-st-body scvx-yo-card__body">
 					<Suspense fallback={ <Loading /> }>
 						<Tab key={ current.key } config={ config } tab={ fileKey } arg={ arg } meta={ meta.data } />

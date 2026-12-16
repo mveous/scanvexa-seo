@@ -143,6 +143,17 @@ export function useSection( section, seed ) {
  * between renders. Returns the per-section states in `states` (same order) and
  * a combined state that SettingsForm understands.
  */
+/* Requests started before the page that needs them has rendered (see prefetchBatch). */
+const prefetched = new Map();
+
+/** Start loading several sections early, so a page's data does not wait for its code. */
+export function prefetchBatch( names ) {
+	const key = names.join( ',' );
+	if ( ! prefetched.has( key ) ) {
+		prefetched.set( key, api.get( `settings-batch?sections=${ key }` ) );
+	}
+}
+
 export function useMulti( names ) {
 	const [ batch, setBatch ] = useState( null ); // null: loading, false: failed (fall back to one request each)
 	const [ tick, setTick ] = useState( 0 );
@@ -151,7 +162,9 @@ export function useMulti( names ) {
 	useEffect( () => {
 		let live = true;
 		setBatch( null );
-		api.get( `settings-batch?sections=${ key }` )
+		const early = prefetched.get( key );
+		prefetched.delete( key );
+		( early || api.get( `settings-batch?sections=${ key }` ) )
 			.then( ( data ) => live && setBatch( data ) )
 			.catch( () => live && setBatch( false ) );
 		return () => {
