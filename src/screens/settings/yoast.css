@@ -286,3 +286,49 @@
 }
 @media (prefers-reduced-motion: reduce) { .scvx-yo-navtoggle__chev { transition: none; } }
 
+/* Advanced pages (card layout): status tiles, switch grids, pill toggles, breadcrumb preview. */
+.scvx-gp-page { display: flex; flex-direction: column; gap: var(--scvx-sp-5); }
+.scvx-gp-headrow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-3); }
+.scvx-gp-headrow .scvx-badge, .scvx-gp-badges .scvx-badge { margin: 0; }
+.scvx-gp-badges { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-2); }
+.scvx-gp-section--flush { padding-block-start: 0; border-block-start: 0; }
+.scvx-gp-section > div > .scvx-gp__title + .scvx-gp__desc, .scvx-gp-fields > div > .scvx-gp__title + .scvx-gp__desc { margin-block-start: 2px; }
+
+.scvx-gp-state { display: flex; align-items: flex-start; gap: var(--scvx-sp-3); }
+.scvx-gp-state > .scvx-icon, .scvx-gp-state > .dashicons { flex: none; color: var(--scvx-muted); }
+.scvx-gp-state.is-on { background: var(--scvx-success-soft); border-color: transparent; }
+.scvx-gp-state.is-on > .scvx-icon, .scvx-gp-state.is-on > .dashicons { color: var(--scvx-success-ink); }
+.scvx-gp-state > div, .scvx-gp-state__body { display: flex; flex: 1; flex-direction: column; gap: var(--scvx-sp-1); min-inline-size: 0; }
+.scvx-gp .scvx-gp-state__title { margin: 0; color: var(--scvx-ink); font-weight: 650; }
+.scvx-gp-state__code { align-self: flex-start; max-inline-size: 100%; padding: 2px 6px; background: var(--scvx-card); border-radius: var(--scvx-radius-sm); font-size: var(--scvx-fs-sm); overflow-wrap: anywhere; }
+.scvx-gp-state .scvx-gp-status__link { align-self: center; }
+
+.scvx-gp-switchgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--scvx-sp-3); }
+.scvx-gp-switchgrid > .scvx-st-row { align-items: center; padding: var(--scvx-sp-3) var(--scvx-sp-4); background: var(--scvx-surface); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-ctl); }
+
+.scvx-gp-toggles { display: flex; flex-direction: column; gap: var(--scvx-sp-2); }
+.scvx-gp-toggles__legend { color: var(--scvx-ink); font-size: var(--scvx-fs-sm); font-weight: 600; }
+.scvx-gp-toggles__list { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-2); }
+.scvx-gp-toggle { display: inline-flex; align-items: center; gap: 6px; min-block-size: 32px; padding: 0 var(--scvx-sp-3); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-pill); background: var(--scvx-card); color: var(--scvx-ink); font: inherit; font-size: var(--scvx-fs-sm); cursor: pointer; transition: border-color var(--scvx-dur), background-color var(--scvx-dur); }
+.scvx-gp-toggle:hover { border-color: var(--scvx-primary); }
+.scvx-gp-toggle.is-on { border-color: var(--scvx-primary); background: var(--scvx-primary-soft); color: var(--scvx-primary-ink); font-weight: 600; }
+.scvx-gp-toggle__mark { font-size: var(--scvx-fs-xs); }
+.scvx-gp-toggle:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 2px; }
+
+.scvx-gp-code { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-3); }
+.scvx-gp-code code { padding: 6px 10px; background: var(--scvx-surface); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-ctl); font-size: var(--scvx-fs-sm); }
+.scvx-gp-code .scvx-st-hint { flex-basis: 100%; }
+.scvx-gp-crumbs { display: flex; flex-direction: column; gap: var(--scvx-sp-2); padding: var(--scvx-sp-4); background: var(--scvx-surface); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-ctl); }
+.scvx-gp-crumbs__row { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--scvx-sp-3); align-items: baseline; }
+.scvx-gp-crumbs__label { color: var(--scvx-muted); font-size: var(--scvx-fs-xs); }
+.scvx-gp-crumbs__trail { color: var(--scvx-ink); font-size: var(--scvx-fs-sm); overflow-wrap: anywhere; }
+.scvx-gp-crumbs__prefix, .scvx-gp-crumbs__sep { color: var(--scvx-muted); }
+.scvx-gp-crumbs__link { color: var(--scvx-primary); text-decoration: underline; text-underline-offset: 2px; }
+.scvx-gp-crumbs__current { font-weight: 600; }
+.scvx-gp .scvx-tk-banner { margin: 0; }
+@media (max-width: 782px) {
+	.scvx-gp-switchgrid { grid-template-columns: minmax(0, 1fr); }
+	.scvx-gp-crumbs__row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .scvx-gp-toggle { transition: none; } }
+

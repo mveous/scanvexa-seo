@@ -5,10 +5,14 @@ import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { api, useAction, useFetch } from '../../../api';
-import { Button, Checkbox, Chip, Loading, Notice, TextArea, TextField } from '../../../components/ui';
+import { Badge, Button, Checkbox, Chip, Loading, Notice, TextArea, TextField } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
 import { SettingsForm, useSection } from '../useSection';
-import { Advanced, CodePanel, FieldGrid, PillGroup, Rows, Section, Span, StatusBanner, TabPage, ToggleRow } from '../tabkit';
+import { Advanced, CodePanel, StatusBanner } from '../tabkit';
+import { Switch } from '../yoast/blocks';
+import { HeadSwitch } from '../yoast/appearance';
+import { Grid, Panel } from '../yoast/panel';
+import { Toggles } from '../yoast/toggles';
 import './llms.css';
 
 function Status( { status, enabled } ) {
@@ -24,16 +28,10 @@ function Status( { status, enabled } ) {
 		return <StatusBanner tone="warn" title={ __( 'Another llms.txt exists', 'scanvexa-seo' ) } text={ data.conflict } />;
 	}
 	if ( ! data.enabled ) {
-		return (
-			<StatusBanner
-				tone="off"
-				icon="bulb"
-				title={ __( 'llms.txt is off', 'scanvexa-seo' ) }
-				text={ __( 'llms.txt gives AI assistants a Markdown index of your site (llmstxt.org). Only published, public, non-password-protected, indexable content is listed.', 'scanvexa-seo' ) }
-			>
-				<Chip tone="off">{ enabled ? __( 'Save to turn on', 'scanvexa-seo' ) : __( 'Disabled', 'scanvexa-seo' ) }</Chip>
-			</StatusBanner>
-		);
+		// The heading badge already says "Disabled"; only explain the unsaved switch.
+		return enabled ? (
+			<StatusBanner tone="info" title={ __( 'Save to turn on llms.txt', 'scanvexa-seo' ) } text={ __( 'The file is generated and served at /llms.txt once you save.', 'scanvexa-seo' ) } />
+		) : null;
 	}
 	if ( data.errors.length > 0 ) {
 		return (
@@ -90,10 +88,9 @@ function Preview( { includeFull, dirty } ) {
 	};
 
 	return (
-		<Section
-			icon="eye"
+		<Panel
 			title={ __( 'Preview and check', 'scanvexa-seo' ) }
-			help={ __( 'Builds the file from your saved settings and runs the structure check, without publishing anything.', 'scanvexa-seo' ) }
+			description={ __( 'Builds the file from your saved settings and runs the structure check, without publishing anything.', 'scanvexa-seo' ) }
 		>
 			{ dirty && <Notice status="info">{ __( 'You have unsaved changes. The preview uses the saved settings.', 'scanvexa-seo' ) }</Notice> }
 			<div className="scvx-tk-actions">
@@ -137,7 +134,7 @@ function Preview( { includeFull, dirty } ) {
 					</CodePanel>
 				</>
 			) }
-		</Section>
+		</Panel>
 	);
 }
 
@@ -156,68 +153,54 @@ export default function Tab() {
 		}
 	};
 
+	const on = !! v.enabled;
 	return (
-		<TabPage>
+		<div className="scvx-gp-page">
 			<SettingsForm state={ s } onSubmit={ submit }>
-				<Status status={ status } enabled={ !! v.enabled } />
-
-				<Section
-					icon="bulb"
+				<Panel
+					lead
 					title={ __( 'llms.txt', 'scanvexa-seo' ) }
-					help={ __( 'A Markdown index of your site for AI assistants (llmstxt.org).', 'scanvexa-seo' ) }
+					description={ __( 'A Markdown index of your site for AI assistants (llmstxt.org), served at /llms.txt. AI tools that support the format can read it to find your main pages.', 'scanvexa-seo' ) }
+					actions={
+						<div className="scvx-gp-headrow">
+							<Badge tone={ on ? 'ok' : 'off' }>{ on ? __( 'Enabled', 'scanvexa-seo' ) : __( 'Disabled', 'scanvexa-seo' ) }</Badge>
+							<HeadSwitch label={ __( 'Enable llms.txt', 'scanvexa-seo' ) } checked={ on } onChange={ ( x ) => s.setValue( 'enabled', x ) } />
+						</div>
+					}
 				>
-					<Rows>
-						<ToggleRow label={ __( 'Enable llms.txt', 'scanvexa-seo' ) } { ...s.bindToggle( 'enabled' ) } />
-					</Rows>
-				</Section>
+					<Status status={ status } enabled={ on } />
+				</Panel>
 
-				{ v.enabled && (
-					<Section
-						icon="layers"
-						title={ __( 'Content', 'scanvexa-seo' ) }
-						help={ __( 'Choose what is listed. Only published, public, non-password-protected, indexable content is included.', 'scanvexa-seo' ) }
-					>
+				{ on && (
+					<Panel title={ __( 'Content', 'scanvexa-seo' ) } description={ __( 'Choose what is listed. Only published, public, non-password-protected, indexable content is included.', 'scanvexa-seo' ) }>
 						{ types.loading && <Loading inline /> }
 						{ postTypes.length > 0 && (
-							<PillGroup
+							<Toggles
 								legend={ __( 'Post types to include', 'scanvexa-seo' ) }
 								items={ postTypes.map( ( type ) => ( { value: type.name, label: type.label } ) ) }
 								value={ selected }
 								onChange={ ( list ) => s.setValue( 'post_types', list ) }
 							/>
 						) }
-						<FieldGrid>
-							<Span>
-								<TextArea
-									rows={ 2 }
-									label={ __( 'Summary (optional)', 'scanvexa-seo' ) }
-									help={ __( 'Shown as the blockquote under the title. Leave blank to use your site tagline.', 'scanvexa-seo' ) }
-									{ ...s.bind( 'summary' ) }
-								/>
-							</Span>
-						</FieldGrid>
+						<TextArea
+							rows={ 2 }
+							label={ __( 'Summary (optional)', 'scanvexa-seo' ) }
+							help={ __( 'Shown as the blockquote under the title. Leave blank to use your site tagline.', 'scanvexa-seo' ) }
+							{ ...s.bind( 'summary' ) }
+						/>
 						<Advanced title={ __( 'Advanced options', 'scanvexa-seo' ) } defaultOpen={ !! v.include_full }>
-							<FieldGrid>
-								<TextField
-									type="number"
-									min={ 1 }
-									max={ 1000 }
-									label={ __( 'Maximum links per post type', 'scanvexa-seo' ) }
-									{ ...s.bind( 'max_links' ) }
-								/>
-							</FieldGrid>
-							<Rows>
-								<ToggleRow
-									label={ __( 'Also generate llms-full.txt (page text inline)', 'scanvexa-seo' ) }
-									{ ...s.bindToggle( 'include_full' ) }
-								/>
-							</Rows>
+							<Grid>
+								<TextField type="number" min={ 1 } max={ 1000 } label={ __( 'Maximum links per post type', 'scanvexa-seo' ) } { ...s.bind( 'max_links' ) } />
+							</Grid>
+							<div className="scvx-gp-switches">
+								<Switch label={ __( 'Also generate llms-full.txt (page text inline)', 'scanvexa-seo' ) } { ...s.bindToggle( 'include_full' ) } />
+							</div>
 						</Advanced>
-					</Section>
+					</Panel>
 				) }
 			</SettingsForm>
 
 			<Preview includeFull={ !! v.include_full } dirty={ s.dirty } />
-		</TabPage>
+		</div>
 	);
 }
