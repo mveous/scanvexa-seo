@@ -205,7 +205,6 @@ final class OnboardingModule implements Registrable {
 		$ai_url       = admin_url( 'admin.php?page=scanvexa-seo-settings&tab=ai' );
 		$tools_url    = admin_url( 'admin.php?page=scanvexa-seo-settings&tab=tools' );
 		$privacy_url  = admin_url( 'admin.php?page=scanvexa-seo-settings&tab=privacy' );
-		$restart_url  = wp_nonce_url( admin_url( 'admin-post.php?action=scvx_onboarding_restart' ), 'scvx_onboarding' );
 		$dashboard    = admin_url( 'admin.php?page=scanvexa-seo' );
 
 		( new HeaderPartial( 'dashboard' ) )->render();
@@ -326,7 +325,6 @@ final class OnboardingModule implements Registrable {
 					<button type="button" class="scvx-button scvx-button--primary" id="scvx-wiz-next"><?php esc_html_e( 'Continue', 'scanvexa-seo' ); ?></button>
 				</div>
 
-				<p class="scvx-wizard__again"><a href="<?php echo esc_url( $restart_url ); ?>"><?php esc_html_e( 'Run the setup wizard again', 'scanvexa-seo' ); ?></a></p>
 			</div>
 		</div>
 		<?php
@@ -494,7 +492,6 @@ final class OnboardingModule implements Registrable {
 					'schema'       => ! empty( $all['compatibility']['control_schema'] ),
 					'indexnow'     => ! empty( $all['tools']['indexnow_enabled'] ),
 					'conflicts'    => array_values( array_map( 'sanitize_text_field', array_map( 'strval', array_values( (array) $conflicts ) ) ) ),
-					'restartUrl'   => esc_url_raw( add_query_arg( array( 'action' => 'scvx_onboarding_restart', '_wpnonce' => wp_create_nonce( 'scvx_onboarding' ) ), admin_url( 'admin-post.php' ) ) ),
 					'dashboardUrl' => admin_url( 'admin.php?page=scanvexa-seo' ),
 					'readingUrl'   => admin_url( 'options-reading.php' ),
 					'aiUrl'        => admin_url( 'admin.php?page=scanvexa-seo-settings&tab=ai' ),

@@ -97,7 +97,6 @@
 /* Navigation */
 .scvx-wizard__nav { display: flex; align-items: center; gap: var(--scvx-sp-3); margin-block-start: var(--scvx-sp-6); padding-block-start: var(--scvx-sp-5); border-block-start: 1px solid var(--scvx-border); }
 .scvx-wizard__spacer { flex: 1; }
-.scvx-wizard__again { margin: var(--scvx-sp-4) 0 0; text-align: center; font-size: var(--scvx-fs-sm); }
 
 @media (max-width: 782px) {
 	.scvx-wizard { margin-block: var(--scvx-sp-4); }

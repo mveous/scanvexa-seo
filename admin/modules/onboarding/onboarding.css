@@ -25,6 +25,5 @@
 .scvx-wizard__score small { font-size: var(--scvx-fs-lg); color: var(--scvx-muted); }
 .scvx-wizard__nav { display: flex; align-items: center; gap: 10px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--scvx-border); }
 .scvx-wizard__spacer { flex: 1; }
-.scvx-wizard__again { margin: 18px 0 0; font-size: var(--scvx-fs-sm); }
 @media (max-width: 600px) { .scvx-wizard__card { padding: 18px; } }
 @media (prefers-reduced-motion: reduce) { .scvx-wizard__bar span { transition: none; } }

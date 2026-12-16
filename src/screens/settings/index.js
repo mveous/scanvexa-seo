@@ -278,8 +278,8 @@ export default function SettingsScreen( { config } ) {
 					);
 				} ) }
 				{ q && ! count && <p className="scvx-yo-empty">{ __( 'No match. Try a different word.', 'scanvexa-seo' ) }</p> }
-				{ ! q && (
-					<a className="scvx-yo-wizard" href={ adminUrl( 'scanvexa-seo-setup' ) }>
+				{ ! q && config.setupRestartUrl && (
+					<a className="scvx-yo-wizard" href={ config.setupRestartUrl }>
 						<DashIcon name="wand" size={ 18 } />
 						{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }
 					</a>

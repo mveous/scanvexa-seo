@@ -380,7 +380,6 @@ function Wizard( { init } ) {
 					</div>
 				</form>
 
-				<p className="scvx-wizard__again"><a href={ init.restartUrl }>{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }</a></p>
 			</Card>
 		</div>
 	);
