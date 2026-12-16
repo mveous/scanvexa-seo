@@ -17,7 +17,7 @@ export const DEFAULT_TITLE = '%title% %sep% %sitename%';
 export const DESC_MAX = 160;
 
 /** Replace %variables% with readable sample values for the preview. */
-function fill( template, sep ) {
+export function fill( template, sep, overrides = {} ) {
 	const sample = {
 		title: __( 'Sample page title', 'scanvexa-seo' ),
 		sitename: window.location.hostname,
@@ -30,6 +30,7 @@ function fill( template, sep ) {
 		date: new Date().toLocaleDateString(),
 		searchphrase: __( 'search words', 'scanvexa-seo' ),
 		page: '',
+		...overrides,
 	};
 	return template
 		.replace( /%([a-z_]+)%/gi, ( all, name ) => ( name.toLowerCase() in sample ? sample[ name.toLowerCase() ] : name.replace( /_/g, ' ' ) ) )

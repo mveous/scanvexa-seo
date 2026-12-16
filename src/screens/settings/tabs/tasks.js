@@ -1,11 +1,24 @@
-/** Task list: setup steps still open, each worked out from real settings and data. */
+/** Task list: setup steps, each worked out from real settings and data (GET scvx/v1/tasks). */
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
+import { Icon } from '../../../components/icons';
 import { Badge, ErrorBox, Loading } from '../../../components/ui';
 import { Link, adminUrl } from '../../../app/router';
 import { Meter } from '../parts';
-import { Block } from '../yoast/blocks';
+import { Panel } from '../yoast/panel';
+
+function Action( { task, primary } ) {
+	const className = `scvx-gp-task__action${ primary ? ' is-primary' : '' }`;
+	if ( task.tab ) {
+		return <Link params={ { tab: task.tab } } className={ className }>{ task.tab === 'ai' ? __( 'Connect', 'scanvexa-seo' ) : __( 'Set up', 'scanvexa-seo' ) }</Link>;
+	}
+	return (
+		<a className={ className } href={ adminUrl( 'scanvexa-seo', task.id === 'scan' ? {} : { view: 'issues' } ) }>
+			{ task.id === 'scan' ? __( 'Go to dashboard', 'scanvexa-seo' ) : __( 'See issues', 'scanvexa-seo' ) }
+		</a>
+	);
+}
 
 export default function Tasks() {
 	const { data, error, reload } = useFetch( 'tasks' );
@@ -17,50 +30,64 @@ export default function Tasks() {
 	}
 
 	const tasks = data.tasks || [];
-	const done = tasks.filter( ( t ) => t.done ).length;
 	const open = tasks.filter( ( t ) => ! t.done );
 	const closed = tasks.filter( ( t ) => t.done );
-
-	const action = ( task ) =>
-		task.tab ? (
-			<Link params={ { tab: task.tab } } className="scvx-tk-link">{ __( 'Open', 'scanvexa-seo' ) }</Link>
-		) : (
-			<a className="scvx-tk-link" href={ adminUrl( 'scanvexa-seo', task.id === 'scan' ? {} : { view: 'issues' } ) }>
-				{ task.id === 'scan' ? __( 'Go to dashboard', 'scanvexa-seo' ) : __( 'See issues', 'scanvexa-seo' ) }
-			</a>
-		);
-
-	const row = ( task ) => (
-		<li key={ task.id } className="scvx-yo-task">
-			<div className="scvx-yo-task__main">
-				<strong>{ task.title }</strong>
-				<span>{ task.why }</span>
-				{ task.detail ? <span>{ task.detail }</span> : null }
-			</div>
-			<div className="scvx-yo-task__side">
-				{ task.done ? <Badge tone="ok">{ __( 'Done', 'scanvexa-seo' ) }</Badge> : <span className="scvx-yo-task__time">{ sprintf( /* translators: %d: minutes */ __( '~%d min', 'scanvexa-seo' ), task.minutes ) }</span> }
-				{ ! task.done && action( task ) }
-			</div>
-		</li>
-	);
+	const pct = tasks.length ? Math.round( ( closed.length / tasks.length ) * 100 ) : 0;
+	const allDone = tasks.length > 0 && open.length === 0;
 
 	return (
 		<>
-			<Block title={ __( 'Task list', 'scanvexa-seo' ) } description={ __( 'Steps that make your SEO setup complete. Each one is checked against your real settings and content, so it ticks itself off when you are done.', 'scanvexa-seo' ) }>
-				<div>
-					<p className="scvx-yo-task__progress">{ sprintf( /* translators: 1: done, 2: total */ __( '%1$d of %2$d done', 'scanvexa-seo' ), done, tasks.length ) }</p>
-					<Meter value={ done } max={ Math.max( 1, tasks.length ) } tone={ done === tasks.length ? 'ok' : 'warn' } label={ __( 'Tasks completed', 'scanvexa-seo' ) } />
-				</div>
-			</Block>
+			<Panel
+				lead
+				title={ __( 'SEO setup checklist', 'scanvexa-seo' ) }
+				description={ __( 'Each task is checked against your real WordPress settings and content, and ticks itself off when it is done.', 'scanvexa-seo' ) }
+				actions={ <span className="scvx-gp-task__pct">{ sprintf( /* translators: %d: percentage of tasks done */ __( '%d%% done', 'scanvexa-seo' ), pct ) }</span> }
+			>
+				<Meter value={ closed.length } max={ Math.max( 1, tasks.length ) } tone={ allDone ? 'ok' : 'warn' } label={ sprintf( /* translators: 1: done, 2: total */ __( '%1$d of %2$d tasks completed', 'scanvexa-seo' ), closed.length, tasks.length ) } />
+			</Panel>
+
 			{ open.length > 0 && (
-				<Block title={ __( 'To do', 'scanvexa-seo' ) }>
-					<ul className="scvx-yo-tasks">{ open.map( row ) }</ul>
-				</Block>
+				<Panel title={ sprintf( /* translators: %d: number of open tasks */ __( 'To do (%d remaining)', 'scanvexa-seo' ), open.length ) }>
+					<ul className="scvx-gp-tasks">
+						{ open.map( ( task, i ) => (
+							<li key={ task.id } className="scvx-gp-task">
+								<span className="scvx-gp-task__mark" aria-hidden="true" />
+								<div className="scvx-gp-task__main">
+									<p className="scvx-gp-task__title">
+										<strong>{ task.title }</strong>
+										<span className="scvx-gp-task__time">{ sprintf( /* translators: %d: minutes */ __( '~%d min', 'scanvexa-seo' ), task.minutes ) }</span>
+									</p>
+									<p className="scvx-gp-task__why">{ task.why }</p>
+									{ task.detail ? <p className="scvx-gp-task__why">{ task.detail }</p> : null }
+								</div>
+								<Action task={ task } primary={ i === 0 } />
+							</li>
+						) ) }
+					</ul>
+				</Panel>
 			) }
+
+			{ allDone && (
+				<Panel>
+					<p className="scvx-gp-task__alldone"><Icon name="check" size={ 18 } />{ __( 'Every setup task is done. New ones appear here if something changes.', 'scanvexa-seo' ) }</p>
+				</Panel>
+			) }
+
 			{ closed.length > 0 && (
-				<Block title={ __( 'Completed', 'scanvexa-seo' ) }>
-					<ul className="scvx-yo-tasks">{ closed.map( row ) }</ul>
-				</Block>
+				<Panel title={ sprintf( /* translators: %d: number of completed tasks */ __( 'Completed (%d)', 'scanvexa-seo' ), closed.length ) }>
+					<ul className="scvx-gp-tasks">
+						{ closed.map( ( task ) => (
+							<li key={ task.id } className="scvx-gp-task is-done">
+								<span className="scvx-gp-task__check" aria-hidden="true"><Icon name="check" size={ 16 } /></span>
+								<div className="scvx-gp-task__main">
+									<p className="scvx-gp-task__title"><span>{ task.title }</span></p>
+									<p className="scvx-gp-task__why">{ task.why }</p>
+								</div>
+								<Badge tone="ok">{ __( 'Done', 'scanvexa-seo' ) }</Badge>
+							</li>
+						) ) }
+					</ul>
+				</Panel>
 			) }
 		</>
 	);

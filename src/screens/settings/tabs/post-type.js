@@ -1,10 +1,14 @@
-/** One content type: search appearance, schema and extra settings. */
+/** One content type: search appearance, social image, schema and editor controls. */
 import { __, sprintf } from '@wordpress/i18n';
 
 import { SelectField } from '../../../components/ui';
+import { Hint } from '../parts';
 import { SettingsForm, useMulti } from '../useSection';
-import { Block, Switch, TemplateFields, useTemplateTools } from '../yoast/blocks';
+import { Switch, useTemplateTools } from '../yoast/blocks';
 import ImageField from '../yoast/ImageField';
+import { Grid, Panel, Switches } from '../yoast/panel';
+import { HeadSwitch, Preview, Templates } from '../yoast/appearance';
+import { DEFAULT_TITLE } from './titles';
 
 const asMap = ( v ) => ( v && ! Array.isArray( v ) ? v : {} );
 const ARTICLE_TYPES = [
@@ -21,38 +25,70 @@ export default function PostType( { arg, meta } ) {
 	const [ t, f ] = m.states;
 	const tools = useTemplateTools( meta );
 	const label = ( tools.postTypes.find( ( p ) => p.name === arg ) || {} ).label || arg;
+	const lower = label.toLowerCase();
 	const tpl = asMap( t.values?.post_types )[ arg ] || {};
-	const list = ( key, state ) => ( state.values?.[ key ] || [] );
+	const list = ( key, state ) => state.values?.[ key ] || [];
 	const setList = ( state, key, name, on ) => {
 		const rest = list( key, state ).filter( ( x ) => x !== name );
 		state.setValue( key, on ? [ ...rest, name ] : rest );
 	};
+	const shown = ! list( 'noindex_post_types', t ).includes( arg );
 
 	return (
 		<SettingsForm state={ m }>
-			<Block title={ __( 'Search appearance', 'scanvexa-seo' ) } description={ sprintf( /* translators: %s: content type name */ __( 'Determine how your %s should look in search results.', 'scanvexa-seo' ), label.toLowerCase() ) }>
-				<Switch
-					label={ sprintf( /* translators: %s: content type name */ __( 'Show %s in search results', 'scanvexa-seo' ), label.toLowerCase() ) }
-					help={ __( 'Turning this off adds noindex and removes them from the sitemap.', 'scanvexa-seo' ) }
-					checked={ ! list( 'noindex_post_types', t ).includes( arg ) }
-					onChange={ ( on ) => setList( t, 'noindex_post_types', arg, ! on ) }
+			<Panel
+				lead
+				title={ label }
+				description={ sprintf( /* translators: %s: content type name, lower case */ __( 'Indexing, title template and snippet for all %s.', 'scanvexa-seo' ), lower ) }
+				actions={ <HeadSwitch label={ sprintf( /* translators: %s: content type name, lower case */ __( 'Show %s in search results', 'scanvexa-seo' ), lower ) } checked={ shown } onChange={ ( on ) => setList( t, 'noindex_post_types', arg, ! on ) } /> }
+			>
+				{ ! shown && <Hint tone="warn">{ sprintf( /* translators: %s: content type name, lower case */ __( 'Hidden: %s get a noindex tag and are left out of the sitemap.', 'scanvexa-seo' ), lower ) }</Hint> }
+				<Preview
+					url={ `${ window.location.host }/…` }
+					title={ tpl.title || DEFAULT_TITLE }
+					description={ tpl.description }
+					sep={ tools.sep }
+					sample={ { title: { post: __( 'Sample post title', 'scanvexa-seo' ), page: __( 'Sample page title', 'scanvexa-seo' ) }[ arg ] || __( 'Sample title', 'scanvexa-seo' ) } }
+					fallback={ __( 'No description template: the excerpt, or an automatic summary of the content, is used.', 'scanvexa-seo' ) }
 				/>
-				<TemplateFields tools={ tools } title={ tpl.title } description={ tpl.description } onChange={ ( field, value ) => t.setValue( 'post_types', { ...asMap( t.values?.post_types ), [ arg ]: { title: '', description: '', ...tpl, [ field ]: value } } ) } />
-			</Block>
-			<Block title={ __( 'Social appearance', 'scanvexa-seo' ) } description={ __( 'Image used when a page of this type is shared and has no image of its own.', 'scanvexa-seo' ) }>
-				<ImageField label={ __( 'Default social image', 'scanvexa-seo' ) } value={ asMap( f.values?.type_images )[ arg ] || '' } onChange={ ( v ) => f.setValue( 'type_images', { ...asMap( f.values?.type_images ), [ arg ]: v } ) } />
-			</Block>
-			<Block title={ __( 'Schema', 'scanvexa-seo' ) } description={ __( 'Structured data added to this content type.', 'scanvexa-seo' ) }>
-				<SelectField label={ __( 'Article type', 'scanvexa-seo' ) } options={ ARTICLE_TYPES } value={ asMap( f.values?.article_types )[ arg ] || '' } onChange={ ( v ) => f.setValue( 'article_types', { ...asMap( f.values?.article_types ), [ arg ]: v } ) } />
-			</Block>
-			<Block title={ __( 'Additional settings', 'scanvexa-seo' ) }>
-				<Switch
-					label={ __( 'Enable SEO controls and assessments', 'scanvexa-seo' ) }
-					help={ __( 'Show the SEO sidebar and metabox when editing this content type.', 'scanvexa-seo' ) }
-					checked={ ! list( 'no_controls_types', f ).includes( arg ) }
-					onChange={ ( on ) => setList( f, 'no_controls_types', arg, ! on ) }
+				<Templates
+					tools={ tools }
+					title={ tpl.title }
+					description={ tpl.description }
+					placeholder={ DEFAULT_TITLE }
+					descPlaceholder={ __( 'Leave blank to use the excerpt automatically.', 'scanvexa-seo' ) }
+					featured={ [ 'title', 'sep', 'sitename', 'category', 'excerpt' ] }
+					onChange={ ( field, value ) => t.setValue( 'post_types', { ...asMap( t.values?.post_types ), [ arg ]: { title: '', description: '', ...tpl, [ field ]: value } } ) }
 				/>
-			</Block>
+			</Panel>
+
+			<Panel title={ __( 'Social, schema and editor', 'scanvexa-seo' ) }>
+				<Grid>
+					<ImageField
+						label={ __( 'Default social image', 'scanvexa-seo' ) }
+						help={ __( 'Used when an item of this type is shared and has no image of its own.', 'scanvexa-seo' ) }
+						value={ asMap( f.values?.type_images )[ arg ] || '' }
+						onChange={ ( v ) => f.setValue( 'type_images', { ...asMap( f.values?.type_images ), [ arg ]: v } ) }
+					/>
+					<SelectField
+						label={ __( 'Schema article type', 'scanvexa-seo' ) }
+						help={ __( 'Structured data added to this content type.', 'scanvexa-seo' ) }
+						options={ ARTICLE_TYPES }
+						value={ asMap( f.values?.article_types )[ arg ] || '' }
+						onChange={ ( v ) => f.setValue( 'article_types', { ...asMap( f.values?.article_types ), [ arg ]: v } ) }
+					/>
+				</Grid>
+				<div className="scvx-gp-section">
+					<Switches>
+						<Switch
+							label={ __( 'Enable SEO controls and assessments', 'scanvexa-seo' ) }
+							help={ sprintf( /* translators: %s: content type name, lower case */ __( 'Show the Scanvexa SEO sidebar and metabox when editing %s.', 'scanvexa-seo' ), lower ) }
+							checked={ ! list( 'no_controls_types', f ).includes( arg ) }
+							onChange={ ( on ) => setList( f, 'no_controls_types', arg, ! on ) }
+						/>
+					</Switches>
+				</div>
+			</Panel>
 		</SettingsForm>
 	);
 }
