@@ -987,3 +987,15 @@ a.scvx-chip:hover { border-color: var(--scvx-primary); background: var(--scvx-pr
 	a.scvx-card:hover, .scvx-card--link:hover { transform: none; }
 }
 @media (forced-colors: active) { .scvx-badge, .scvx-chip, .scvx-card { border: 1px solid CanvasText; } }
+
+/* Focus rings: keyboard only ---------------------------------------------
+ * WordPress styles :focus on links, .button and .components-button, so a ring
+ * stays on whatever was last clicked. On Scanvexa screens a ring shows only
+ * for keyboard focus (:focus-visible); mouse and touch clicks leave none.
+ * Text fields and selects keep their focus style: it shows where you type. */
+html :where(.scvx-wrap, .scvx-react-wrap) a:focus:not(:where(:focus-visible)) { box-shadow: none; outline: none; }
+html .wp-core-ui :where(.scvx-wrap, .scvx-react-wrap) :is(.button, .button-primary, .button-secondary, .button-link):focus:not(:focus-visible) { box-shadow: none; outline: none; }
+.scvx-wrap .components-button:focus:not(:focus-visible) { outline: none; }
+.scvx-wrap .components-button.is-secondary:focus:not(:focus-visible) { border-color: transparent; }
+.scvx-wrap .components-form-toggle__input:focus:not(:focus-visible) + .components-form-toggle__track { box-shadow: none; outline: none; }
+html :where(.scvx-wrap, .scvx-react-wrap) input:is([type="checkbox"], [type="radio"]):focus:not(:where(:focus-visible)) { box-shadow: none; outline: none; }
