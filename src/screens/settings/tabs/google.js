@@ -10,6 +10,7 @@ import { api, useFetch } from '../../../api';
 import { useToast } from '../../../components/toasts';
 import { Badge, Button, Card, ConfirmButton, DataTable, ErrorBox, Loading, Notice, SelectField, TextField, Toggle } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
+import { FieldGrid, Rows as SwitchRows, ToggleRow } from '../tabkit';
 import { SignInOrSetup, useGoogleStart } from '../../google/GoogleSignInButton';
 
 const pct = ( n, d = 1 ) => `${ Number( ( n || 0 ) * 100 ).toFixed( d ) }%`;
@@ -263,32 +264,30 @@ export default function GoogleTab() {
 					) : (
 						<section className="scvx-gconn" aria-label={ __( 'Google connection', 'scanvexa-seo' ) }>
 							<h3 className="scvx-gconn__title">{ __( 'Google connection', 'scanvexa-seo' ) } <Badge tone="off">{ __( 'Not connected', 'scanvexa-seo' ) }</Badge></h3>
-							{ g.site_kit_cta && g.site_kit_cta.text && <p className="scvx-field__help">{ g.site_kit_cta.text }</p> }
+							{ g.site_kit_cta && g.site_kit_cta.text && <p className="scvx-field__help scvx-gconn__text">{ g.site_kit_cta.text }</p> }
 							{ g.site_kit_cta && g.site_kit_cta.url && <a className="scvx-button scvx-button--primary" href={ g.site_kit_cta.url }>{ g.site_kit_cta.label }</a> }
 						</section>
 					) }
 				<SettingsForm state={ s }>
-				<div className="scvx-field">
-					<Toggle label={ __( 'Turn on Google integrations', 'scanvexa-seo' ) } { ...s.bindToggle( 'enabled' ) } />
-				</div>
-				<div className="scvx-field">
-					<SelectField label={ __( 'Search Console property', 'scanvexa-seo' ) } options={ scOptions } { ...s.bind( 'sc_property' ) } />
-				</div>
-				<div className="scvx-field">
-					<SelectField
-						label={ __( 'Google Analytics 4 property', 'scanvexa-seo' ) }
-						help={ __( 'Filled automatically from Site Kit. Leave empty to use its property.', 'scanvexa-seo' ) }
-						options={ gaOptions }
-						{ ...s.bind( 'ga4_property' ) }
-					/>
-				</div>
-				<div className="scvx-field">
-					<Toggle
-						label={ __( 'Allow PageSpeed Insights tests', 'scanvexa-seo' ) }
-						help={ __( 'Google loads the page URL you test; only URLs on this site are accepted.', 'scanvexa-seo' ) }
-						{ ...s.bindToggle( 'pagespeed_enabled' ) }
-					/>
-				</div>
+					<SwitchRows>
+						<ToggleRow label={ __( 'Turn on Google integrations', 'scanvexa-seo' ) } { ...s.bindToggle( 'enabled' ) } />
+					</SwitchRows>
+					<FieldGrid>
+						<SelectField label={ __( 'Search Console property', 'scanvexa-seo' ) } options={ scOptions } { ...s.bind( 'sc_property' ) } />
+						<SelectField
+							label={ __( 'Google Analytics 4 property', 'scanvexa-seo' ) }
+							help={ __( 'Filled automatically from Site Kit. Leave empty to use its property.', 'scanvexa-seo' ) }
+							options={ gaOptions }
+							{ ...s.bind( 'ga4_property' ) }
+						/>
+					</FieldGrid>
+					<SwitchRows>
+						<ToggleRow
+							label={ __( 'Allow PageSpeed Insights tests', 'scanvexa-seo' ) }
+							help={ __( 'Google loads the page URL you test; only URLs on this site are accepted.', 'scanvexa-seo' ) }
+							{ ...s.bindToggle( 'pagespeed_enabled' ) }
+						/>
+					</SwitchRows>
 			</SettingsForm>
 
 			{ pagespeedOn && (

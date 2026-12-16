@@ -115,7 +115,7 @@ export default function Tab() {
 				>
 					<FieldGrid>
 						<SelectField
-							label={ __( 'Automatic scans', 'scanvexa-seo' ) }
+							label={ __( 'Automatic scan schedule', 'scanvexa-seo' ) }
 							help={ __( 'How often a full content scan starts on its own.', 'scanvexa-seo' ) }
 							options={ [
 								{ value: 'daily', label: __( 'Daily', 'scanvexa-seo' ) },
@@ -124,8 +124,8 @@ export default function Tab() {
 							] }
 							{ ...s.bind( 'scan_frequency' ) }
 						/>
+						<Status />
 					</FieldGrid>
-					<Status />
 				</Section>
 
 				<Section

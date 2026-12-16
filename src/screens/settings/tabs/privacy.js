@@ -2,6 +2,7 @@
  * Data sharing: where data can go, opt-outs per data type, and the log of
  * outbound requests.
  */
+import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api, useAction, useFetch } from '../../../api';
@@ -10,38 +11,100 @@ import { Badge, Chip, ConfirmButton, DataTable, Empty, ErrorBox, Loading } from 
 import { SettingsForm, useSection } from '../useSection';
 import { Rows, Section, StatusBanner, TabPage, ToggleRow } from '../tabkit';
 
+/** One service row; what it can receive opens in a full-width row below it. */
+function Destination( { row, index, open, onToggle } ) {
+	const id = `scvx-dest-${ index }`;
+	const count = row.data.length;
+	return (
+		<>
+			<tr>
+				<th scope="row" className="scvx-dest__service">
+					<strong>{ row.label }</strong>
+					{ count > 0 && (
+						<button type="button" className="scvx-gp-link scvx-dest__toggle" aria-expanded={ open } aria-controls={ id } onClick={ onToggle }>
+							{ sprintf( /* translators: %d: number of data types the service can receive */ __( 'What can be sent (%d)', 'scanvexa-seo' ), count ) }
+							<span className="scvx-dest__chev" aria-hidden="true">▾</span>
+						</button>
+					) }
+				</th>
+				<td><code>{ row.endpoint }</code></td>
+				<td>{ row.trigger }</td>
+				<td>{ row.credentials }</td>
+			</tr>
+			{ count > 0 && (
+				<tr id={ id } className="scvx-dest__data" hidden={ ! open }>
+					<td colSpan={ 4 }>
+						<span className="scvx-dest__label">{ __( 'Can be sent:', 'scanvexa-seo' ) }</span>
+						<span className="scvx-tk-chips">
+							{ row.data.map( ( item ) => (
+								<Chip key={ item } tone="off">{ item }</Chip>
+							) ) }
+						</span>
+					</td>
+				</tr>
+			) }
+		</>
+	);
+}
+
 function Destinations( { rows } ) {
+	const [ open, setOpen ] = useState( () => new Set() );
+	const expandable = rows.map( ( row, index ) => ( row.data.length > 0 ? index : null ) ).filter( ( index ) => index !== null );
+	const allOpen = expandable.length > 0 && expandable.every( ( index ) => open.has( index ) );
+	const toggle = ( index ) =>
+		setOpen( ( prev ) => {
+			const next = new Set( prev );
+			if ( next.has( index ) ) {
+				next.delete( index );
+			} else {
+				next.add( index );
+			}
+			return next;
+		} );
 	return (
 		<Section
 			icon="shield"
 			title={ __( 'Where your data can go', 'scanvexa-seo' ) }
 			help={ __( 'Scans, the sitemap, schema, llms.txt, breadcrumbs and the AI-search readiness checks run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.', 'scanvexa-seo' ) }
 		>
-			<DataTable
-				rows={ rows.map( ( row, index ) => ( { ...row, id: index } ) ) }
-				columns={ [
-					{ key: 'label', label: __( 'Service', 'scanvexa-seo' ), render: ( row ) => <strong>{ row.label }</strong> },
-					{ key: 'endpoint', label: __( 'Endpoint', 'scanvexa-seo' ), render: ( row ) => <code>{ row.endpoint }</code> },
-					{ key: 'trigger', label: __( 'When', 'scanvexa-seo' ) },
-					{
-						key: 'data',
-						label: __( 'What can be sent', 'scanvexa-seo' ),
-						render: ( row ) => (
-							<span className="scvx-tk-chips">
-								{ row.data.map( ( item ) => (
-									<Chip key={ item } tone="off">{ item }</Chip>
-								) ) }
-							</span>
-						),
-					},
-					{ key: 'credentials', label: __( 'Credentials', 'scanvexa-seo' ) },
-				] }
-				empty={
-					<Empty icon="shield" title={ __( 'No outside services', 'scanvexa-seo' ) }>
-						{ __( 'Nothing can leave your server right now.', 'scanvexa-seo' ) }
-					</Empty>
-				}
-			/>
+			{ rows.length === 0 ? (
+				<Empty icon="shield" title={ __( 'No outside services', 'scanvexa-seo' ) }>
+					{ __( 'Nothing can leave your server right now.', 'scanvexa-seo' ) }
+				</Empty>
+			) : (
+				<>
+				{ expandable.length > 1 && (
+					<div className="scvx-dest__bar">
+						<button
+							type="button"
+							className="scvx-gp-link"
+							aria-expanded={ allOpen }
+							aria-controls={ expandable.map( ( index ) => `scvx-dest-${ index }` ).join( ' ' ) }
+							onClick={ () => setOpen( allOpen ? new Set() : new Set( expandable ) ) }
+						>
+							{ allOpen ? __( 'Collapse all', 'scanvexa-seo' ) : __( 'Expand all', 'scanvexa-seo' ) }
+						</button>
+					</div>
+				) }
+				<div className="scvx-table-wrap">
+					<table className="widefat scvx-table scvx-dest">
+						<thead>
+							<tr>
+								<th scope="col">{ __( 'Service', 'scanvexa-seo' ) }</th>
+								<th scope="col">{ __( 'Endpoint', 'scanvexa-seo' ) }</th>
+								<th scope="col">{ __( 'When sent', 'scanvexa-seo' ) }</th>
+								<th scope="col">{ __( 'Credentials', 'scanvexa-seo' ) }</th>
+							</tr>
+						</thead>
+						<tbody>
+							{ rows.map( ( row, index ) => (
+								<Destination key={ `${ row.label }-${ index }` } row={ row } index={ index } open={ open.has( index ) } onToggle={ () => toggle( index ) } />
+							) ) }
+						</tbody>
+					</table>
+				</div>
+				</>
+			) }
 		</Section>
 	);
 }

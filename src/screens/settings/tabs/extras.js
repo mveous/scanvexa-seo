@@ -101,25 +101,27 @@ function HeaderFooterCode( { data, onSaved } ) {
 				</Notice>
 			) }
 			<form onSubmit={ form.save } className="scvx-form">
-				<div className="scvx-tk-mono">
-					<TextArea
-						rows={ 4 }
-						label={ __( 'In the <head>', 'scanvexa-seo' ) }
-						disabled={ ! allowed }
-						spellCheck={ false }
-						value={ form.draft.head }
-						onChange={ ( value ) => form.set( 'head', value ) }
-					/>
-				</div>
-				<div className="scvx-tk-mono">
-					<TextArea
-						rows={ 4 }
-						label={ __( 'In the footer', 'scanvexa-seo' ) }
-						disabled={ ! allowed }
-						spellCheck={ false }
-						value={ form.draft.footer }
-						onChange={ ( value ) => form.set( 'footer', value ) }
-					/>
+				<div className="scvx-tk-grid">
+					<div className="scvx-tk-mono">
+						<TextArea
+							rows={ 4 }
+							label={ __( 'In the <head>', 'scanvexa-seo' ) }
+							disabled={ ! allowed }
+							spellCheck={ false }
+							value={ form.draft.head }
+							onChange={ ( value ) => form.set( 'head', value ) }
+						/>
+					</div>
+					<div className="scvx-tk-mono">
+						<TextArea
+							rows={ 4 }
+							label={ __( 'In the footer', 'scanvexa-seo' ) }
+							disabled={ ! allowed }
+							spellCheck={ false }
+							value={ form.draft.footer }
+							onChange={ ( value ) => form.set( 'footer', value ) }
+						/>
+					</div>
 				</div>
 				<Advanced title={ __( 'More placement options', 'scanvexa-seo' ) } defaultOpen={ !! form.draft.body }>
 					<div className="scvx-tk-mono">
@@ -151,7 +153,7 @@ function HeaderFooterCode( { data, onSaved } ) {
 
 function InfoCards() {
 	return (
-		<>
+		<div className="scvx-tk-infotiles">
 			<Section
 				icon="list"
 				title={ __( 'HTML sitemap', 'scanvexa-seo' ) }
@@ -170,7 +172,7 @@ function InfoCards() {
 				help={ __( 'When a post is in several categories, choose the main one in the post editor (Scanvexa SEO panel). It is used in breadcrumbs and in permalinks that contain the category. Nothing to configure here.', 'scanvexa-seo' ) }
 				actions={ <Chip tone="ok" icon="check">{ __( 'Always on', 'scanvexa-seo' ) }</Chip> }
 			/>
-		</>
+		</div>
 	);
 }
 
