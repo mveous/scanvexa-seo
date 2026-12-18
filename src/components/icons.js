@@ -98,17 +98,11 @@ export function DashIcon( { name, size = 20, className } ) {
 	return <span className={ `dashicons dashicons-${ name || 'admin-generic' } ${ className || '' }` } aria-hidden="true" />;
 }
 
-/** The product mark: a gradient tile with a scan-bolt. */
+/** The product mark: a solid tile with a scan-bolt. */
 export function BrandMark( { size = 32 } ) {
 	return (
 		<svg className="scvx-brandmark" width={ size } height={ size } viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-			<defs>
-				<linearGradient id="scvx-bm" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-					<stop stopColor="#4f46e5" />
-					<stop offset="1" stopColor="#8b5cf6" />
-				</linearGradient>
-			</defs>
-			<rect width="32" height="32" rx="9" fill="url(#scvx-bm)" />
+			<rect width="32" height="32" rx="9" fill="var(--scvx-primary)" />
 			<path d="M17.5 6.5L10 17.5h5.5l-1 8L22 14.5h-5.5z" fill="#fff" />
 		</svg>
 	);

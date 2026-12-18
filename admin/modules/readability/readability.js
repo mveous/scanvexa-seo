@@ -27,7 +27,6 @@
 		poor: __( 'Problem', 'scanvexa-seo' ),
 		skipped: __( 'Not applicable', 'scanvexa-seo' )
 	};
-	var COLORS = { good: '#15803d', ok: '#a16207', poor: '#b91c1c' };
 
 	function Check( props ) {
 		var c = props.check;
@@ -107,14 +106,13 @@
 			kids.push( el( 'p', { key: 'e', className: 'scvx-rd-error', role: 'alert' }, error ) );
 		}
 		if ( data ) {
-			var color = COLORS[ data.status ] || COLORS.poor;
 			kids.push(
 				el( 'div', { key: 'h', className: 'scvx-rd-head' },
 					el( 'span', {}, __( 'Readability score', 'scanvexa-seo' ) ),
-					el( 'span', { style: { color: color } }, data.score + '/100' )
+					el( 'span', {}, data.score + '/100' )
 				),
 				el( 'div', { key: 'b', className: 'scvx-rd-bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': data.score },
-					el( 'span', { style: { width: data.score + '%', background: color } } )
+					el( 'span', { style: { width: data.score + '%' } } )
 				),
 				el( 'p', { key: 's', className: 'scvx-rd-summary', 'aria-live': 'polite' }, data.summary ),
 				el( 'ul', { key: 'l', className: 'scvx-rd-list' },

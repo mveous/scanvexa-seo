@@ -17,6 +17,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Assets implements Registrable {
 
 	private const HANDLE = 'scanvexa-seo-admin';
+	public const PALETTE = 'scanvexa-seo-palette';
+
+	public static function enqueue_palette(): void {
+		$path = 'admin/css/palette.css';
+		wp_enqueue_style(
+			self::PALETTE,
+			SCVX_URL . $path,
+			array(),
+			SCVX_VERSION . '.' . (int) @filemtime( SCVX_DIR . $path ) // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- cache-busting by file time.
+		);
+	}
 
 	public function register(): void {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
@@ -27,10 +38,11 @@ final class Assets implements Registrable {
 			return;
 		}
 
+		self::enqueue_palette();
 		wp_enqueue_style(
 			self::HANDLE,
 			SCVX_URL . 'admin/css/admin.css',
-			array(),
+			array( self::PALETTE ),
 			SCVX_VERSION . '.' . (int) @filemtime( SCVX_DIR . 'admin/css/admin.css' ) // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- cache-busting by file time.
 		);
 

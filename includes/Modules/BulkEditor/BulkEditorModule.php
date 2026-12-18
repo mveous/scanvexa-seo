@@ -86,16 +86,15 @@ final class BulkEditorModule implements Registrable {
 		<div class="wrap scvx-react-wrap">
 			<?php ( new HeaderPartial( 'bulk-editor', true ) )->render(); ?>
 			<div class="scvx-page scvx-bulk-page">
-			<div class="scvx-card scvx-bulk">
-				<h1><?php esc_html_e( 'Bulk editor', 'scanvexa-seo' ); ?></h1>
-				<p><?php esc_html_e( 'Edit SEO titles and meta descriptions for many pages at once. Leave a field empty to use the automatic value. Only fields you change are saved.', 'scanvexa-seo' ); ?></p>
-			</div>
-
 			<?php if ( null !== $saved ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: number of posts */ _n( '%d page updated.', '%d pages updated.', $saved, 'scanvexa-seo' ), $saved ) ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="scvx-card scvx-bulk__toolbar">
+			<div class="scvx-card scvx-bulk scvx-bulk__toolbar">
+				<header>
+					<h1><?php esc_html_e( 'Bulk editor', 'scanvexa-seo' ); ?></h1>
+					<p><?php esc_html_e( 'Edit SEO titles and descriptions for multiple pages.', 'scanvexa-seo' ); ?></p>
+				</header>
 				<form class="scvx-bulk__filters" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" role="search">
 					<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>" />
 					<label class="screen-reader-text" for="scvx-bulk-type"><?php esc_html_e( 'Content type', 'scanvexa-seo' ); ?></label>

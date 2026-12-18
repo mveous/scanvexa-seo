@@ -96,7 +96,7 @@
 /* Content header + body */
 .scvx-st-content { min-inline-size: 0; }
 .scvx-st-head { display: flex; align-items: center; gap: var(--scvx-sp-4); margin-block-end: var(--scvx-sp-5); }
-.scvx-st-head__tile { display: inline-flex; flex: none; align-items: center; justify-content: center; inline-size: 48px; block-size: 48px; border-radius: var(--scvx-radius); background: var(--scvx-gradient); color: var(--scvx-card); box-shadow: var(--scvx-shadow-brand); }
+.scvx-st-head__tile { display: inline-flex; flex: none; align-items: center; justify-content: center; inline-size: 48px; block-size: 48px; border-radius: var(--scvx-radius); background: var(--scvx-primary); color: var(--scvx-card); box-shadow: var(--scvx-shadow-brand); }
 .scvx-st-head__text { min-inline-size: 0; }
 .scvx-st-head__title { margin: 0; color: var(--scvx-ink); font-size: var(--scvx-fs-xl); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 .scvx-st-head__desc { margin: var(--scvx-sp-1) 0 0; max-inline-size: 70ch; color: var(--scvx-muted); font-size: var(--scvx-fs-base); }
@@ -208,7 +208,7 @@ body.rtl .scvx-st-switch[aria-checked="true"] .scvx-st-switch__knob { transform:
 
 /* Meter */
 .scvx-st-meter { block-size: 8px; border-radius: var(--scvx-radius-pill); background: var(--scvx-border); overflow: hidden; }
-.scvx-st-meter__bar { display: block; block-size: 100%; border-radius: inherit; background: var(--scvx-gradient); transition: inline-size .4s var(--scvx-ease); }
+.scvx-st-meter__bar { display: block; block-size: 100%; border-radius: inherit; background: var(--scvx-primary); transition: inline-size .4s var(--scvx-ease); }
 .scvx-st-meter--warn .scvx-st-meter__bar { background: var(--scvx-warning); }
 .scvx-st-meter--danger .scvx-st-meter__bar { background: var(--scvx-danger); }
 

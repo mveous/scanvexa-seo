@@ -8,6 +8,7 @@
 
 namespace Scvx\Modules\Readability;
 
+use Scvx\Admin\Assets;
 use Scvx\Core\Registrable;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -72,7 +73,8 @@ final class ReadabilityModule implements Registrable {
 		$js  = (int) @filemtime( $dir . 'readability.js' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		$css = (int) @filemtime( $dir . 'readability.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 
-		wp_enqueue_style( 'scvx-readability', $url . 'readability.css', array(), (string) ( $css ? $css : SCVX_VERSION ) );
+		Assets::enqueue_palette();
+		wp_enqueue_style( 'scvx-readability', $url . 'readability.css', array( Assets::PALETTE ), (string) ( $css ? $css : SCVX_VERSION ) );
 		// The React bundle registers both plugins (SEO + Readability): load it
 		// instead of, never in addition to, the legacy readability script.
 		if ( \Scvx\SEO\Metadata\MetaboxManager::enqueue_react_bundle() ) {

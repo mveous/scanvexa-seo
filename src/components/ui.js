@@ -118,6 +118,15 @@ export function Card( { title, description, actions, children, className, cta = 
 	);
 }
 
+export function Disclosure( { title, children, defaultOpen = false, className, id } ) {
+	return (
+		<details id={ id } className={ cx( 'scvx-disclosure', className ) } open={ defaultOpen || undefined }>
+			<summary>{ title }</summary>
+			<div className="scvx-disclosure__body">{ children }</div>
+		</details>
+	);
+}
+
 export function Grid( { children, className } ) {
 	return <div className={ cx( 'scvx-grid scvx-grid--cards', className ) }>{ children }</div>;
 }
@@ -139,16 +148,16 @@ export function Stat( { label, value, hint, tone, icon } ) {
 
 /**
  * Button. primary = brand, default = outlined, danger = destructive, `ghost` = quiet,
- * `loading` shows a busy state and blocks double clicks, `large` = 44px touch target.
+ * `loading` shows a busy state and blocks double clicks.
  */
-export function Button( { primary = false, danger = false, ghost = false, large = false, loading = false, className, children, ...props } ) {
+export function Button( { primary = false, danger = false, ghost = false, loading = false, className, children, ...props } ) {
 	return (
 		<WpButton
 			variant={ primary ? 'primary' : 'secondary' }
 			isDestructive={ danger }
 			isBusy={ loading || undefined }
 			aria-disabled={ loading || undefined }
-			className={ cx( 'scvx-btn', ghost && 'scvx-btn--ghost', large && 'scvx-btn--lg', loading && 'is-loading', className ) }
+			className={ cx( 'scvx-btn', ghost && 'scvx-btn--ghost', loading && 'is-loading', className ) }
 			{ ...props }
 			onClick={ loading ? undefined : props.onClick }
 		>

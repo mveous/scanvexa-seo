@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
 import { Icon } from '../../../components/icons';
-import { Badge, ErrorBox, Loading } from '../../../components/ui';
+import { Badge, Disclosure, ErrorBox, Loading } from '../../../components/ui';
 import { Link, adminUrl } from '../../../app/router';
 import { Meter } from '../parts';
 import { Panel } from '../yoast/panel';
@@ -74,7 +74,7 @@ export default function Tasks() {
 			) }
 
 			{ closed.length > 0 && (
-				<Panel title={ sprintf( /* translators: %d: number of completed tasks */ __( 'Completed (%d)', 'scanvexa-seo' ), closed.length ) }>
+				<Disclosure title={ sprintf( /* translators: %d: number of completed tasks */ __( 'Completed (%d)', 'scanvexa-seo' ), closed.length ) }>
 					<ul className="scvx-gp-tasks">
 						{ closed.map( ( task ) => (
 							<li key={ task.id } className="scvx-gp-task is-done">
@@ -87,7 +87,7 @@ export default function Tasks() {
 							</li>
 						) ) }
 					</ul>
-				</Panel>
+				</Disclosure>
 			) }
 		</>
 	);

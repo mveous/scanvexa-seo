@@ -15,6 +15,7 @@ import {
 	Card,
 	ConfirmButton,
 	DataTable,
+	Disclosure,
 	Empty,
 	ErrorBox,
 	Grid,
@@ -222,7 +223,7 @@ function Settings( { onSaved } ) {
 	};
 
 	return (
-		<Card title={ __( 'Link Health settings', 'scanvexa-seo' ) } className="scvx-lh-settings">
+		<Card className="scvx-lh-settings">
 			<div className="scvx-lh-callout" role="note">
 				<Icon name="shield" size={ 20 } />
 				<p>
@@ -372,6 +373,7 @@ export default function Links( { config } ) {
 	const focusSettings = () => {
 		const root = document.getElementById( 'scvx-lh-settings' );
 		if ( root ) {
+			root.open = true;
 			root.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 			const input = root.querySelector( 'input' );
 			if ( input ) {
@@ -391,33 +393,10 @@ export default function Links( { config } ) {
 							<p className="scvx-field__help">{ __( 'Find broken and redirected links in your published content, then fix them in a click. Nothing runs until you turn it on.', 'scanvexa-seo' ) }</p>
 						</div>
 					</div>
-					<Button primary large onClick={ focusSettings }>{ __( 'Go to the settings', 'scanvexa-seo' ) }</Button>
+					<Button primary onClick={ focusSettings }>{ __( 'Go to the settings', 'scanvexa-seo' ) }</Button>
 				</Card>
 			) }
 			{ error && <ErrorBox message={ error } onRetry={ reload } /> }
-			{ stats && (
-				<Grid>
-					<Stat icon="link" label={ __( 'Links tracked', 'scanvexa-seo' ) } value={ num( stats.total ) } hint={ __( 'In published content', 'scanvexa-seo' ) } />
-					<Stat
-						icon="alert"
-						label={ __( 'Broken', 'scanvexa-seo' ) }
-						value={ num( problems ) }
-						hint={ __( 'Failed at least twice in a row', 'scanvexa-seo' ) }
-						tone={ problems > 0 ? 'poor' : 'good' }
-					/>
-					<Stat icon="redirect" label={ __( 'Redirected', 'scanvexa-seo' ) } value={ num( by.redirect ) } hint={ __( 'Point to a different final URL', 'scanvexa-seo' ) } tone={ by.redirect > 0 ? 'ok' : undefined } />
-					<Stat
-						icon="clock"
-						label={ __( 'Last check', 'scanvexa-seo' ) }
-						value={ ago( stats.last_checked ) }
-						hint={
-							by.unchecked > 0
-								? sprintf( /* translators: %s: number of links */ __( '%s waiting to be checked', 'scanvexa-seo' ), num( by.unchecked ) )
-								: __( 'Nothing waiting', 'scanvexa-seo' )
-						}
-					/>
-				</Grid>
-			) }
 
 			<Card title={ __( 'Links in your content', 'scanvexa-seo' ) } className="scvx-lh-listcard">
 				<div className="scvx-lh-toolbar">
@@ -506,9 +485,34 @@ export default function Links( { config } ) {
 				</div>
 			) }
 
-			<div id="scvx-lh-settings">
+			<Disclosure id="scvx-lh-settings" title={ __( 'Link Health settings', 'scanvexa-seo' ) }>
 				<Settings onSaved={ reload } />
-			</div>
+			</Disclosure>
+			{ stats && (
+				<Disclosure title={ __( 'Link check summary', 'scanvexa-seo' ) }>
+					<Grid>
+						<Stat icon="link" label={ __( 'Links tracked', 'scanvexa-seo' ) } value={ num( stats.total ) } hint={ __( 'In published content', 'scanvexa-seo' ) } />
+						<Stat
+							icon="alert"
+							label={ __( 'Broken', 'scanvexa-seo' ) }
+							value={ num( problems ) }
+							hint={ __( 'Failed at least twice in a row', 'scanvexa-seo' ) }
+							tone={ problems > 0 ? 'poor' : 'good' }
+						/>
+						<Stat icon="redirect" label={ __( 'Redirected', 'scanvexa-seo' ) } value={ num( by.redirect ) } hint={ __( 'Point to a different final URL', 'scanvexa-seo' ) } tone={ by.redirect > 0 ? 'ok' : undefined } />
+						<Stat
+							icon="clock"
+							label={ __( 'Last check', 'scanvexa-seo' ) }
+							value={ ago( stats.last_checked ) }
+							hint={
+								by.unchecked > 0
+									? sprintf( /* translators: %s: number of links */ __( '%s waiting to be checked', 'scanvexa-seo' ), num( by.unchecked ) )
+									: __( 'Nothing waiting', 'scanvexa-seo' )
+							}
+						/>
+					</Grid>
+				</Disclosure>
+			) }
 		</div>
 	);
 }

@@ -314,7 +314,7 @@ final class OnboardingModule implements Registrable {
 					<p id="scvx-wiz-scan-text" aria-live="polite"></p>
 					<div id="scvx-wiz-summary" hidden>
 						<p class="scvx-wizard__score"><span id="scvx-wiz-score">0</span><small>/100</small></p>
-						<a class="scvx-button scvx-button--primary scvx-button--large" id="scvx-wiz-dashboard" href="<?php echo esc_url( $dashboard ); ?>"><?php esc_html_e( 'Go to dashboard', 'scanvexa-seo' ); ?></a>
+						<a class="scvx-button scvx-button--primary" id="scvx-wiz-dashboard" href="<?php echo esc_url( $dashboard ); ?>"><?php esc_html_e( 'Go to dashboard', 'scanvexa-seo' ); ?></a>
 					</div>
 				</section>
 

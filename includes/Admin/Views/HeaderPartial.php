@@ -50,8 +50,7 @@ final class HeaderPartial implements View {
 			<header class="scvx-topbar">
 				<a class="scvx-topbar__brand" href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::DASHBOARD_SLUG ) ); ?>">
 					<svg class="scvx-brandmark" width="32" height="32" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-						<defs><linearGradient id="scvx-bm-php" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse"><stop stop-color="#4f46e5" /><stop offset="1" stop-color="#8b5cf6" /></linearGradient></defs>
-						<rect width="32" height="32" rx="9" fill="url(#scvx-bm-php)" />
+						<rect width="32" height="32" rx="9" fill="var(--scvx-primary)" />
 						<path d="M17.5 6.5L10 17.5h5.5l-1 8L22 14.5h-5.5z" fill="#fff" />
 					</svg>
 					<span class="scvx-topbar__title">

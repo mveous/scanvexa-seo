@@ -91,7 +91,7 @@ final class GoogleTab implements View {
 		<h3><?php esc_html_e( 'Google connection', 'scanvexa-seo' ); ?></h3>
 		<?php if ( $broker && ! $connected ) : ?>
 			<p>
-				<a class="scvx-button scvx-button--primary scvx-button--large" href="<?php echo esc_url( $this->connection->broker_connect_url() ); ?>">
+				<a class="scvx-button scvx-button--primary" href="<?php echo esc_url( $this->connection->broker_connect_url() ); ?>">
 					<span class="dashicons dashicons-google" aria-hidden="true"></span>
 					<?php esc_html_e( 'Sign in with Google', 'scanvexa-seo' ); ?>
 				</a>
@@ -152,7 +152,7 @@ final class GoogleTab implements View {
 				<?php if ( $broker ) : ?>
 					<?php // Signed out: the Sign in with Google button above is the primary action. ?>
 				<?php elseif ( $this->connection && Credentials::has_oauth_client() ) : ?>
-					<a class="scvx-button scvx-button--primary scvx-button--large" href="<?php echo esc_url( $this->connection->connect_url() ); ?>">
+					<a class="scvx-button scvx-button--primary" href="<?php echo esc_url( $this->connection->connect_url() ); ?>">
 						<span class="dashicons dashicons-google" aria-hidden="true"></span>
 						<?php esc_html_e( 'Connect with Google', 'scanvexa-seo' ); ?>
 					</a>

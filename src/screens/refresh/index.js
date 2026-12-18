@@ -15,6 +15,7 @@ import {
 	Card,
 	Chip,
 	DataTable,
+	Disclosure,
 	Empty,
 	ErrorBox,
 	Grid,
@@ -292,10 +293,10 @@ export default function Refresh( { config } ) {
 		<div className="scvx-decay">
 			<Card
 				title={ __( 'Content Refresh', 'scanvexa-seo' ) }
-				description={ __( 'Finds posts and pages that are going stale or losing search traffic, ranked by how urgently they need a refresh. Each score comes with the reasons behind it.', 'scanvexa-seo' ) }
+				description={ __( 'Find older content that may need an update.', 'scanvexa-seo' ) }
 			>
 				<div className="scvx-decay__recalc">
-					<Button primary large loading={ running } disabled={ running } onClick={ () => drive( true ) }>
+					<Button primary loading={ running } disabled={ running } onClick={ () => drive( true ) }>
 						<Icon name="refresh" size={ 16 } />
 						{ running ? __( 'Recalculating…', 'scanvexa-seo' ) : __( 'Recalculate now', 'scanvexa-seo' ) }
 					</Button>
@@ -321,12 +322,6 @@ export default function Refresh( { config } ) {
 
 			{ data && (
 				<>
-					<Grid>
-						<Stat icon="alert" label={ __( 'High risk', 'scanvexa-seo' ) } value={ num( data.counts.high ) } hint={ __( 'Score 60 or more', 'scanvexa-seo' ) } tone={ data.counts.high ? 'poor' : 'good' } />
-						<Stat icon="bolt" label={ __( 'Medium risk', 'scanvexa-seo' ) } value={ num( data.counts.medium ) } hint={ __( 'Score 35 to 59', 'scanvexa-seo' ) } tone={ data.counts.medium ? 'ok' : 'good' } />
-						<Stat icon="trend" label={ __( 'Declining in search', 'scanvexa-seo' ) } value={ num( data.declining ) } hint={ __( 'Clicks or impressions are down', 'scanvexa-seo' ) } tone={ data.declining ? 'poor' : undefined } />
-						<Stat icon="eye" label={ __( 'Snoozed or dismissed', 'scanvexa-seo' ) } value={ num( data.hidden ) } hint={ __( 'Hidden from the main list', 'scanvexa-seo' ) } />
-					</Grid>
 
 					<Card>
 						<div className="scvx-decay__toolbar">
@@ -380,6 +375,14 @@ export default function Refresh( { config } ) {
 						/>
 						<Pagination page={ page } total={ data.total } perPage={ data.per_page } onChange={ ( p ) => navigate( { paged: p } ) } />
 					</Card>
+					<Disclosure title={ __( 'Refresh summary', 'scanvexa-seo' ) }>
+						<Grid>
+							<Stat icon="alert" label={ __( 'High risk', 'scanvexa-seo' ) } value={ num( data.counts.high ) } hint={ __( 'Score 60 or more', 'scanvexa-seo' ) } tone={ data.counts.high ? 'poor' : 'good' } />
+							<Stat icon="bolt" label={ __( 'Medium risk', 'scanvexa-seo' ) } value={ num( data.counts.medium ) } hint={ __( 'Score 35 to 59', 'scanvexa-seo' ) } tone={ data.counts.medium ? 'ok' : 'good' } />
+							<Stat icon="trend" label={ __( 'Declining in search', 'scanvexa-seo' ) } value={ num( data.declining ) } hint={ __( 'Clicks or impressions are down', 'scanvexa-seo' ) } tone={ data.declining ? 'poor' : undefined } />
+							<Stat icon="eye" label={ __( 'Snoozed or dismissed', 'scanvexa-seo' ) } value={ num( data.hidden ) } hint={ __( 'Hidden from the main list', 'scanvexa-seo' ) } />
+						</Grid>
+					</Disclosure>
 				</>
 			) }
 		</div>

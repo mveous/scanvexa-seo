@@ -11,97 +11,42 @@ import { SignInOrSetup, useGoogleStart } from '../google/GoogleSignInButton';
 
 const n = ( value ) => new Intl.NumberFormat( ( window.scvxApp && window.scvxApp.locale || 'en' ).replace( '_', '-' ) ).format( value );
 
-export function ProblemsCard( { bySeverity, issuesUrl, scanned } ) {
-	const levels = [
-		[ 'high', __( 'High', 'scanvexa-seo' ) ],
-		[ 'medium', __( 'Medium', 'scanvexa-seo' ) ],
-		[ 'low', __( 'Low', 'scanvexa-seo' ) ],
-	];
-	const total = levels.reduce( ( sum, [ level ] ) => sum + ( bySeverity[ level ] || 0 ), 0 );
-	const title = __( 'Problems found', 'scanvexa-seo' );
-
-	if ( ! scanned ) {
-		return (
-			<Card title={ title } className="scvx-dash__span-4">
-				<Empty icon="search" title={ __( 'Nothing checked yet', 'scanvexa-seo' ) }>
-					{ __( 'Problems appear here after your first scan, sorted by how much they matter.', 'scanvexa-seo' ) }
-				</Empty>
-			</Card>
-		);
-	}
-
+export function NextFix( { bySeverity, total, issuesUrl, primary } ) {
 	if ( total === 0 ) {
-		return (
-			<Card title={ title } className="scvx-dash__span-4">
-				<Empty icon="check" title={ __( 'No open problems', 'scanvexa-seo' ) }>
-					{ __( 'Your last scan found nothing to fix. Run another scan after you change your content.', 'scanvexa-seo' ) }
-				</Empty>
-			</Card>
-		);
+		return <p className="scvx-dash__no-issues"><DashIcon name="check" size={ 18 } />{ __( 'No open SEO issues', 'scanvexa-seo' ) }</p>;
 	}
 
 	// The single most useful thing to do next, based on the real counts.
 	let first;
 	if ( bySeverity.high > 0 ) {
 		first = {
-			text: sprintf(
-				/* translators: %d: number of high-priority issues */
-				_n(
-					'Fix %d high-priority issue first. It has the biggest effect on how your pages appear in search.',
-					'Fix %d high-priority issues first. They have the biggest effect on how your pages appear in search.',
-					bySeverity.high,
-					'scanvexa-seo'
-				),
-				bySeverity.high
-			),
 			/* translators: %d: number of high-priority issues */
 			button: sprintf( _n( 'Fix %d high-priority issue', 'Fix %d high-priority issues', bySeverity.high, 'scanvexa-seo' ), bySeverity.high ),
 			href: issuesUrl( { severity: 'high' } ),
-			tone: 'high',
 		};
 	} else if ( bySeverity.medium > 0 ) {
 		first = {
-			text: __( 'No high-priority problems. Work through the medium ones next; most take a minute each.', 'scanvexa-seo' ),
 			/* translators: %d: number of medium-priority issues */
 			button: sprintf( _n( 'Review %d medium issue', 'Review %d medium issues', bySeverity.medium, 'scanvexa-seo' ), bySeverity.medium ),
 			href: issuesUrl( { severity: 'medium' } ),
-			tone: 'medium',
 		};
 	} else {
 		first = {
-			text: __( 'Only low-priority suggestions are left. Pick them up when you have time.', 'scanvexa-seo' ),
 			/* translators: %d: number of low-priority issues */
 			button: sprintf( _n( 'Review %d suggestion', 'Review %d suggestions', bySeverity.low, 'scanvexa-seo' ), bySeverity.low ),
 			href: issuesUrl( { severity: 'low' } ),
-			tone: 'low',
 		};
 	}
 
 	return (
-		<Card
-			title={ title }
-			className="scvx-dash__span-4 scvx-dash__problems"
-			/* translators: %s: total number of open issues */
-			actions={ <span className="scvx-count-pill">{ sprintf( __( '%s total', 'scanvexa-seo' ), n( total ) ) }</span> }
-		>
-			<div className="scvx-severity-row">
-				{ levels.map( ( [ level, label ] ) => (
-					<a key={ level } className={ `scvx-severity scvx-severity--${ level }` } href={ issuesUrl( { severity: level } ) }>
-						<span className="scvx-severity__count">{ n( bySeverity[ level ] || 0 ) }</span>
-						<span className="scvx-severity__label">{ label }</span>
-					</a>
-				) ) }
-			</div>
-			<div className={ `scvx-dash__first scvx-dash__first--${ first.tone }` }>
-				<span className="scvx-dash__first-label"><DashIcon name="alert" size={ 14 } />{ __( 'Recommended first step', 'scanvexa-seo' ) }</span>
-				<p>{ first.text }</p>
-			</div>
+		<div className="scvx-dash__next-fix">
+			<h2 className="scvx-dash__score-title">{ __( 'What to fix next', 'scanvexa-seo' ) }</h2>
 			<div className="scvx-dash__problems-actions">
-				<a className="scvx-button scvx-button--primary" href={ first.href }>{ first.button }</a>
+				<a className={ `scvx-button scvx-button--${ primary ? 'primary' : 'secondary' }` } href={ first.href }>{ first.button }</a>
 				{ /* translators: %s: total number of open issues */ }
 				<a className="scvx-link" href={ issuesUrl() }>{ sprintf( _n( 'View %s issue', 'View all %s issues', total, 'scanvexa-seo' ), n( total ) ) }</a>
 			</div>
-		</Card>
+		</div>
 	);
 }
 

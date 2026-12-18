@@ -64,11 +64,8 @@ final class Menu implements Registrable {
 			80
 		);
 
-		// One menu item only. Every other screen is reached from the in-app navigation
-		// (the React top bar), so the WordPress sidebar stays uncluttered. The screens are
-		// still real admin pages, registered under a hidden parent so their URLs
-		// (admin.php?page=...) work and WordPress checks the right capability.
-		// The sidebar shows exactly two entries: Dashboard and Settings.
+		// Keep the core workflow in the WordPress sidebar. Tool screens are registered
+		// under a hidden parent so WordPress still checks their individual capabilities.
 		add_submenu_page(
 			self::DASHBOARD_SLUG,
 			__( 'Dashboard', 'scanvexa-seo' ),
@@ -78,11 +75,10 @@ final class Menu implements Registrable {
 			array( $this, 'render_dashboard' )
 		);
 
-		// Same entries, same order and same names as the in-app top bar.
 		add_submenu_page(
 			self::DASHBOARD_SLUG,
-			__( 'Site audit', 'scanvexa-seo' ),
-			__( 'Site audit', 'scanvexa-seo' ),
+			__( 'SEO issues', 'scanvexa-seo' ),
+			__( 'SEO issues', 'scanvexa-seo' ),
 			$capability,
 			self::AUDIT_URL
 		);

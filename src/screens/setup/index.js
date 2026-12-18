@@ -345,7 +345,7 @@ function Wizard( { init } ) {
 								<p className="scvx-wizard__lead">{ __( 'The scan reads your published pages on this server and builds your health score. It can take a few minutes on large sites, so keep this page open.', 'scanvexa-seo' ) }</p>
 							) }
 							{ ! scan.done && (
-								<p><Button primary large onClick={ runScan } disabled={ scan.running } loading={ scan.running }>{ __( 'Start scan', 'scanvexa-seo' ) }</Button></p>
+								<p><Button primary onClick={ runScan } disabled={ scan.running } loading={ scan.running }>{ __( 'Start scan', 'scanvexa-seo' ) }</Button></p>
 							) }
 							{ ( scan.running || scan.done ) && (
 								<div
@@ -362,7 +362,7 @@ function Wizard( { init } ) {
 							<p className="scvx-wizard__status" role="status" aria-live="polite">{ scan.text }</p>
 							{ scan.done && (
 								<p>
-									<a className="components-button is-primary scvx-btn scvx-btn--lg" href={ init.dashboardUrl }>{ __( 'Go to dashboard', 'scanvexa-seo' ) }</a>
+									<a className="components-button is-primary scvx-btn" href={ init.dashboardUrl }>{ __( 'Go to dashboard', 'scanvexa-seo' ) }</a>
 								</p>
 							) }
 						</section>
@@ -373,7 +373,7 @@ function Wizard( { init } ) {
 						<span className="scvx-wizard__spacer" />
 						{ step === 3 && <Button onClick={ () => go( true ) } disabled={ saving }>{ __( 'Skip this step', 'scanvexa-seo' ) }</Button> }
 						{ step < TOTAL && (
-							<Button primary large type="submit" loading={ saving } disabled={ saving }>
+							<Button primary type="submit" loading={ saving } disabled={ saving }>
 								{ saving ? __( 'Saving…', 'scanvexa-seo' ) : __( 'Continue', 'scanvexa-seo' ) }
 							</Button>
 						) }

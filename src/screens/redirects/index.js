@@ -15,6 +15,7 @@ import {
 	Card,
 	ConfirmButton,
 	DataTable,
+	Disclosure,
 	Empty,
 	ErrorBox,
 	Grid,
@@ -640,24 +641,6 @@ export default function Redirects( { config } ) {
 	return (
 		<div className="scvx-redirects">
 			{ overview.error && <ErrorBox message={ overview.error } onRetry={ overview.reload } /> }
-			{ stats && (
-				<Grid>
-					<Stat
-						icon="redirect"
-						label={ __( 'Active redirects', 'scanvexa-seo' ) }
-						value={ num( stats.active ) }
-						hint={ sprintf( /* translators: %s: total rules */ __( '%s rules in total', 'scanvexa-seo' ), num( stats.rules ) ) }
-					/>
-					<Stat icon="bolt" label={ __( 'Redirects served', 'scanvexa-seo' ) } value={ num( stats.hits ) } hint={ __( 'Visitors sent to a new URL', 'scanvexa-seo' ) } />
-					<Stat
-						icon="alert"
-						label={ __( 'Broken URLs to review', 'scanvexa-seo' ) }
-						value={ num( stats.open_404 ) }
-						hint={ sprintf( /* translators: %s: visits */ __( '%s visits landed on them', 'scanvexa-seo' ), num( stats.hits_404 ) ) }
-						tone={ stats.open_404 > 0 ? 'poor' : 'good' }
-					/>
-				</Grid>
-			) }
 			<SubTabs
 				label={ __( 'Redirects sections', 'scanvexa-seo' ) }
 				tabs={ tabs }
@@ -667,6 +650,26 @@ export default function Redirects( { config } ) {
 			{ tab === 'rules' && <RulesTab onChange={ overview.reload } /> }
 			{ tab === 'log' && <LogTab onChange={ overview.reload } /> }
 			{ tab === 'options' && <OptionsTab /> }
+			{ stats && (
+				<Disclosure title={ __( 'Redirect statistics', 'scanvexa-seo' ) }>
+					<Grid>
+						<Stat
+							icon="redirect"
+							label={ __( 'Active redirects', 'scanvexa-seo' ) }
+							value={ num( stats.active ) }
+							hint={ sprintf( /* translators: %s: total rules */ __( '%s rules in total', 'scanvexa-seo' ), num( stats.rules ) ) }
+						/>
+						<Stat icon="bolt" label={ __( 'Redirects served', 'scanvexa-seo' ) } value={ num( stats.hits ) } hint={ __( 'Visitors sent to a new URL', 'scanvexa-seo' ) } />
+						<Stat
+							icon="alert"
+							label={ __( 'Broken URLs to review', 'scanvexa-seo' ) }
+							value={ num( stats.open_404 ) }
+							hint={ sprintf( /* translators: %s: visits */ __( '%s visits landed on them', 'scanvexa-seo' ), num( stats.hits_404 ) ) }
+							tone={ stats.open_404 > 0 ? 'poor' : 'good' }
+						/>
+					</Grid>
+				</Disclosure>
+			) }
 		</div>
 	);
 }

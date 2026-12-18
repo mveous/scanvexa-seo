@@ -3,7 +3,7 @@ import { useState, useEffect } from '@wordpress/element';
 import { useSelect } from '@wordpress/data';
 import { useEntityProp } from '@wordpress/core-data';
 import apiFetch from '@wordpress/api-fetch';
-import { PluginDocumentSettingPanel } from '@wordpress/editor';
+import { PluginDocumentSettingPanel, PluginSidebar } from '@wordpress/editor';
 import {
 	Button,
 	PanelBody,
@@ -108,28 +108,10 @@ export default function Panel() {
 		);
 	}
 
-	return (
-		<PluginDocumentSettingPanel
-			name="scanvexa-seo-panel"
-			title={ __( 'Scanvexa SEO — AI Website Analyzer', 'scanvexa-seo' ) }
-			className="scvx-editor-panel"
-		>
-			{ features.seoAnalysis !== false && (
-				<ScoreRing
-					analysis={ analysis }
-					loading={ analyzing }
-					error={ analysisError }
-					onRetry={ runAnalysis }
-				/>
-			) }
-
-			<PanelBody
-				title={ __( 'Snippet and keyword', 'scanvexa-seo' ) }
-				initialOpen={ true }
-				className="scvx-section"
-			>
-				<Snippet title={ title } description={ description } />
-
+	const panelTitle = __( 'Scanvexa SEO', 'scanvexa-seo' );
+	const fields = (
+		<>
+			<div className="scvx-meta-fields">
 				<TextControl
 					label={ __( 'SEO Title', 'scanvexa-seo' ) }
 					value={ title }
@@ -143,14 +125,10 @@ export default function Panel() {
 					extra={ 20 }
 					label={ __( 'SEO title length', 'scanvexa-seo' ) }
 				/>
-				<GenerateButton
-					label={ __( 'Generate with AI', 'scanvexa-seo' ) }
-					requestData={ { feature: 'title', post_id: postId } }
-					onResult={ ( result ) => updateMeta( 'title', result ) }
-				/>
 
 				<TextareaControl
 					label={ __( 'Meta Description', 'scanvexa-seo' ) }
+					rows={ 3 }
 					value={ description }
 					onChange={ ( value ) => updateMeta( 'description', value ) }
 				/>
@@ -161,15 +139,29 @@ export default function Panel() {
 					extra={ 40 }
 					label={ __( 'Meta description length', 'scanvexa-seo' ) }
 				/>
+			</div>
+
+			<PanelBody title={ __( 'Search preview', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
+				<Snippet title={ title } description={ description } />
+			</PanelBody>
+
+			<PanelBody title={ __( 'AI suggestions', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
 				<GenerateButton
-					label={ __( 'Generate with AI', 'scanvexa-seo' ) }
+					label={ __( 'Generate SEO title', 'scanvexa-seo' ) }
+					requestData={ { feature: 'title', post_id: postId } }
+					onResult={ ( result ) => updateMeta( 'title', result ) }
+				/>
+				<GenerateButton
+					label={ __( 'Generate meta description', 'scanvexa-seo' ) }
 					requestData={ {
 						feature: 'meta_description',
 						post_id: postId,
 					} }
 					onResult={ ( result ) => updateMeta( 'description', result ) }
 				/>
+			</PanelBody>
 
+			<PanelBody title={ __( 'Focus keyword', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
 				<TextControl
 					label={ __( 'Focus Keyword', 'scanvexa-seo' ) }
 					value={ keyword }
@@ -250,15 +242,32 @@ export default function Panel() {
 			<PanelBody
 				title={
 					checks.length
-						? __( 'Checks', 'scanvexa-seo' ) + ' (' + checks.length + ')'
-						: __( 'Checks', 'scanvexa-seo' )
+						? __( 'SEO score and checks', 'scanvexa-seo' ) + ' (' + checks.length + ')'
+						: __( 'SEO score and checks', 'scanvexa-seo' )
 				}
-				initialOpen={ true }
+				initialOpen={ false }
 				className="scvx-section"
 			>
+				<ScoreRing
+					analysis={ analysis }
+					loading={ analyzing }
+					error={ analysisError }
+					onRetry={ runAnalysis }
+				/>
 				{ checksBody }
 			</PanelBody>
 			) }
-		</PluginDocumentSettingPanel>
+		</>
+	);
+
+	return (
+		<>
+			<PluginSidebar name="seo-sidebar" title={ panelTitle } className="scvx-editor-panel scvx-editor-sidebar">
+				{ fields }
+			</PluginSidebar>
+			<PluginDocumentSettingPanel name="scanvexa-seo-panel" title={ panelTitle } className="scvx-editor-panel">
+				{ fields }
+			</PluginDocumentSettingPanel>
+		</>
 	);
 }

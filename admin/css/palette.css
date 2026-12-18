@@ -1,0 +1,50 @@
+/* Shared by the Scanvexa admin screens and post editor. */
+:root {
+	/* Deep teal for primary actions, links, and selection. */
+	--scvx-primary: #19594e;
+	--scvx-primary-dark: #12463d;
+	--scvx-primary-ink: #143b32;
+	--scvx-primary-soft: #e2f0e8;
+	--scvx-primary-rgb: 25, 89, 78;
+
+	/* Neutrals. Muted text is >= 4.5:1 on white and on --scvx-bg. */
+	--scvx-ink: #202d28;
+	--scvx-muted: #4b5c50;
+	--scvx-border: #e7ddc8;
+	--scvx-border-strong: #bfb293;
+	--scvx-bg: #f7f2e7;
+	--scvx-surface: #faf7ee;
+	--scvx-card: #ffffff;
+
+	/* Semantic tones: base (icons/numbers), -soft (background), -ink (strong text on soft). */
+	--scvx-success: #3e6b54;
+	--scvx-success-soft: #edf3ef;
+	--scvx-success-ink: #315340;
+	--scvx-warning: #8a6134;
+	--scvx-warning-soft: #f7f1e8;
+	--scvx-warning-ink: #674721;
+	--scvx-danger: #a04d47;
+	--scvx-danger-soft: #f8efed;
+	--scvx-danger-ink: #803932;
+	--scvx-info: #456681;
+	--scvx-info-soft: #edf2f6;
+	--scvx-info-ink: #34526a;
+
+	--scvx-ring: 0 0 0 3px rgba(var(--scvx-primary-rgb), 28%);
+}
+
+/* Keep WordPress component colors local to Scanvexa controls. */
+.scvx-wrap,
+.scvx-page,
+.scvx-editor-panel,
+.scvx-rd-panel {
+	--wp-admin-theme-color: var(--scvx-primary);
+	--wp-admin-theme-color--rgb: var(--scvx-primary-rgb);
+	--wp-admin-theme-color-darker-10: var(--scvx-primary-dark);
+	--wp-admin-theme-color-darker-20: var(--scvx-primary-ink);
+	--wp-components-color-accent: var(--scvx-primary);
+	--wp-components-color-accent-darker-10: var(--scvx-primary-dark);
+	--wp-components-color-accent-darker-20: var(--scvx-primary-ink);
+	--wp-components-color-foreground: var(--scvx-ink);
+	--wp-components-color-gray-600: var(--scvx-border-strong);
+}

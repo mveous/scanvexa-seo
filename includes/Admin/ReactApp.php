@@ -232,33 +232,31 @@ final class ReactApp implements Registrable {
 			return array( 'label' => $label, 'page' => $page, 'params' => (object) $params );
 		};
 
-		// Flat tabs, one per screen, in the same order as the WordPress submenu. Settings
-		// is a single tab: its own sidebar lists the settings pages, so the top bar
-		// does not repeat them. Extra Pro tools share one "More tools" menu.
+		// Keep the scan workflow visible and collect editing and maintenance tools together.
 		$premium = \Scvx\Core\Plugin::premium();
 		$nav     = array(
 			array_merge( $link( __( 'Dashboard', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG ), array( 'exact' => true, 'icon' => 'dashboard' ) ),
-			array_merge( $link( __( 'Site audit', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ), array( 'icon' => 'audit' ) ),
+			array_merge( $link( __( 'SEO issues', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ), array( 'icon' => 'audit' ) ),
 		);
+		$tools = array();
 		if ( $can( 'edit_seo_meta' ) ) {
-			$nav[] = array_merge( $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' ), array( 'icon' => 'edit' ) );
+			$tools[] = array_merge( $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' ), array( 'icon' => 'edit', 'match' => 'page' ) );
 		}
 		if ( $premium && $can( 'manage_redirects' ) ) {
-			$nav[] = array_merge( $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG ), array( 'icon' => 'redirect', 'match' => 'page' ) );
+			$tools[] = array_merge( $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG ), array( 'icon' => 'redirect', 'match' => 'page' ) );
 		}
 
-		$more = array();
 		if ( $premium && $can( 'view_dashboard' ) ) {
-			$more[] = $link( __( 'Content refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
+			$tools[] = $link( __( 'Content refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
 		}
 		if ( $premium && $can( 'manage_redirects' ) ) {
-			$more[] = $link( __( 'Link health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
+			$tools[] = $link( __( 'Link health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
 		}
 		if ( $premium && $can( 'use_ai_generation' ) ) {
-			$more[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
+			$tools[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
 		}
-		if ( $more ) {
-			$nav[] = array( 'label' => __( 'More tools', 'scanvexa-seo' ), 'icon' => 'plug', 'children' => $more );
+		if ( $tools ) {
+			$nav[] = array( 'label' => __( 'Tools', 'scanvexa-seo' ), 'icon' => 'admin-tools', 'children' => $tools );
 		}
 
 		if ( $can( 'manage_settings' ) ) {

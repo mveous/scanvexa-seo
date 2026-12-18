@@ -2,8 +2,10 @@
 
 Calm, spacious, crisp: think Linear / Stripe. System fonts, CSS only, inline SVG icons. No dark mode (wp-admin chrome is light, so a partial dark theme would look broken).
 
-## Tokens (admin/css/admin.css `:root`)
-- Brand: `--scvx-primary #4f46e5`, `--scvx-primary-dark`, `--scvx-primary-ink` (text on soft), `--scvx-primary-soft` (tint), `--scvx-violet`, `--scvx-gradient` (primary buttons, active pills, score ring).
+## Tokens
+
+Shared colors live in `admin/css/palette.css`. Admin layout tokens live in `admin/css/admin.css`.
+- Accent: deep teal (`--scvx-primary #19594e`) for primary actions and data marks. Use `--scvx-primary-dark` for hover and `--scvx-primary-ink` on `--scvx-primary-soft` for selected states.
 - Neutrals: `--scvx-ink`, `--scvx-muted` (AA on white), `--scvx-border`, `--scvx-border-strong` (inputs), `--scvx-bg` (canvas), `--scvx-surface` (soft panel / table head), `--scvx-card`.
 - Tones, each with base, `-soft`, `-ink`: success, warning, danger, info. Use `-soft` backgrounds with `-ink` text; base colour only for icons/big numbers.
 - Shape: `--scvx-radius` 14 (cards), `--scvx-radius-lg` 18 (hero, settings shell), `--scvx-radius-ctl` 10 (buttons, inputs), `--scvx-radius-sm` 8, `--scvx-radius-pill`.
@@ -13,7 +15,7 @@ Calm, spacious, crisp: think Linear / Stripe. System fonts, CSS only, inline SVG
 - Focus: `--scvx-ring` (box-shadow ring for inputs/pills); links/buttons use a 2px primary outline. Motion: `--scvx-dur` .15s, `--scvx-ease`; all animation is disabled under `prefers-reduced-motion`.
 
 ## Components (React: src/components/ui.js, icons.js)
-`Card` (`cta` for a tinted call-to-action), `Grid`, `Masonry`, `Stat` (`icon`, `tone` good/ok/poor), `Button` (`primary`, `danger`, `ghost`, `large`, `loading`), `ConfirmButton`, `TextField/TextArea/SelectField/Toggle/Checkbox`, `Notice` (info/success/warning/error), `Loading` (skeleton cards; `inline` for a spinner), `Skeleton`, `CardSkeleton`, `ErrorBox`, `Empty` (`icon`, `title`, children, `action`), `Badge` / `Chip` (tones ok, warn, danger, info, active, off), `SubTabs` (segmented control), `Pagination`, `DataTable`.
+`Card` (`cta` for a call-to-action), `Grid`, `Masonry`, `Stat` (`icon`, `tone` good/ok/poor), `Button` (`primary`, `danger`, `ghost`, `large`, `loading`), `ConfirmButton`, `TextField/TextArea/SelectField/Toggle/Checkbox`, `Notice` (info/success/warning/error), `Loading` (skeleton cards; `inline` for a spinner), `Skeleton`, `CardSkeleton`, `ErrorBox`, `Empty` (`icon`, `title`, children, `action`), `Badge` / `Chip` (tones ok, warn, danger, info, active, off), `SubTabs` (segmented control), `Pagination`, `DataTable`.
 Icons: `<Icon name="audit" />` or `AuditIcon`; `<DashIcon name="admin-links" />` maps a Dashicon name to an icon (falls back to the dashicon font). Names: dashboard audit search link refresh sparkles wand redirect settings shield globe chart trend check alert info arrow external plus x trash edit download upload key lock mail store pin clock language plug eye bolt chevron file list code share bulb cart layers help. Icons use `currentColor`; size 16 inline with text, 18-20 in nav, 28 in empty states.
 Classes: `.scvx-hero`, `.scvx-score-ring` (`--score`), `.scvx-mini-stat`, `.scvx-severity`, `.scvx-steps`, `.scvx-progress > .scvx-progress__bar` (set width inline, dynamic only), `.scvx-toolbar`, `.scvx-pill`, `.scvx-table-wrap`, `.scvx-card--link` (clickable card, the only one that lifts on hover).
 

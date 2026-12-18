@@ -375,7 +375,11 @@ export default function Issues( { config } ) {
 	const filtered = severity || category || search || status !== 'open';
 
 	const setFilter = ( key, value ) => navigate( { [ key ]: key === 'status' && value === 'open' ? '' : value, paged: '' } );
-	const clearAll = () => navigate( { status: '', severity: '', category: '', s: '', paged: '' } );
+	const clearAll = () => {
+		clearTimeout( timer.current );
+		setTerm( '' );
+		navigate( { status: '', severity: '', category: '', s: '', paged: '' } );
+	};
 	const onSearch = ( value ) => {
 		setTerm( value );
 		clearTimeout( timer.current );
@@ -414,72 +418,64 @@ export default function Issues( { config } ) {
 
 	return (
 		<div className="scvx-audit">
-			<div className="scvx-audit__head">
-				<div className="scvx-audit__intro">
-					<a href={ adminUrl( dashboardPage ) } className="scvx-audit__back">
-						<span aria-hidden="true">←</span> { __( 'Back to dashboard', 'scanvexa-seo' ) }
-					</a>
-					<h1 className="scvx-audit__title">{ __( 'Site audit', 'scanvexa-seo' ) }</h1>
-					<p className="scvx-audit__lead">{ intro }</p>
-				</div>
-				<div className="scvx-audit__chips" role="group" aria-label={ __( 'Filter by severity', 'scanvexa-seo' ) }>
-					{ chips.map( ( [ key, label, icon ] ) => (
-						<button
-							key={ key || 'all' }
-							type="button"
-							className={ `scvx-sev-chip scvx-sev-chip--${ key || 'all' }${ severity === key ? ' is-active' : '' }` }
-							aria-pressed={ severity === key }
-							onClick={ () => setFilter( 'severity', key ) }
-						>
-							{ icon && <DashIcon name={ icon } size={ 14 } /> }
-							{ label }
-						</button>
-					) ) }
-				</div>
-			</div>
-
-			<div className="scvx-card scvx-audit__toolbar">
-				<div className="scvx-segmented" role="group" aria-label={ __( 'Filter by status', 'scanvexa-seo' ) }>
-					{ Object.entries( statuses ).map( ( [ key, label ] ) => (
-						<button
-							key={ key }
-							type="button"
-							className={ `scvx-segmented__item${ status === key ? ' is-active' : '' }` }
-							aria-pressed={ status === key }
-							onClick={ () => setFilter( 'status', key ) }
-						>
-							{ byStatus && key !== 'all' ? `${ label } (${ n( byStatus[ key ] ) })` : label }
-						</button>
-					) ) }
-				</div>
-				<form
-					className="scvx-audit__filters"
-					role="search"
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						clearTimeout( timer.current );
-						navigate( { s: term.trim(), paged: '' } );
-					} }
-				>
-					<label className="screen-reader-text" htmlFor="scvx-audit-category">{ __( 'Category', 'scanvexa-seo' ) }</label>
-					<select id="scvx-audit-category" className="scvx-audit__select" value={ category } onChange={ ( event ) => setFilter( 'category', event.target.value ) }>
-						<option value="">{ __( 'All categories', 'scanvexa-seo' ) }</option>
-						{ Object.entries( categories ).map( ( [ key, label ] ) => <option key={ key } value={ key }>{ label }</option> ) }
-					</select>
-					<div className="scvx-audit__search">
-						<DashIcon name="search" size={ 16 } />
-						<input
-							type="search"
-							className="scvx-audit__search-input"
-							aria-label={ __( 'Filter by issue or page', 'scanvexa-seo' ) }
-							placeholder={ __( 'Filter by issue or page…', 'scanvexa-seo' ) }
-							value={ term }
-							onChange={ ( event ) => onSearch( event.target.value ) }
-						/>
+			<section className="scvx-card scvx-audit__overview">
+				<div className="scvx-audit__head">
+					<div className="scvx-audit__intro">
+						<h1 className="scvx-audit__title">{ __( 'SEO issues', 'scanvexa-seo' ) }</h1>
+						<p className="scvx-audit__lead">{ intro }</p>
 					</div>
-					{ filtered && <Button ghost onClick={ clearAll }>{ __( 'Reset', 'scanvexa-seo' ) }</Button> }
-				</form>
-			</div>
+					<div className="scvx-audit__chips" role="group" aria-label={ __( 'Filter by severity', 'scanvexa-seo' ) }>
+						{ chips.map( ( [ key, label, icon ] ) => (
+							<button
+								key={ key || 'all' }
+								type="button"
+								className={ `scvx-sev-chip scvx-sev-chip--${ key || 'all' }${ severity === key ? ' is-active' : '' }` }
+								aria-pressed={ severity === key }
+								onClick={ () => setFilter( 'severity', key ) }
+							>
+								{ icon && <DashIcon name={ icon } size={ 14 } /> }
+								{ label }
+							</button>
+						) ) }
+					</div>
+				</div>
+
+				<div className="scvx-audit__toolbar">
+					<form
+						className="scvx-audit__filters"
+						role="search"
+						onSubmit={ ( event ) => {
+							event.preventDefault();
+							clearTimeout( timer.current );
+							navigate( { s: term.trim(), paged: '' } );
+						} }
+					>
+						<div className="scvx-audit__search">
+							<DashIcon name="search" size={ 16 } />
+							<input
+								type="search"
+								className="scvx-audit__search-input"
+								aria-label={ __( 'Filter by issue or page', 'scanvexa-seo' ) }
+								placeholder={ __( 'Filter by issue or page…', 'scanvexa-seo' ) }
+								value={ term }
+								onChange={ ( event ) => onSearch( event.target.value ) }
+							/>
+						</div>
+						<label className="screen-reader-text" htmlFor="scvx-audit-status">{ __( 'Filter by status', 'scanvexa-seo' ) }</label>
+						<select id="scvx-audit-status" className="scvx-audit__select" value={ status } onChange={ ( event ) => setFilter( 'status', event.target.value ) }>
+							{ Object.entries( statuses ).map( ( [ key, label ] ) => (
+								<option key={ key } value={ key }>{ byStatus && key !== 'all' ? `${ label } (${ n( byStatus[ key ] ) })` : label }</option>
+							) ) }
+						</select>
+						<label className="screen-reader-text" htmlFor="scvx-audit-category">{ __( 'Category', 'scanvexa-seo' ) }</label>
+						<select id="scvx-audit-category" className="scvx-audit__select" value={ category } onChange={ ( event ) => setFilter( 'category', event.target.value ) }>
+							<option value="">{ __( 'All categories', 'scanvexa-seo' ) }</option>
+							{ Object.entries( categories ).map( ( [ key, label ] ) => <option key={ key } value={ key }>{ label }</option> ) }
+						</select>
+						{ filtered && <Button ghost onClick={ clearAll }>{ __( 'Reset', 'scanvexa-seo' ) }</Button> }
+					</form>
+				</div>
+			</section>
 
 			{ error && <ErrorBox message={ error } onRetry={ reload } /> }
 			{ loading && ! data && <ListSkeleton /> }

@@ -9,6 +9,7 @@
 
 namespace Scvx\SEO\Metadata;
 
+use Scvx\Admin\Assets;
 use Scvx\Core\Registrable;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -31,6 +32,7 @@ final class MetaboxManager implements Registrable {
 		add_action( 'add_meta_boxes', array( $this, 'add_classic_metabox' ) );
 		add_action( 'save_post', array( $this, 'save_classic_metabox' ) );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_assets' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_classic_styles' ) );
 	}
 
 	public function register_meta_fields(): void {
@@ -146,12 +148,28 @@ final class MetaboxManager implements Registrable {
 			$this->enqueue_legacy_script();
 		}
 
+		self::enqueue_editor_styles();
+	}
+
+	public function enqueue_classic_styles( string $hook ): void {
+		if ( 'post.php' !== $hook && 'post-new.php' !== $hook ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( $screen && ! $screen->is_block_editor() && in_array( $screen->post_type, $this->supported_post_types(), true ) ) {
+			self::enqueue_editor_styles();
+		}
+	}
+
+	private static function enqueue_editor_styles(): void {
+		Assets::enqueue_palette();
 		$editor_css_time = (int) @filemtime( SCVX_DIR . 'admin/css/editor.css' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
 
 		wp_enqueue_style(
 			'scanvexa-seo-editor',
 			SCVX_URL . 'admin/css/editor.css',
-			array(),
+			array( Assets::PALETTE ),
 			SCVX_VERSION . '.' . $editor_css_time
 		);
 	}

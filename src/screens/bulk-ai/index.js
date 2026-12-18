@@ -7,7 +7,7 @@ import { useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../api';
-import { navigate, useParams } from '../../app/router';
+import { adminUrl, navigate, useParams } from '../../app/router';
 import { Icon } from '../../components/icons';
 import { useToast } from '../../components/toasts';
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Loading, Notice, Pagination, SelectField, TextField, selectedLabel } from '../../components/ui';
@@ -275,12 +275,15 @@ export default function BulkAi( { config } ) {
 	return (
 		<div className="scvx-bulkai">
 			{ data && ! data.configured && (
-				<Notice status="error">{ __( 'No AI provider is configured yet. Add an API key under Settings, AI Providers before generating.', 'scanvexa-seo' ) }</Notice>
+				<Notice status="info">
+					{ __( 'Connect an AI provider to generate suggestions.', 'scanvexa-seo' ) }{ ' ' }
+					<a className="scvx-link" href={ adminUrl( config.pages?.settings || 'scanvexa-seo-settings', { tab: 'ai' } ) }>{ __( 'Open AI settings', 'scanvexa-seo' ) }</a>
+				</Notice>
 			) }
 
 			<Card
 				title={ __( 'Bulk AI titles and descriptions', 'scanvexa-seo' ) }
-				description={ __( 'Pick posts, generate suggestions, edit them if needed, and apply only the ones you approve. Nothing is saved until you click Apply.', 'scanvexa-seo' ) }
+				description={ __( 'Select posts, generate suggestions, then review and apply the ones you want.', 'scanvexa-seo' ) }
 			>
 				<form
 					className="scvx-bulkai__filters"

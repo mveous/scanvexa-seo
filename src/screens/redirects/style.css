@@ -92,7 +92,7 @@ tr:hover .scvx-rd-copy, .scvx-rd-copy:focus-visible { opacity: 1; }
 .scvx-rd-hits { display: inline-flex; flex-direction: column; gap: 4px; min-inline-size: 64px; }
 .scvx-rd-hits__n { font-variant-numeric: tabular-nums; font-weight: 600; }
 .scvx-rd-hits__bar { display: block; block-size: 4px; border-radius: var(--scvx-radius-pill); background: var(--scvx-surface); overflow: hidden; }
-.scvx-rd-hits__bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--scvx-gradient); }
+.scvx-rd-hits__bar > span { display: block; block-size: 100%; border-radius: inherit; background: var(--scvx-primary); }
 
 /* Status switch */
 .scvx-rd-switch {

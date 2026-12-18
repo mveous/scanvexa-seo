@@ -1,5 +1,5 @@
 /* Setup wizard. Tokens only; prefix .scvx-wizard. */
-.scvx-wizard { max-inline-size: 760px; margin: var(--scvx-sp-6) auto; }
+.scvx-wizard { margin-block: var(--scvx-sp-6); }
 .scvx-wizard__stepcount { margin: 0 0 var(--scvx-sp-3); text-align: center; font-weight: 650; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
 
 /* Stepper with progress line */
@@ -33,7 +33,7 @@
 	transition: background-color var(--scvx-dur) var(--scvx-ease), border-color var(--scvx-dur) var(--scvx-ease);
 }
 .scvx-wizard__dot.is-current .scvx-wizard__num { border-color: var(--scvx-primary); background: var(--scvx-primary-soft); color: var(--scvx-primary-ink); box-shadow: var(--scvx-ring); }
-.scvx-wizard__dot.is-done .scvx-wizard__num { border-color: transparent; background: var(--scvx-gradient); color: #fff; }
+.scvx-wizard__dot.is-done .scvx-wizard__num { border-color: transparent; background: var(--scvx-primary); color: #fff; }
 .scvx-wizard__dotlabel { font-size: var(--scvx-fs-xs); font-weight: 600; color: var(--scvx-muted); }
 .scvx-wizard__dot.is-current .scvx-wizard__dotlabel { color: var(--scvx-ink); }
 

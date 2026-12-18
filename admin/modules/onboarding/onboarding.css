@@ -1,5 +1,4 @@
 /* Scanvexa SEO setup wizard. Uses design tokens from admin.css. */
-.scvx-wizard { max-width: 720px; margin: 24px auto; }
 .scvx-wizard__card { padding: 28px 32px; }
 .scvx-wizard__stepcount { margin: 0 0 8px; font-weight: 600; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
 .scvx-wizard__bar { height: 6px; background: var(--scvx-border); border-radius: 3px; overflow: hidden; margin-bottom: 22px; }

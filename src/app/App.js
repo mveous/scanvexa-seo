@@ -90,10 +90,10 @@ const TAB_ICONS = {
 	content: 'edit', webmaster: 'shield', titles: 'edit', reports: 'chart', abilities: 'key', compatibility: 'plug', extras: 'plug',
 };
 
-function NavGroup( { group, current, open, onToggle, onClose } ) {
+function NavGroup( { group, index, current, open, onToggle, onClose } ) {
 	const children = group.children.filter( ( child ) => ! child.heading );
 	const active = children.some( ( child ) => isActiveLink( child, current ) );
-	const id = `scvx-nav-${ group.label.replace( /W+/g, '-' ).toLowerCase() }`;
+	const id = `scvx-nav-group-${ index }`;
 
 	return (
 		<div className={ `scvx-nav-group ${ open ? 'is-open' : '' }` }>
@@ -168,16 +168,14 @@ function TopBar( { config } ) {
 		};
 	}, [] );
 
-	const home = ( config.nav || [] )[ 0 ];
-	const homeUrl = home && home.children && home.children.find( ( c ) => c.page );
+	const home = config.pages?.dashboard || 'scanvexa-seo';
 
 	return (
 		<header className="scvx-topbar">
-			<a className="scvx-topbar__brand" href={ homeUrl ? adminUrl( homeUrl.page, {} ) : '#' }>
+			<a className="scvx-topbar__brand" href={ adminUrl( home ) }>
 				<BrandMark size={ 32 } />
 				<span className="scvx-topbar__title">
 					Scanvexa <strong>SEO</strong>
-					<span className="scvx-topbar__tag">{ __( 'AI Website Analyzer', 'scanvexa-seo' ) }</span>
 				</span>
 			</a>
 			<nav className="scvx-topbar__nav" aria-label="Scanvexa SEO" ref={ ref }>
@@ -186,6 +184,7 @@ function TopBar( { config } ) {
 						<NavGroup
 							key={ item.label }
 							group={ item }
+							index={ index }
 							current={ params }
 							open={ openKey === index }
 							onToggle={ () => setOpenKey( openKey === index ? null : index ) }
