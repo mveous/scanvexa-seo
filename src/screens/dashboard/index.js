@@ -257,31 +257,41 @@ export default function Dashboard( { config } ) {
 			</section>
 
 			{ ! pending && (
-				<details className="scvx-dash__details">
-					<summary>
-						{ __( 'Scan details & integrations', 'scanvexa-seo' ) }
-						<ChevronIcon size={ 18 } />
-					</summary>
-					<div className="scvx-dash__details-body">
-						<div className="scvx-dash__row">
-							{ geo ? (
-								<GeoCard geo={ geo } issuesUrl={ issuesUrl } settingsUrl={ settingsUrl } />
-							) : (
-								<Card title={ __( 'AI search readiness', 'scanvexa-seo' ) } className="scvx-dash__span-7">
-									<p className="scvx-field__help">{ __( 'After a scan, this shows how easily AI assistants can read and quote your pages.', 'scanvexa-seo' ) }</p>
-								</Card>
-							) }
-							<IntegrationsCard data={ data } settingsUrl={ settingsUrl } />
+				<>
+					<details className="scvx-dash__details" name="scvx-reports">
+						<summary>
+							{ __( 'AI search & integrations', 'scanvexa-seo' ) }
+							<ChevronIcon size={ 18 } />
+						</summary>
+						<div className="scvx-dash__details-body">
+							<div className="scvx-dash__row">
+								{ geo ? (
+									<GeoCard geo={ geo } issuesUrl={ issuesUrl } settingsUrl={ settingsUrl } />
+								) : (
+									<Card title={ __( 'AI search readiness', 'scanvexa-seo' ) } className="scvx-dash__span-7">
+										<p className="scvx-field__help">{ __( 'After a scan, this shows how easily AI assistants can read and quote your pages.', 'scanvexa-seo' ) }</p>
+									</Card>
+								) }
+								<IntegrationsCard data={ data } settingsUrl={ settingsUrl } />
+							</div>
 						</div>
-						<div className="scvx-dash__row">
-							<Trend trend={ data.trend || [] } />
-							<HistoryCard history={ history } activity={ data.activity || [] } />
+					</details>
+					<details className="scvx-dash__details" name="scvx-reports">
+						<summary>
+							{ __( 'Scan history & schedule', 'scanvexa-seo' ) }
+							<ChevronIcon size={ 18 } />
+						</summary>
+						<div className="scvx-dash__details-body">
+							<div className="scvx-dash__row">
+								<Trend trend={ data.trend || [] } />
+								<HistoryCard history={ history } activity={ data.activity || [] } />
+							</div>
+							<div>
+								<CronBadge cron={ cron } href={ settingsUrl( 'advanced' ) } />
+							</div>
 						</div>
-						<div>
-							<CronBadge cron={ cron } href={ settingsUrl( 'advanced' ) } />
-						</div>
-					</div>
-				</details>
+					</details>
+				</>
 			) }
 		</div>
 	);

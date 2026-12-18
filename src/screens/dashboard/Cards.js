@@ -40,11 +40,14 @@ export function NextFix( { bySeverity, total, issuesUrl, primary } ) {
 
 	return (
 		<div className="scvx-dash__next-fix">
-			<h2 className="scvx-dash__score-title">{ __( 'What to fix next', 'scanvexa-seo' ) }</h2>
 			<div className="scvx-dash__problems-actions">
 				<a className={ `scvx-button scvx-button--${ primary ? 'primary' : 'secondary' }` } href={ first.href }>{ first.button }</a>
-				{ /* translators: %s: total number of open issues */ }
-				<a className="scvx-link" href={ issuesUrl() }>{ sprintf( _n( 'View %s issue', 'View all %s issues', total, 'scanvexa-seo' ), n( total ) ) }</a>
+				{ total > ( bySeverity.high || bySeverity.medium || bySeverity.low ) && (
+					<a className="scvx-link" href={ issuesUrl() }>
+						{ /* translators: %s: total number of open issues */ }
+						{ sprintf( __( 'View all %s issues', 'scanvexa-seo' ), n( total ) ) }
+					</a>
+				) }
 			</div>
 		</div>
 	);

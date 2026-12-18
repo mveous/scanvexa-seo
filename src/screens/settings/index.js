@@ -11,7 +11,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { Link, adminUrl, navigate, useParams } from '../../app/router';
 import { useToast } from '../../components/toasts';
 import { CloseIcon, SearchIcon } from '../../components/icons';
-import { Disclosure, Loading, Notice } from '../../components/ui';
+import { Loading, Notice } from '../../components/ui';
 import { useFetch } from '../../api';
 import { prefetchBatch } from './useSection';
 import './style.css';
@@ -134,6 +134,45 @@ function buildGroups( phpGroups, meta ) {
 	return groups;
 }
 
+function SettingsSidebar( { groups, current } ) {
+	const [ expanded, setExpanded ] = useState( false );
+	const navigation = useRef( null );
+
+	useEffect( () => {
+		const nav = navigation.current;
+		const active = nav.querySelector( '[aria-current="page"]' );
+		if ( active && nav.scrollHeight > nav.clientHeight ) {
+			nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
+		}
+	}, [ current, expanded, groups ] );
+
+	return (
+		<nav className="scvx-st-nav" ref={ navigation } aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
+			<button type="button" className="scvx-st-nav__toggle" aria-expanded={ expanded } aria-controls="scvx-settings-tabs" onClick={ () => setExpanded( ! expanded ) }>
+				{ expanded ? __( 'Hide settings menu', 'scanvexa-seo' ) : __( 'All settings', 'scanvexa-seo' ) }
+			</button>
+			<div id="scvx-settings-tabs" className="scvx-st-nav__list">
+				{ groups.map( ( group ) => (
+					<section key={ group.key } className="scvx-st-nav__section">
+						<h2 className="scvx-st-nav__group">{ group.label }</h2>
+						{ group.tabs.map( ( tab ) => (
+							<Link
+								key={ tab.key }
+								params={ { tab: tab.key } }
+								className={ tab.key === current ? 'scvx-st-nav__link is-active' : 'scvx-st-nav__link' }
+								aria-current={ tab.key === current ? 'page' : undefined }
+								onClick={ () => setExpanded( false ) }
+							>
+								{ tab.label }
+							</Link>
+						) ) }
+					</section>
+				) ) }
+			</div>
+		</nav>
+	);
+}
+
 export default function SettingsScreen( { config } ) {
 	const params = useParams();
 	const meta = useFetch( 'settings-meta/titles' );
@@ -228,7 +267,8 @@ export default function SettingsScreen( { config } ) {
 	}
 
 	return (
-		<main className="scvx-yo">
+		<main className={ current ? 'scvx-yo scvx-st-layout' : 'scvx-yo' }>
+			{ current && <SettingsSidebar groups={ groups } current={ current.key } /> }
 			<div className={ `scvx-yo-card${ cards ? ' scvx-yo-card--cards' : '' }${ sheet ? ' scvx-yo-card--sheet' : '' }` }>
 				<header className={ `scvx-yo-card__head${ cards ? ' scvx-yo-pagehead' : '' }` }>
 					{ current && <Link params={ { tab: null } } className="scvx-yo-back">{ __( 'Settings home', 'scanvexa-seo' ) }</Link> }
@@ -270,28 +310,31 @@ export default function SettingsScreen( { config } ) {
 					</div>
 				) : ! q && (
 					<nav className="scvx-yo-home" aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
-						<h2>{ __( 'Common tasks', 'scanvexa-seo' ) }</h2>
-						<ul className="scvx-yo-links">
-							{ shortcuts().filter( ( [ key ] ) => all.some( ( tab ) => tab.key === key ) ).map( ( [ key, label ] ) => (
-								<li key={ key }><Link params={ { tab: key } }>{ label }</Link></li>
-							) ) }
-						</ul>
+						<section>
+							<h2>{ __( 'Common tasks', 'scanvexa-seo' ) }</h2>
+							<ul className="scvx-yo-links">
+								{ shortcuts().filter( ( [ key ] ) => all.some( ( tab ) => tab.key === key ) ).map( ( [ key, label ] ) => (
+									<li key={ key }><Link params={ { tab: key } }>{ label }</Link></li>
+								) ) }
+							</ul>
 
-						<Disclosure title={ __( 'All settings', 'scanvexa-seo' ) }>
+						</section>
+						<section>
+							<h2>{ __( 'Browse by topic', 'scanvexa-seo' ) }</h2>
 							<div className="scvx-yo-directory">
 								{ groups.map( ( group ) => (
-									<section key={ group.key }>
-										<h3>{ group.label }</h3>
+									<details key={ group.key } name="scvx-topics">
+										<summary>{ group.label }</summary>
 										<ul className="scvx-yo-links">
 											{ group.tabs.map( ( tab ) => (
 												<li key={ tab.key }><Link params={ { tab: tab.key } }>{ tab.label }</Link></li>
 											) ) }
 										</ul>
-									</section>
+									</details>
 								) ) }
 							</div>
 							{ config.setupRestartUrl && <a className="scvx-link" href={ config.setupRestartUrl }>{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }</a> }
-						</Disclosure>
+						</section>
 					</nav>
 				) }
 			</div>
