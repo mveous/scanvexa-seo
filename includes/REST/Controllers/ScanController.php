@@ -35,6 +35,10 @@ final class ScanController extends AbstractController {
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'run_scan' ),
 				'permission_callback' => $this->permission( 'run_scan' ),
+				'args'                => array(
+					'category' => array( 'type' => 'string', 'default' => '', 'enum' => array_merge( array( '' ), SiteAuditor::ISSUE_CATEGORIES ) ),
+					'scan_id'  => array( 'type' => 'integer', 'default' => 0, 'minimum' => 0 ),
+				),
 			)
 		);
 
@@ -222,7 +226,18 @@ final class ScanController extends AbstractController {
 			return $this->error( new \WP_Error( 'unavailable', __( 'Site auditor is unavailable.', 'scanvexa-seo' ) ), 500 );
 		}
 
-		$result = $auditor->run_batch( 50 );
+		$category = (string) $request->get_param( 'category' );
+		$scan_id  = (int) $request->get_param( 'scan_id' );
+		$limits   = $this->plugin->get( 'cron.scheduler' )->throttle_settings();
+		$size     = min( '' === $category ? 50 : 25, $limits['max_posts_per_run'] );
+		$budget   = $limits['max_seconds_per_run'] ?: 10;
+		if ( '' !== $category ) {
+			$budget = min( 8, $budget );
+		}
+		$result = $auditor->run_batch( $size, $budget, 0 === $scan_id, $category, $scan_id );
+		if ( ! empty( $result['scope_conflict'] ) ) {
+			return $this->error( new \WP_Error( 'scan_scope_conflict', __( 'Another scan is unfinished. Resume it before starting a different scan.', 'scanvexa-seo' ) ), 409 );
+		}
 
 		return $this->success( $result );
 	}

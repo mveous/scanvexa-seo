@@ -121,7 +121,7 @@ function buildGroups( phpGroups, meta ) {
 		],
 	} );
 	const maintenance = selected( 'advanced', 'tools', 'compatibility' ).map( ( tab ) => (
-		tab.key === 'advanced' ? { ...tab, label: __( 'Background scan limits', 'scanvexa-seo' ) } : tab
+		tab.key === 'advanced' ? { ...tab, label: __( 'Manual scan limits', 'scanvexa-seo' ) } : tab
 	) );
 	maintenance.push( page( 'rss', __( 'RSS', 'scanvexa-seo' ), __( 'Add content to your RSS feed.', 'scanvexa-seo' ) ) );
 	groups.push( { key: 'maintenance', label: __( 'Maintenance', 'scanvexa-seo' ), icon: 'admin-tools', tabs: maintenance } );

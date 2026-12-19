@@ -81,6 +81,13 @@ final class IssuesApi extends AbstractController {
 			'search'   => (string) $request->get_param( 's' ),
 		);
 
+		$finished_at = $auditor->last_completed_scan_at( $filters['category'] );
+		$full_scan_fallback = null === $finished_at && '' !== $filters['category'];
+		if ( $full_scan_fallback ) {
+			$finished_at = $auditor->last_completed_scan_at( '' );
+		}
+		$scan_time = $finished_at ? strtotime( $finished_at . ' UTC' ) : false;
+
 		$total       = $auditor->count_issues( $filters );
 		$total_pages = max( 1, (int) ceil( $total / self::PER_PAGE ) );
 		$page        = min( max( 1, (int) $request->get_param( 'paged' ) ), $total_pages );
@@ -142,6 +149,13 @@ final class IssuesApi extends AbstractController {
 				'per_page'      => self::PER_PAGE,
 				'by_severity'   => $severity_counts,
 				'by_status'     => $status_counts,
+				'scan_category' => $auditor->active_scan_category(),
+				'last_scan'     => array(
+					'category' => $filters['category'],
+					'at'       => $scan_time ? wp_date( DATE_W3C, $scan_time ) : null,
+					'label'    => $scan_time ? wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $scan_time ) : '',
+					'full_scan_fallback' => $full_scan_fallback && false !== $scan_time,
+				),
 				'ai_configured' => $providers ? (bool) $providers->is_configured() : false,
 				'can_use_ai'    => (bool) $can_use_ai,
 			)

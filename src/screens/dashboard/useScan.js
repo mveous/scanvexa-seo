@@ -17,7 +17,7 @@ export default function useScan( { onFinished } ) {
 		alive.current = false;
 	}, [] );
 
-	const start = useCallback( async () => {
+	const start = useCallback( async ( category = '' ) => {
 		if ( busy.current ) {
 			return;
 		}
@@ -26,10 +26,10 @@ export default function useScan( { onFinished } ) {
 
 		let done = 0;
 		let error = null;
+		let scanId = 0;
 		try {
-			// eslint-disable-next-line no-constant-condition
-			while ( true ) {
-				const data = await api.post( 'scan', {} );
+			while ( alive.current ) {
+				const data = await api.post( 'scan', { category, scan_id: scanId } );
 				if ( data.locked ) {
 					throw new Error( __( 'Another scan is already running. Wait for it to finish, then try again.', 'scanvexa-seo' ) );
 				}
@@ -38,6 +38,7 @@ export default function useScan( { onFinished } ) {
 				if ( data.finished ) {
 					break;
 				}
+				scanId = data.scan_id;
 				if ( handled === 0 ) {
 					throw new Error( __( 'The scan made no progress. Please try again.', 'scanvexa-seo' ) );
 				}

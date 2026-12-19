@@ -160,6 +160,36 @@ scvx_test(
 );
 
 scvx_test(
+	'Category scan refreshes only findings from the selected category',
+	function () {
+		scvx_reset_options();
+		$post = scvx_make_post( 9 );
+		$auditor = new SiteAuditor( new MetaRepository() );
+		$structure = array( 'headings' => array(), 'images' => array( array( 'src' => 'image.jpg', 'has_alt' => false ) ), 'links' => array(), 'word_count' => 15 );
+
+		scvx_call_private( $auditor, 'write_issues', $post, '', '', $structure, array( '/missing/' ), null, 'images' );
+
+		assert_same( array( 'object_type' => $post->post_type, 'object_id' => $post->ID, 'category' => 'images' ), $GLOBALS['scvx_wpdb_deletes'][0][1] );
+		assert_same( array( 'missing_alt' ), array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] ) );
+	}
+);
+
+scvx_test(
+	'An active category scan cannot be continued as a full or different category scan',
+	function () {
+		scvx_reset_options();
+		update_option( 'scvx_scan_state', array( 'cursor' => 0, 'boundary' => 9, 'post_types' => array( 'post' ), 'category' => 'images' ) );
+		update_option( 'scvx_current_scan_id', 4 );
+		$auditor = new SiteAuditor( new MetaRepository() );
+
+		assert_same( 'images', $auditor->active_scan_category() );
+		assert_same( array( 'scope_conflict' => true ), scvx_call_private( $auditor, 'run_locked_batch', 25, 8, true, '', 0 ) );
+		assert_same( array( 'scope_conflict' => true ), scvx_call_private( $auditor, 'run_locked_batch', 25, 8, false, 'images', 3 ) );
+		assert_same( 'images', get_option( 'scvx_scan_state' )['category'] );
+	}
+);
+
+scvx_test(
 	'Settings: obsolete scan schedules are ignored',
 	function () {
 		$settings = new Settings();

@@ -304,7 +304,7 @@ final class SettingsView implements View {
 			),
 			'advanced'      => array(
 				'icon' => 'admin-settings',
-				'desc' => __( 'Background scan limits and data removal.', 'scanvexa-seo' ),
+				'desc' => __( 'Manual scan limits and data removal.', 'scanvexa-seo' ),
 			),
 			'privacy'       => array(
 				'icon' => 'shield',
@@ -364,7 +364,7 @@ final class SettingsView implements View {
 			'privacy'       => new PrivacyTab( $values ),
 			'llms'          => new LlmsTab( $values, $plugin->get( 'llms.generator' ) ),
 			'social'        => new SocialTab( $values ),
-			'advanced'      => new AdvancedTab( $values, $plugin->get( 'cron.scheduler' ) ),
+			'advanced'      => new AdvancedTab( $values ),
 			default         => new GeneralTab( $values ),
 		};
 

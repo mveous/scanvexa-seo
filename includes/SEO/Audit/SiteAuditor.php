@@ -2,8 +2,7 @@
 /**
  * Full-site SEO scanner. Runs in small batches (never a single expensive
  * synchronous pass over the whole site) so it's safe to call from a REST
- * request (one batch, for instant dashboard feedback) or from WP-Cron
- * (repeated batches until the queue drains).
+ * request (one batch, for instant dashboard feedback).
  *
  * @package Scvx\SEO\Audit
  */
@@ -13,10 +12,12 @@ namespace Scvx\SEO\Audit;
 use Scvx\Admin\Settings;
 use Scvx\Content\Analyzer\ContentScanner;
 use Scvx\Content\Analyzer\SeoAnalyzer;
+use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 use Scvx\Database\Migrator;
 use Scvx\Geo\GeoAnalyzer;
 use Scvx\Geo\GeoSite;
+use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Metadata\MetaRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -106,6 +107,30 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		return null !== $this->read_state();
 	}
 
+	public function active_scan_category(): ?string {
+		return $this->read_state()['category'] ?? null;
+	}
+
+	/** Last completed scan of this scope, in UTC. */
+	public function last_completed_scan_at( string $category ): ?string {
+		global $wpdb;
+
+		$table = Migrator::table( 'scans' );
+		$finished_at = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+			$wpdb->prepare(
+				"SELECT finished_at FROM {$table} WHERE scan_type = %s AND status = %s AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from Migrator::table().
+				'' === $category ? 'full_site' : $category,
+				'completed'
+			)
+		);
+
+		if ( is_string( $finished_at ) && '' !== $finished_at ) {
+			return $finished_at;
+		}
+
+		return '' === $category ? ( $this->get_latest_summary()['last_scan_at'] ?? null ) : null;
+	}
+
 	/**
 	 * Current scan state, or null when no scan is in progress. A scan queued by
 	 * the pre-cursor version is translated in memory (no write) so read-only
@@ -120,6 +145,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'cursor'     => (int) $state['cursor'],
 				'boundary'   => (int) $state['boundary'],
 				'post_types' => array_values( array_map( 'strval', (array) $state['post_types'] ) ),
+				'category'   => (string) ( $state['category'] ?? '' ),
 			);
 		}
 
@@ -138,6 +164,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'cursor'     => max( 0, min( $ids ) - 1 ),
 			'boundary'   => max( $ids ),
 			'post_types' => $this->scannable_post_types(),
+			'category'   => '',
 		);
 	}
 
@@ -229,7 +256,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 *
 	 * @return array{processed:int,remaining:int,finished:bool}
 	 */
-	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true ): array {
+	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true, string $category = '', int $scan_id = 0 ): array {
 		// REST and cron can both call this; the lock stops them processing the
 		// same queue slice (and double-counting it) at the same time.
 		if ( ! $this->acquire_lock() ) {
@@ -244,7 +271,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		}
 
 		try {
-			return $this->run_locked_batch( $batch_size, $time_budget, $start_if_idle );
+			return $this->run_locked_batch( $batch_size, $time_budget, $start_if_idle, $category, $scan_id );
 		} finally {
 			$this->release_lock();
 		}
@@ -257,12 +284,16 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 *
 	 * @return array{processed:int,failed:int,skipped:int,remaining:int,finished:bool,locked:bool}
 	 */
-	private function run_locked_batch( int $batch_size, int $time_budget, bool $start_if_idle ): array {
+	private function run_locked_batch( int $batch_size, int $time_budget, bool $start_if_idle, string $category, int $scan_id ): array {
 		$this->migrate_legacy_queue();
 
 		$state = $this->read_state();
+		$current_scan = (int) get_option( self::CURRENT_SCAN_OPTION, 0 );
+		if ( null !== $state && ( $state['category'] !== $category || ( $scan_id && $scan_id !== $current_scan ) ) ) {
+			return array( 'scope_conflict' => true );
+		}
 		if ( null === $state ) {
-			if ( ! $start_if_idle ) {
+			if ( ! $start_if_idle || $scan_id ) {
 				return array(
 					'processed' => 0,
 					'failed'    => 0,
@@ -272,14 +303,15 @@ final class SiteAuditor implements Registrable, BatchScanner {
 					'locked'    => false,
 				);
 			}
-			$state = $this->start_new_scan();
+			$state = $this->start_new_scan( $category );
+			$current_scan = (int) get_option( self::CURRENT_SCAN_OPTION, 0 );
 		}
 
 		$batch = $this->fetch_ids( $state, max( 1, $batch_size ) );
 
 		$run = BatchRunner::run(
 			$batch,
-			fn( int $post_id ): bool => $this->process_post( $post_id ),
+			fn( int $post_id ): bool => $this->process_post( $post_id, $category ),
 			$time_budget > 0 ? microtime( true ) + $time_budget : null
 		);
 
@@ -303,7 +335,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		$this->bump_accumulator_counts( $failed, $skipped );
 
 		if ( $finished ) {
-			$this->finalize_scan(); // Also clears the scan state.
+			$this->finalize_scan( $category ); // Also clears the scan state.
 		}
 
 		return array(
@@ -313,6 +345,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'remaining' => $remaining,
 			'finished'  => $finished,
 			'locked'    => false,
+			'scan_id'   => $current_scan,
 		);
 	}
 
@@ -402,7 +435,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	/**
 	 * @return array{cursor:int,boundary:int,post_types:string[]}
 	 */
-	private function start_new_scan(): array {
+	private function start_new_scan( string $category ): array {
 		global $wpdb;
 
 		$post_types = $this->scannable_post_types();
@@ -410,6 +443,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'cursor'     => 0,
 			'boundary'   => 0,
 			'post_types' => $post_types,
+			'category'   => $category,
 		);
 
 		$total = 0;
@@ -459,7 +493,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- $table is from Migrator::table(), custom plugin table, no core API exists.
 			$table,
 			array(
-				'scan_type'    => 'full_site',
+				'scan_type'    => '' === $category ? 'full_site' : $category,
 				'status'       => 'running',
 				'total_items'  => $total,
 				'processed_items' => 0,
@@ -496,39 +530,68 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	/**
 	 * @return bool True if the post was scanned, false if it no longer exists.
 	 */
-	private function process_post( int $post_id ): bool {
+	private function process_post( int $post_id, string $category ): bool {
 		$post = get_post( $post_id );
-		if ( ! $post ) {
+		if ( ! $post || 'publish' !== $post->post_status ) {
 			return false;
 		}
 
-		// Render, parse and link-check each post once and share the results.
-		$html      = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking WordPress core's own filter, not defining a new hook.
-		$structure = $this->scanner->analyze( $html );
-		$analysis  = $this->analyzer->analyze_post( $post_id, $html, $structure );
-		$broken    = $this->find_broken_links( $structure['links'] );
+		$full = '' === $category;
+		$html = '';
+		$structure = array();
+		if ( 'schema' !== $category ) {
+			$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Invokes the WordPress content filter.
+			$structure = $this->scanner->analyze( $html );
+		}
+		$broken = $full || 'technical' === $category ? $this->find_broken_links( $structure['links'] ) : array();
 
-		// A post always has a usable title fallback (its own title), so the title
-		// check only fires when there is truly none. The description check, like
-		// SeoAnalyzer, looks at the explicit meta description only: the auto-
-		// excerpt used on the front end is a fallback, not a written description,
-		// and hashing it would flag unrelated posts with similar openings as
-		// "duplicates".
-		$title       = (string) $this->repository->get( $post_id, 'title' );
-		$title       = '' !== $title ? $title : get_the_title( $post );
-		$description = (string) $this->repository->get( $post_id, 'description' );
+		$title = '';
+		$description = '';
+		if ( $full || 'on_page' === $category ) {
+			$title = (string) $this->repository->get( $post_id, 'title' );
+			$title = '' !== $title ? $title : get_the_title( $post );
+			$description = (string) $this->repository->get( $post_id, 'description' );
+		}
 
-		// AI-search readiness: local, content-only heuristics; skipped when switched off.
 		$geo = null;
-		if ( GeoSite::settings()['enabled'] ) {
+		if ( ( $full || 'geo' === $category ) && GeoSite::settings()['enabled'] ) {
 			$geo = GeoAnalyzer::analyze( $structure, ( new GeoSite() )->post_context( $post ) );
 		}
 
-		$this->upsert_index_row( $post, $title, $description, $structure, $analysis );
-		$this->write_issues( $post, $title, $description, $structure, $broken, $geo );
-		$this->accumulate( $analysis, $broken, $geo );
+		if ( $full ) {
+			$analysis = $this->analyzer->analyze_post( $post_id, $html, $structure );
+			$this->upsert_index_row( $post, $title, $description, $structure, $analysis );
+			$this->accumulate( $analysis, $broken, $geo );
+		} elseif ( 'on_page' === $category ) {
+			$this->refresh_duplicate_index( $post, $title, $description );
+		}
+
+		$schema = $full || 'schema' === $category ? $this->schema_issues( $post ) : array();
+		$this->write_issues( $post, $title, $description, $structure, $broken, $geo, $category, $schema );
 
 		return true;
+	}
+
+	/** Refresh only the fields used by duplicate checks, preserving existing scores. */
+	private function refresh_duplicate_index( \WP_Post $post, string $title, string $description ): void {
+		global $wpdb;
+
+		$table = Migrator::table( 'index' );
+		$hash  = '' === $description ? '' : md5( strtolower( trim( $description ) ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom plugin table from Migrator::table().
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$table} (object_type, object_id, title, description_hash, updated_at)
+				VALUES (%s, %d, %s, NULLIF(%s, ''), %s)
+				ON DUPLICATE KEY UPDATE title = VALUES(title), description_hash = VALUES(description_hash)",
+				$post->post_type,
+				$post->ID,
+				wp_strip_all_tags( $title ),
+				$hash,
+				current_time( 'mysql', true )
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -563,28 +626,30 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * @param array<string,mixed> $structure
 	 * @param string[]            $broken    Broken internal link hrefs for this post.
 	 */
-	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $broken, ?array $geo = null ): void {
+	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $broken, ?array $geo = null, string $category = '', array $schema = array() ): void {
 		$dismissed = $this->dismissed_types_for_object( $post->post_type, $post->ID );
-		$this->delete_issues_for_object( $post->post_type, $post->ID );
+		$this->delete_issues_for_object( $post->post_type, $post->ID, $category );
 
-		$issues = array();
+		$issues = $schema;
+		$full = '' === $category;
 
-		if ( '' === trim( $title ) ) {
+		if ( ( $full || 'on_page' === $category ) && '' === trim( $title ) ) {
 			$issues[] = $this->issue( $post, 'missing_title', 'on_page', 'high', __( 'Missing SEO title', 'scanvexa-seo' ), __( 'This page has no SEO title set and no fallback title could be derived.', 'scanvexa-seo' ) );
 		}
 
-		if ( '' === trim( $description ) ) {
+		if ( ( $full || 'on_page' === $category ) && '' === trim( $description ) ) {
 			$issues[] = $this->issue( $post, 'missing_description', 'on_page', 'medium', __( 'Missing meta description', 'scanvexa-seo' ), __( 'This page has no meta description set.', 'scanvexa-seo' ) );
 		}
 
-		$h1_count = count( array_filter( $structure['headings'], static fn( $h ) => 1 === $h['level'] ) );
+		$on_page = $full || 'on_page' === $category;
+		$h1_count = $on_page ? count( array_filter( $structure['headings'], static fn( $h ) => 1 === $h['level'] ) ) : null;
 		if ( 0 === $h1_count ) {
 			$issues[] = $this->issue( $post, 'missing_h1', 'on_page', 'medium', __( 'Missing H1 heading', 'scanvexa-seo' ), __( 'No H1 heading was found in the content.', 'scanvexa-seo' ) );
 		} elseif ( $h1_count > 1 ) {
 			$issues[] = $this->issue( $post, 'multiple_h1', 'on_page', 'low', __( 'Multiple H1 headings', 'scanvexa-seo' ), sprintf( /* translators: %d: number of H1 headings */ __( '%d H1 headings were found; use only one per page.', 'scanvexa-seo' ), $h1_count ) );
 		}
 
-		$missing_alt = array_values( array_filter( $structure['images'], static fn( $img ) => ! $img['has_alt'] ) );
+		$missing_alt = $full || 'images' === $category ? array_values( array_filter( $structure['images'], static fn( $img ) => ! $img['has_alt'] ) ) : array();
 		if ( ! empty( $missing_alt ) ) {
 			$issues[] = $this->issue(
 				$post,
@@ -597,12 +662,12 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		if ( $structure['word_count'] > 0 && $structure['word_count'] < 300 ) {
+		if ( ( $full || 'content' === $category ) && $structure['word_count'] > 0 && $structure['word_count'] < 300 ) {
 			$severity = $structure['word_count'] < 100 ? 'high' : 'medium';
 			$issues[] = $this->issue( $post, 'thin_content', 'content', $severity, __( 'Thin content', 'scanvexa-seo' ), sprintf( /* translators: %d: word count */ __( 'This page has only %d words.', 'scanvexa-seo' ), $structure['word_count'] ) );
 		}
 
-		if ( ! empty( $broken ) ) {
+		if ( ( $full || 'technical' === $category ) && ! empty( $broken ) ) {
 			$issues[] = $this->issue(
 				$post,
 				'broken_internal_link',
@@ -614,7 +679,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		$jumps = $this->heading_jumps( $structure['headings'] );
+		$jumps = $on_page ? $this->heading_jumps( $structure['headings'] ) : array();
 		if ( ! empty( $jumps ) ) {
 			$issues[] = $this->issue(
 				$post,
@@ -627,7 +692,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		$insecure = array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => ! $l['internal'] && 'http' === $l['scheme'] ), 'href' ) ) );
+		$insecure = $full || 'technical' === $category ? array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => ! $l['internal'] && 'http' === $l['scheme'] ), 'href' ) ) ) : array();
 		if ( ! empty( $insecure ) ) {
 			$issues[] = $this->issue(
 				$post,
@@ -640,7 +705,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		$empty_links = array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => '' === $l['text'] && empty( $l['has_image'] ) ), 'href' ) ) );
+		$empty_links = $full || 'content' === $category ? array_values( array_unique( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => '' === $l['text'] && empty( $l['has_image'] ) ), 'href' ) ) ) : array();
 		if ( ! empty( $empty_links ) ) {
 			$issues[] = $this->issue(
 				$post,
@@ -653,7 +718,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		if ( $this->repository->get( $post->ID, 'robots_noindex' ) ) {
+		if ( ( $full || 'technical' === $category ) && $this->repository->get( $post->ID, 'robots_noindex' ) ) {
 			$issues[] = $this->issue( $post, 'noindex_page', 'technical', 'low', __( 'Page set to noindex', 'scanvexa-seo' ), __( 'This page is excluded from search engine indexing.', 'scanvexa-seo' ) );
 		}
 
@@ -683,6 +748,32 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		if ( ! empty( $issues ) ) {
 			$this->insert_issues( $issues );
 		}
+	}
+
+	/** Check the structure of Scanvexa's own JSON-LD, when Scanvexa owns schema output. */
+	private function schema_issues( \WP_Post $post ): array {
+		$detector = Plugin::instance()->get( 'compat.seo_plugins' );
+		if ( $detector && ! $detector->controls( 'schema' ) ) {
+			return array();
+		}
+
+		$graph = ( new SchemaGenerator( $this->repository ) )->preview( $post->ID );
+		foreach ( $graph as $node ) {
+			$types = is_array( $node ) ? (array) ( $node['@type'] ?? array() ) : array();
+			$has_reference = is_array( $node ) && is_string( $node['@id'] ?? null ) && '' !== trim( $node['@id'] );
+			if ( ( ! $types && ! $has_reference ) || array_filter( $types, static fn( $type ) => ! is_string( $type ) || '' === trim( $type ) ) ) {
+				return array( $this->issue(
+					$post,
+					'invalid_schema_node',
+					'schema',
+					'medium',
+					__( 'Invalid structured data item', 'scanvexa-seo' ),
+					__( 'A structured data item has an invalid @type or is missing both @type and @id.', 'scanvexa-seo' )
+				) );
+			}
+		}
+
+		return array();
 	}
 
 	/**
@@ -911,19 +1002,31 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		}
 	}
 
-	private function delete_issues_for_object( string $object_type, int $object_id ): void {
+	private function delete_issues_for_object( string $object_type, int $object_id, string $category ): void {
 		global $wpdb;
 
 		$table = Migrator::table( 'issues' );
-
-		$wpdb->delete( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $table is from Migrator::table(), custom plugin table, no core API exists; caching is a possible future optimization.
-			$table,
-			array(
-				'object_type' => $object_type,
-				'object_id'   => $object_id,
-			),
-			array( '%s', '%d' )
-		);
+		$where  = array( 'object_type' => $object_type, 'object_id' => $object_id );
+		$format = array( '%s', '%d' );
+		if ( 'on_page' === $category ) {
+			// Duplicate findings are rebuilt on completion. Keep their dismissals until then.
+			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+				$wpdb->prepare(
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND category = %s AND issue_type NOT IN ( %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom plugin table from Migrator::table().
+					$object_type,
+					$object_id,
+					$category,
+					'duplicate_title',
+					'duplicate_description'
+				)
+			);
+			return;
+		}
+		if ( '' !== $category ) {
+			$where['category'] = $category;
+			$format[] = '%s';
+		}
+		$wpdb->delete( $table, $where, $format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 	}
 
 	/**
@@ -959,10 +1062,27 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		update_option( self::ACCUMULATOR_OPTION, $acc, false );
 	}
 
-	private function finalize_scan(): void {
-		global $wpdb;
+	private function finalize_scan( string $category ): void {
+		if ( '' === $category || 'on_page' === $category ) {
+			$this->detect_site_wide_duplicates();
+		}
 
-		$this->detect_site_wide_duplicates();
+		if ( '' !== $category ) {
+			$acc = get_option( self::ACCUMULATOR_OPTION, array() );
+			$summary = $this->get_latest_summary();
+			if ( null !== $summary ) {
+				$summary['issues_by_severity'] = $this->count_open_issues_by_severity();
+				update_option( self::SUMMARY_OPTION, $summary, false );
+			}
+			$this->record_completed_scan(
+				array(
+					'category'      => $category,
+					'items_failed'  => (int) ( $acc['failed'] ?? 0 ),
+					'items_skipped' => (int) ( $acc['skipped'] ?? 0 ),
+				)
+			);
+			return;
+		}
 
 		$acc   = get_option( self::ACCUMULATOR_OPTION, array() );
 		$count = max( 1, (int) ( $acc['count'] ?? 0 ) );
@@ -1017,6 +1137,12 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 		update_option( self::SUMMARY_OPTION, $summary, false );
 
+		$this->record_completed_scan( $summary );
+	}
+
+	private function record_completed_scan( array $summary ): void {
+		global $wpdb;
+
 		$scan_id = (int) get_option( self::CURRENT_SCAN_OPTION, 0 );
 		if ( $scan_id ) {
 			$table = Migrator::table( 'scans' );
@@ -1033,24 +1159,27 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
-		$activity = Migrator::table( 'activity' );
-		$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- $activity is from Migrator::table(), custom plugin table, no core API exists.
-			$activity,
-			array(
-				'event_type'  => 'scan_completed',
-				'description' => sprintf(
-					/* translators: 1: number of pages scanned, 2: number of open issues, 3: pages that failed to scan, 4: pages skipped */
-					__( 'SEO scan completed: %1$d pages scanned, %2$d issues found, %3$d failed, %4$d skipped.', 'scanvexa-seo' ),
-					$summary['items_scanned'],
-					array_sum( $issue_counts ),
-					$summary['items_failed'],
-					$summary['items_skipped']
+		if ( isset( $summary['overall'] ) ) {
+			$issue_counts = $summary['issues_by_severity'];
+			$activity = Migrator::table( 'activity' );
+			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- $activity is from Migrator::table(), custom plugin table, no core API exists.
+				$activity,
+				array(
+					'event_type'  => 'scan_completed',
+					'description' => sprintf(
+						/* translators: 1: number of pages scanned, 2: number of open issues, 3: pages that failed to scan, 4: pages skipped */
+						__( 'SEO scan completed: %1$d pages scanned, %2$d issues found, %3$d failed, %4$d skipped.', 'scanvexa-seo' ),
+						$summary['items_scanned'],
+						array_sum( $issue_counts ),
+						$summary['items_failed'],
+						$summary['items_skipped']
+					),
+					'user_id'     => get_current_user_id() ?: null,
+					'created_at'  => current_time( 'mysql', true ),
 				),
-				'user_id'     => get_current_user_id() ?: null,
-				'created_at'  => current_time( 'mysql', true ),
-			),
-			array( '%s', '%s', '%d', '%s' )
-		);
+				array( '%s', '%s', '%d', '%s' )
+			);
+		}
 
 		delete_option( self::ACCUMULATOR_OPTION );
 		delete_option( self::CURRENT_SCAN_OPTION );

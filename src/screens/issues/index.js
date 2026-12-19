@@ -15,6 +15,7 @@ import { adminUrl, navigate, useParams } from '../../app/router';
 import { ChevronIcon, DashIcon } from '../../components/icons';
 import { useToast } from '../../components/toasts';
 import { Badge, Button, Empty, ErrorBox, Pagination, Skeleton, TextArea } from '../../components/ui';
+import useScan from '../dashboard/useScan';
 import './style.css';
 
 const SEVERITIES = () => ( {
@@ -368,6 +369,13 @@ export default function Issues( { config } ) {
 	const paged = Math.max( 1, parseInt( params.paged, 10 ) || 1 );
 
 	const { data, loading, error, reload } = useFetch( 'findings', { status, severity, category, s: search, paged } );
+	const toast = useToast();
+	const scan = useScan( { onFinished: ( failure ) => {
+		if ( ! failure ) {
+			toast.success( __( 'Scan complete.', 'scanvexa-seo' ) );
+		}
+		reload();
+	} } );
 	const [ term, setTerm ] = useState( search );
 	const timer = useRef( null );
 	useEffect( () => {
@@ -382,6 +390,15 @@ export default function Issues( { config } ) {
 	const dashboardPage = ( config.pages || {} ).dashboard || 'scanvexa-seo';
 	const settingsPage = ( config.pages || {} ).settings || 'scanvexa-seo-settings';
 	const filtered = severity || category || search || status !== 'open';
+	const resumingScan = data?.scan_category === category;
+	const lastScan = data?.last_scan?.category === category ? data.last_scan : null;
+	const scanLabel = category
+		? ( resumingScan
+			/* translators: %s: category name. */
+			? sprintf( __( 'Resume %s scan', 'scanvexa-seo' ), categories[ category ] )
+			/* translators: %s: category name. */
+			: sprintf( __( 'Scan %s', 'scanvexa-seo' ), categories[ category ] ) )
+		: ( resumingScan ? __( 'Resume full website scan', 'scanvexa-seo' ) : __( 'Full website scan', 'scanvexa-seo' ) );
 
 	const setFilter = ( key, value ) => navigate( { [ key ]: key === 'status' && value === 'open' ? '' : value, paged: '' } );
 	const clearAll = () => {
@@ -461,6 +478,35 @@ export default function Issues( { config } ) {
 					/>
 				</div>
 			</section>
+
+			{ config.can?.run_scan && (
+				<section className="scvx-card scvx-audit__scan" aria-label={ __( 'SEO scan', 'scanvexa-seo' ) }>
+					{ lastScan && (
+						<p className="scvx-audit__last-scan">
+							{ lastScan.at ? (
+								<>
+									{ lastScan.full_scan_fallback ? __( 'Last full-site scan:', 'scanvexa-seo' ) : __( 'Last scan:', 'scanvexa-seo' ) }{ ' ' }
+									<time dateTime={ lastScan.at }>{ lastScan.label }</time>
+								</>
+							) : __( 'No completed scan yet.', 'scanvexa-seo' ) }
+						</p>
+					) }
+					<div className="scvx-audit__scan-action">
+						{ scan.running ? (
+							<div className="scvx-audit__scan-progress" role="status">
+								<span>{ scan.total
+									/* translators: 1: pages processed, 2: total pages. */
+									? sprintf( __( 'Scanning… %1$s of %2$s pages', 'scanvexa-seo' ), scan.done, scan.total )
+									: __( 'Scanning…', 'scanvexa-seo' ) }</span>
+								<progress max={ scan.total || 1 } value={ scan.total ? scan.done : undefined } aria-label={ __( 'Scan progress', 'scanvexa-seo' ) } />
+							</div>
+						) : (
+							<Button primary onClick={ () => scan.start( category ) }>{ scanLabel }</Button>
+						) }
+						{ scan.error && <p className="scvx-field__help" role="alert">{ scan.error }</p> }
+					</div>
+				</section>
+			) }
 
 			{ error && <ErrorBox message={ error } onRetry={ reload } /> }
 			{ loading && ! data && <ListSkeleton /> }

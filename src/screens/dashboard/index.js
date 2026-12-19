@@ -21,7 +21,7 @@ const band = ( score ) => {
 const PAGE_FALLBACKS = { dashboard: 'scanvexa-seo', settings: 'scanvexa-seo-settings' };
 const pageOf = ( config, key ) => ( config.pages || {} )[ key ] || PAGE_FALLBACKS[ key ];
 
-function ScanControl( { data, canScan, primary, onDone } ) {
+function ScanControl( { data, canScan, primary, onDone, issuesUrl } ) {
 	const toast = useToast();
 	const [ asking, setAsking ] = useState( false );
 	const finished = useCallback(
@@ -59,6 +59,10 @@ function ScanControl( { data, canScan, primary, onDone } ) {
 		return null;
 	}
 
+	if ( data.scan_category ) {
+		return <a className="scvx-button scvx-button--secondary" href={ issuesUrl( { category: data.scan_category } ) }>{ __( 'Resume category scan', 'scanvexa-seo' ) }</a>;
+	}
+
 	if ( asking ) {
 		return (
 			<div className="scvx-confirm" role="group" aria-label={ __( 'Confirm scan', 'scanvexa-seo' ) }>
@@ -88,7 +92,6 @@ function ScanControl( { data, canScan, primary, onDone } ) {
 	);
 }
 
-/** Automatic-scan status as one badge, linking to where it is configured. */
 function HealthScore( { overall } ) {
 	const tones = { good: __( 'Good', 'scanvexa-seo' ), ok: __( 'Needs work', 'scanvexa-seo' ), poor: __( 'Poor', 'scanvexa-seo' ) };
 	return (
@@ -164,8 +167,7 @@ export default function Dashboard( { config } ) {
 	const bySeverity = summary.issues_by_severity || {};
 	const issueCount = ( bySeverity.high || 0 ) + ( bySeverity.medium || 0 ) + ( bySeverity.low || 0 );
 	const lastScan = summary.last_scan_at || null;
-	const history = data.history || [];
-	const lastCompleted = history.find( ( scan ) => scan.status === 'completed' );
+	const pagesScanned = summary.items_scanned;
 
 	let lastLine = __( 'No scan yet', 'scanvexa-seo' );
 	if ( data.scan_running ) {
@@ -177,11 +179,11 @@ export default function Dashboard( { config } ) {
 	} else if ( lastScan ) {
 		/* translators: %s: human-readable time since last scan */
 		lastLine = sprintf( __( 'Last scanned %s ago', 'scanvexa-seo' ), data.last_scan_ago );
-		if ( lastCompleted ) {
+		if ( Number.isInteger( pagesScanned ) ) {
 			lastLine += ' · ' + sprintf(
 				/* translators: %d: number of pages checked by the last completed scan */
-				_n( '%d page scanned', '%d pages scanned', lastCompleted.processed, 'scanvexa-seo' ),
-				lastCompleted.processed
+				_n( '%d page scanned', '%d pages scanned', pagesScanned, 'scanvexa-seo' ),
+				pagesScanned
 			);
 		}
 	}
@@ -194,7 +196,7 @@ export default function Dashboard( { config } ) {
 						<h1 id="scvx-dash-title" className="scvx-dash__title">{ __( 'Dashboard', 'scanvexa-seo' ) }</h1>
 						<p className="scvx-dash__meta">{ pending ? <Skeleton width="16ch" height="1em" /> : lastLine }</p>
 					</div>
-					<ScanControl data={ data } canScan={ canScan } primary={ overall === null || ! issueCount } onDone={ reload } />
+					<ScanControl data={ data } canScan={ canScan } primary={ overall === null || ! issueCount } onDone={ reload } issuesUrl={ issuesUrl } />
 				</header>
 
 				{ overall !== null ? (

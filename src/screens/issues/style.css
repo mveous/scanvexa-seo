@@ -19,6 +19,11 @@
 .scvx-audit__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2); }
 .scvx-audit__filter-group { display: grid; gap: var(--scvx-sp-2); margin-block-start: var(--scvx-sp-3); }
 .scvx-audit__filter-label { font-weight: 600; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
+.scvx-card.scvx-audit__scan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--scvx-sp-2) var(--scvx-sp-4); padding: var(--scvx-sp-4); }
+.scvx-audit__scan-action { display: grid; justify-items: end; min-inline-size: 0; margin-inline-start: auto; }
+.scvx-audit__last-scan { margin: 0; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
+.scvx-audit__scan-progress { display: grid; gap: var(--scvx-sp-2); inline-size: min(100%, 24rem); min-inline-size: min(12rem, 100%); }
+.scvx-audit__scan-progress progress { inline-size: 100%; accent-color: var(--scvx-primary); }
 .scvx-audit__search { position: relative; flex: 3 1 260px; min-inline-size: 0; display: flex; align-items: center; }
 .scvx-audit__search > .scvx-icon { position: absolute; inset-inline-start: 12px; color: var(--scvx-muted); pointer-events: none; }
 .scvx-audit__search input[type="search"] { box-sizing: border-box; margin: 0; min-inline-size: 0; inline-size: 100%; min-block-size: 40px; padding-inline: 36px 12px; border: 1px solid var(--scvx-border-strong); border-radius: var(--scvx-radius-ctl); background: var(--scvx-card); color: var(--scvx-ink); }

@@ -1,13 +1,6 @@
 <?php
 /**
- * WP-Cron scheduling. Keeps the site scan running in small batches in
- * the background so it never has to run synchronously on a page load,
- * and so large sites finish scanning over several cron ticks instead of
- * one long-running request.
- *
- * Each scvx_15min tick is gated by a throttle: an optional daily time window
- * (evaluated in the WordPress timezone), a per-run post/time budget, a server
- * load ceiling and an optional pause when WP-Cron has been firing late.
+ * Manual scan batch limits and cleanup of the former WP-Cron schedule.
  *
  * @package Scvx\Cron
  */
@@ -38,28 +31,12 @@ final class Scheduler implements Registrable {
 	}
 
 	public function register(): void {
-		add_filter( 'cron_schedules', array( $this, 'add_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected
-		add_action( 'init', array( $this, 'maybe_schedule' ) );
-		add_action( self::HOOK_SITE_SCAN, array( $this, 'run_site_scan_tick' ) );
+		add_action( 'init', array( $this, 'clear_legacy_schedule' ) );
 	}
 
-	/**
-	 * @param array<string,array{interval:int,display:string}> $schedules
-	 *
-	 * @return array<string,array{interval:int,display:string}>
-	 */
-	public function add_schedules( array $schedules ): array {
-		$schedules['scvx_15min'] = array(
-			'interval' => self::TICK_INTERVAL,
-			'display'  => __( 'Every 15 Minutes (Scanvexa SEO — AI Website Analyzer)', 'scanvexa-seo' ),
-		);
-
-		return $schedules;
-	}
-
-	public function maybe_schedule(): void {
-		if ( ! wp_next_scheduled( self::HOOK_SITE_SCAN ) ) {
-			wp_schedule_event( time() + ( 5 * MINUTE_IN_SECONDS ), 'scvx_15min', self::HOOK_SITE_SCAN );
+	public function clear_legacy_schedule(): void {
+		if ( wp_next_scheduled( self::HOOK_SITE_SCAN ) ) {
+			wp_clear_scheduled_hook( self::HOOK_SITE_SCAN );
 		}
 	}
 
