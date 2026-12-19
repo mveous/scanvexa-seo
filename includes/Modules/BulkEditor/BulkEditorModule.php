@@ -85,7 +85,9 @@ final class BulkEditorModule implements Registrable {
 		?>
 		<div class="wrap scvx-react-wrap">
 			<?php ( new HeaderPartial( 'bulk-editor', true ) )->render(); ?>
-			<div class="scvx-page scvx-bulk-page">
+			<div class="scvx-page scvx-bulk-page"
+				data-scvx-load-error="<?php esc_attr_e( 'Could not load this tab. Try again.', 'scanvexa-seo' ); ?>"
+				data-scvx-discard="<?php esc_attr_e( 'Discard unsaved changes and switch content?', 'scanvexa-seo' ); ?>">
 			<?php if ( null !== $saved ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: number of posts */ _n( '%d page updated.', '%d pages updated.', $saved, 'scanvexa-seo' ), $saved ) ); ?></p></div>
 			<?php endif; ?>
@@ -95,27 +97,22 @@ final class BulkEditorModule implements Registrable {
 					<h1><?php esc_html_e( 'Bulk editor', 'scanvexa-seo' ); ?></h1>
 					<p><?php esc_html_e( 'Edit SEO titles and descriptions for multiple pages.', 'scanvexa-seo' ); ?></p>
 				</header>
-				<form class="scvx-bulk__filters" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" role="search">
-					<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>" />
-					<label class="screen-reader-text" for="scvx-bulk-type"><?php esc_html_e( 'Content type', 'scanvexa-seo' ); ?></label>
-					<select id="scvx-bulk-type" name="content_type" class="scvx-bulk__select">
-						<?php foreach ( $types as $name => $type_label ) : ?>
-							<option value="<?php echo esc_attr( $name ); ?>" <?php selected( $name, $type ); ?>><?php echo esc_html( $type_label ); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<span class="scvx-bulk__search">
-						<svg class="scvx-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3" /></svg>
-						<label class="screen-reader-text" for="scvx-bulk-search"><?php esc_html_e( 'Search by page title', 'scanvexa-seo' ); ?></label>
-						<input type="search" id="scvx-bulk-search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search pages…', 'scanvexa-seo' ); ?>" />
-					</span>
-					<button type="submit" class="button"><?php esc_html_e( 'Apply', 'scanvexa-seo' ); ?></button>
-					<?php if ( $filtered ) : ?>
-						<a class="scvx-bulk__reset" href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'content_type' => $type ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Clear search', 'scanvexa-seo' ); ?></a>
-					<?php endif; ?>
-				</form>
+				<nav class="scvx-filter-tabs" aria-label="<?php esc_attr_e( 'Content type', 'scanvexa-seo' ); ?>">
+					<?php foreach ( $types as $name => $type_label ) : ?>
+						<a class="scvx-filter-tab" data-scvx-content-tab
+							href="<?php echo esc_url( add_query_arg( array( 'page' => self::PAGE, 'content_type' => $name, 's' => $search ), admin_url( 'admin.php' ) ) ); ?>"
+							<?php if ( $name === $type ) : ?>aria-current="page"<?php endif; ?>><?php echo esc_html( $type_label ); ?></a>
+					<?php endforeach; ?>
+				</nav>
 			</div>
 
-			<div class="scvx-card scvx-bulk">
+			<div class="scvx-card scvx-bulk scvx-bulk__results">
+				<div class="scvx-bulk__loader" role="status" hidden>
+					<span class="dashicons dashicons-update scvx-spin" aria-hidden="true"></span>
+					<span class="screen-reader-text"><?php esc_html_e( 'Loading content…', 'scanvexa-seo' ); ?></span>
+				</div>
+				<p class="scvx-bulk__load-status" role="status"></p>
+				<div class="scvx-bulk__result-content">
 			<?php if ( ! $query->posts ) : ?>
 				<div class="scvx-bulk__empty">
 					<?php if ( $filtered ) : ?>
@@ -195,6 +192,7 @@ final class BulkEditorModule implements Registrable {
 					?>
 				</p>
 			<?php endif; ?>
+				</div>
 			</div><!-- .scvx-bulk -->
 			</div><!-- .scvx-page -->
 			</div><!-- .scvx-wrap (opened by HeaderPartial) -->

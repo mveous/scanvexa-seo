@@ -435,12 +435,9 @@
 			return;
 		}
 		var status = form.querySelector( '[data-scvx-dirty]' );
-		var submitting = false;
-		var dirty = false;
-
 		function check() {
 			var fields = form.querySelectorAll( 'input[type="text"], textarea' );
-			dirty = Array.prototype.some.call( fields, function ( field ) {
+			var dirty = Array.prototype.some.call( fields, function ( field ) {
 				return field.value !== field.defaultValue;
 			} );
 			form.classList.toggle( 'is-dirty', dirty );
@@ -451,12 +448,104 @@
 
 		form.addEventListener( 'input', check );
 		form.addEventListener( 'submit', function () {
-			submitting = true;
+			form.classList.remove( 'is-dirty' );
 		} );
+	}
+
+	function initBulkTabs() {
+		var page = document.querySelector( '.scvx-bulk-page' );
+		if ( ! page ) {
+			return;
+		}
+
+		var currentUrl = window.location.href;
+		var request;
+		function dirtyForm() {
+			return page.querySelector( '.scvx-bulk__form.is-dirty' );
+		}
+
 		window.addEventListener( 'beforeunload', function ( event ) {
-			if ( dirty && ! submitting ) {
+			if ( dirtyForm() ) {
 				event.preventDefault();
-				event.returnValue = ''; // Browsers show their own wording.
+				event.returnValue = '';
+			}
+		} );
+
+		async function loadTab( url, fromHistory ) {
+			if ( request ) {
+				request.abort();
+			}
+			var controller = new AbortController();
+			request = controller;
+			var status = page.querySelector( '.scvx-bulk__load-status' );
+			var loader = page.querySelector( '.scvx-bulk__loader' );
+			var content = page.querySelector( '.scvx-bulk__result-content' );
+			status.textContent = '';
+			loader.hidden = false;
+			content.inert = true;
+			try {
+				var response = await fetch( url, { signal: controller.signal, credentials: 'same-origin' } );
+				if ( ! response.ok ) {
+					throw new Error( 'Bulk editor request failed' );
+				}
+				var markup = new DOMParser().parseFromString( await response.text(), 'text/html' );
+				var next = markup.querySelector( '.scvx-bulk-page' );
+				if ( ! next || response.redirected ) {
+					throw new Error( 'Bulk editor response is unavailable' );
+				}
+				if ( controller.signal.aborted ) {
+					return;
+				}
+				var restoreFocus = page.contains( document.activeElement );
+				page.replaceChildren( ...next.children );
+				initUnsavedWarning();
+				initLengthHints();
+				if ( ! fromHistory ) {
+					window.history.pushState( null, '', url );
+				}
+				currentUrl = url;
+				if ( restoreFocus ) {
+					page.querySelector( '[data-scvx-content-tab][aria-current="page"]' )?.focus();
+				}
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) {
+					status.textContent = page.dataset.scvxLoadError;
+					if ( fromHistory ) {
+						window.history.replaceState( null, '', currentUrl );
+					}
+				}
+			} finally {
+				if ( request === controller ) {
+					request = null;
+					loader.hidden = true;
+					content.inert = false;
+				}
+			}
+		}
+
+		function canSwitch() {
+			return ! dirtyForm() || window.confirm( page.dataset.scvxDiscard );
+		}
+
+		page.addEventListener( 'click', function ( event ) {
+			var tab = event.target.closest( '[data-scvx-content-tab]' );
+			if ( ! tab || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
+				return;
+			}
+			event.preventDefault();
+			if ( tab.getAttribute( 'aria-current' ) !== 'page' && canSwitch() ) {
+				loadTab( tab.href, false );
+			}
+		} );
+
+		window.addEventListener( 'popstate', function () {
+			if ( window.location.href === currentUrl ) {
+				return;
+			}
+			if ( canSwitch() ) {
+				loadTab( window.location.href, true );
+			} else {
+				window.history.pushState( null, '', currentUrl );
 			}
 		} );
 	}
@@ -464,6 +553,7 @@
 	document.addEventListener( 'DOMContentLoaded', function () {
 		initUnsavedWarning();
 		initLengthHints();
+		initBulkTabs();
 		initSettingsSearch();
 		initRedirectsTables();
 		setScoreRings();

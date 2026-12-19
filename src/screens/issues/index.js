@@ -12,7 +12,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../api';
 import { adminUrl, navigate, useParams } from '../../app/router';
-import { DashIcon } from '../../components/icons';
+import { ChevronIcon, DashIcon } from '../../components/icons';
 import { useToast } from '../../components/toasts';
 import { Badge, Button, Empty, ErrorBox, Pagination, Skeleton, TextArea } from '../../components/ui';
 import './style.css';
@@ -279,16 +279,29 @@ function FindingRow( { issue, group, data, onChanged } ) {
 	);
 }
 
-function IssueGroup( { group, data, aiSettingsUrl, onChanged } ) {
-	const [ open, setOpen ] = useState( group.severity === 'high' );
+function FilterTabs( { label, options, value, onChange } ) {
+	return (
+		<div className="scvx-audit__filter-group">
+			<span className="scvx-audit__filter-label">{ label }</span>
+			<div className="scvx-filter-tabs" role="group" aria-label={ label }>
+				{ options.map( ( [ key, text ] ) => (
+					<button type="button" className="scvx-filter-tab" key={ key } aria-pressed={ key === value } onClick={ () => onChange( key ) }>
+						{ text }
+					</button>
+				) ) }
+			</div>
+		</div>
+	);
+}
+
+function IssueGroup( { group, data, aiSettingsUrl, onChanged, initiallyOpen } ) {
 	const categories = CATEGORIES();
-	const panelId = `scvx-fix-${ group.key.replace( /[^a-z0-9]+/gi, '-' ) }`;
 	const aiEligible = group.issues.filter( ( issue ) => issue.status === 'open' && issue.ai_field && issue.object_id && issue.can_edit ).length;
 	const offerConnect = aiEligible > 0 && data.can_use_ai && ! data.ai_configured;
 
 	return (
-		<article className={ `scvx-group scvx-group--${ group.severity }` }>
-			<header className="scvx-group__head">
+		<details className={ `scvx-group scvx-group--${ group.severity }` } name="scvx-issue-groups" open={ initiallyOpen }>
+			<summary className="scvx-group__head">
 				<div className="scvx-group__intro">
 					<div className="scvx-group__title-line">
 						<span className={ `scvx-sev-pill scvx-sev-pill--${ group.severity }` }>
@@ -304,24 +317,20 @@ function IssueGroup( { group, data, aiSettingsUrl, onChanged } ) {
 					</div>
 					{ group.description && <p className="scvx-group__desc">{ group.description }</p> }
 				</div>
+				<ChevronIcon size={ 18 } />
+			</summary>
+
+			{ offerConnect && (
 				<div className="scvx-group__head-actions">
-					{ offerConnect && (
-						<a className="scvx-find__btn scvx-find__btn--soft" href={ aiSettingsUrl }>
-							<DashIcon name="sparkles" size={ 16 } />
-							{ sprintf( /* translators: %d: number of findings AI could fix */ __( 'Connect AI to auto-generate (%d)', 'scanvexa-seo' ), aiEligible ) }
-						</a>
-					) }
-					{ group.recommendation && (
-						<button type="button" className="scvx-group__how" aria-expanded={ open } aria-controls={ panelId } onClick={ () => setOpen( ! open ) }>
-							<DashIcon name="help" size={ 16 } />
-							{ __( 'How to fix', 'scanvexa-seo' ) }
-						</button>
-					) }
+					<a className="scvx-find__btn scvx-find__btn--soft" href={ aiSettingsUrl }>
+						<DashIcon name="sparkles" size={ 16 } />
+						{ sprintf( /* translators: %d: number of findings AI could fix */ __( 'Connect AI to auto-generate (%d)', 'scanvexa-seo' ), aiEligible ) }
+					</a>
 				</div>
-			</header>
+			) }
 
 			{ group.recommendation && (
-				<div id={ panelId } className="scvx-group__fix" hidden={ ! open }>
+				<div className="scvx-group__fix">
 					<span className="scvx-group__fix-label">{ __( 'Recommendation', 'scanvexa-seo' ) }</span>
 					<p>{ group.recommendation }</p>
 				</div>
@@ -332,7 +341,7 @@ function IssueGroup( { group, data, aiSettingsUrl, onChanged } ) {
 					<FindingRow key={ issue.id } issue={ issue } group={ group } data={ data } onChanged={ onChanged } />
 				) ) }
 			</ul>
-		</article>
+		</details>
 	);
 }
 
@@ -386,35 +395,10 @@ export default function Issues( { config } ) {
 		timer.current = setTimeout( () => navigate( { s: value.trim(), paged: '' } ), 450 );
 	};
 
-	const bySeverity = ( data && data.by_severity ) || null;
 	const byStatus = ( data && data.by_status ) || null;
-	const severityTotal = bySeverity ? bySeverity.high + bySeverity.medium + bySeverity.low : null;
 	const groups = data && data.issues ? groupFindings( data.issues ) : [];
 
-	let intro = __( 'Every finding from your last scan, grouped by issue type.', 'scanvexa-seo' );
-	if ( data && status === 'open' ) {
-		intro = data.total === 0
-			? __( 'No open findings. Run a new scan after you change your content.', 'scanvexa-seo' )
-			: sprintf(
-				/* translators: %s: number of open findings */
-				_n(
-					'%s open finding, grouped by issue type. Fix high-priority items first for the biggest impact.',
-					'%s open findings, grouped by issue type. Fix high-priority items first for the biggest impact.',
-					data.total,
-					'scanvexa-seo'
-				),
-				n( data.total )
-			);
-	}
-
-	const chips = [
-		[ '', sprintf( /* translators: %s: number of findings */ __( 'All (%s)', 'scanvexa-seo' ), severityTotal === null ? '…' : n( severityTotal ) ), null ],
-		...Object.entries( severities ).map( ( [ key, label ] ) => [
-			key,
-			bySeverity ? `${ n( bySeverity[ key ] ) } ${ label }` : label,
-			SEVERITY_ICON[ key ],
-		] ),
-	];
+	const chips = [ [ '', __( 'All', 'scanvexa-seo' ) ], ...Object.entries( severities ) ];
 
 	return (
 		<div className="scvx-audit">
@@ -422,18 +406,17 @@ export default function Issues( { config } ) {
 				<div className="scvx-audit__head">
 					<div className="scvx-audit__intro">
 						<h1 className="scvx-audit__title">{ __( 'SEO issues', 'scanvexa-seo' ) }</h1>
-						<p className="scvx-audit__lead">{ intro }</p>
+						<p className="scvx-audit__lead">{ __( 'Review findings by issue type and fix high-priority issues first.', 'scanvexa-seo' ) }</p>
 					</div>
 					<div className="scvx-audit__chips" role="group" aria-label={ __( 'Filter by severity', 'scanvexa-seo' ) }>
-						{ chips.map( ( [ key, label, icon ] ) => (
+						{ chips.map( ( [ key, label ] ) => (
 							<button
 								key={ key || 'all' }
 								type="button"
-								className={ `scvx-sev-chip scvx-sev-chip--${ key || 'all' }${ severity === key ? ' is-active' : '' }` }
+								className={ `scvx-sev-chip${ severity === key ? ' is-active' : '' }` }
 								aria-pressed={ severity === key }
 								onClick={ () => setFilter( 'severity', key ) }
 							>
-								{ icon && <DashIcon name={ icon } size={ 14 } /> }
 								{ label }
 							</button>
 						) ) }
@@ -461,19 +444,21 @@ export default function Issues( { config } ) {
 								onChange={ ( event ) => onSearch( event.target.value ) }
 							/>
 						</div>
-						<label className="screen-reader-text" htmlFor="scvx-audit-status">{ __( 'Filter by status', 'scanvexa-seo' ) }</label>
-						<select id="scvx-audit-status" className="scvx-audit__select" value={ status } onChange={ ( event ) => setFilter( 'status', event.target.value ) }>
-							{ Object.entries( statuses ).map( ( [ key, label ] ) => (
-								<option key={ key } value={ key }>{ byStatus && key !== 'all' ? `${ label } (${ n( byStatus[ key ] ) })` : label }</option>
-							) ) }
-						</select>
-						<label className="screen-reader-text" htmlFor="scvx-audit-category">{ __( 'Category', 'scanvexa-seo' ) }</label>
-						<select id="scvx-audit-category" className="scvx-audit__select" value={ category } onChange={ ( event ) => setFilter( 'category', event.target.value ) }>
-							<option value="">{ __( 'All categories', 'scanvexa-seo' ) }</option>
-							{ Object.entries( categories ).map( ( [ key, label ] ) => <option key={ key } value={ key }>{ label }</option> ) }
-						</select>
-						{ filtered && <Button ghost onClick={ clearAll }>{ __( 'Reset', 'scanvexa-seo' ) }</Button> }
 					</form>
+					<FilterTabs
+						label={ __( 'Status', 'scanvexa-seo' ) }
+						options={ Object.entries( statuses ).map( ( [ key, label ] ) => [
+							key, byStatus && key !== 'all' ? `${ label } (${ n( byStatus[ key ] ) })` : label,
+						] ) }
+						value={ status }
+						onChange={ ( value ) => setFilter( 'status', value ) }
+					/>
+					<FilterTabs
+						label={ __( 'Category', 'scanvexa-seo' ) }
+						options={ [ [ '', __( 'All categories', 'scanvexa-seo' ) ], ...Object.entries( categories ) ] }
+						value={ category }
+						onChange={ ( value ) => setFilter( 'category', value ) }
+					/>
 				</div>
 			</section>
 
@@ -483,10 +468,11 @@ export default function Issues( { config } ) {
 				<div aria-busy={ loading } className={ loading ? 'scvx-audit__results is-loading' : 'scvx-audit__results' }>
 					{ groups.length > 0 ? (
 						<div className="scvx-groups">
-							{ groups.map( ( group ) => (
+							{ groups.map( ( group, index ) => (
 								<IssueGroup
 									key={ group.key }
 									group={ group }
+									initiallyOpen={ index === 0 }
 									data={ data }
 									aiSettingsUrl={ adminUrl( settingsPage, { tab: 'ai' } ) }
 									onChanged={ reload }

@@ -7,12 +7,9 @@
 .scvx-audit__title { margin: 0; padding: 0; font-size: var(--scvx-fs-xl); font-weight: 700; line-height: var(--scvx-lh-tight); color: var(--scvx-ink); }
 .scvx-audit__lead { margin: 0; color: var(--scvx-muted); font-size: var(--scvx-fs-base); max-inline-size: 70ch; }
 
-/* Severity filters use neutral surfaces and labeled status icons. */
+/* Severity filters */
 .scvx-audit__chips { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-2); }
 .scvx-sev-chip { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding: 4px 12px; border: 2px solid var(--scvx-border); border-radius: var(--scvx-radius-pill); background: var(--scvx-card); color: var(--scvx-ink); font: inherit; font-size: var(--scvx-fs-xs); font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; transition: border-color var(--scvx-dur) var(--scvx-ease), filter var(--scvx-dur) var(--scvx-ease); }
-.scvx-sev-chip--high .scvx-icon { color: var(--scvx-danger-ink); }
-.scvx-sev-chip--medium .scvx-icon { color: var(--scvx-warning-ink); }
-.scvx-sev-chip--low .scvx-icon { color: var(--scvx-muted); }
 .scvx-sev-chip:hover { filter: brightness(.96); }
 .scvx-sev-chip.is-active { background: var(--scvx-primary-soft); border-color: var(--scvx-primary); color: var(--scvx-primary-ink); }
 .scvx-sev-chip:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 2px; }
@@ -20,8 +17,8 @@
 /* Toolbar: status, category, and search. */
 .scvx-audit__toolbar { margin-block-start: var(--scvx-sp-4); padding-block-start: var(--scvx-sp-4); border-block-start: 1px solid var(--scvx-border); }
 .scvx-audit__filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2); }
-.scvx-audit .scvx-audit__select { min-block-size: 40px; min-inline-size: 0; flex: 1 1 140px; max-inline-size: none; margin: 0; padding-block: 0; border: 1px solid var(--scvx-border-strong); border-radius: var(--scvx-radius-ctl); background-color: var(--scvx-card); color: var(--scvx-ink); font-size: var(--scvx-fs-sm); }
-.scvx-audit .scvx-audit__select:focus { outline: none; border-color: var(--scvx-primary); box-shadow: var(--scvx-ring); }
+.scvx-audit__filter-group { display: grid; gap: var(--scvx-sp-2); margin-block-start: var(--scvx-sp-3); }
+.scvx-audit__filter-label { font-weight: 600; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); }
 .scvx-audit__search { position: relative; flex: 3 1 260px; min-inline-size: 0; display: flex; align-items: center; }
 .scvx-audit__search > .scvx-icon { position: absolute; inset-inline-start: 12px; color: var(--scvx-muted); pointer-events: none; }
 .scvx-audit__search input[type="search"] { box-sizing: border-box; margin: 0; min-inline-size: 0; inline-size: 100%; min-block-size: 40px; padding-inline: 36px 12px; border: 1px solid var(--scvx-border-strong); border-radius: var(--scvx-radius-ctl); background: var(--scvx-card); color: var(--scvx-ink); }
@@ -32,16 +29,17 @@
 .scvx-groups { display: flex; flex-direction: column; gap: var(--scvx-sp-4); }
 .scvx-group { display: flex; flex-direction: column; gap: var(--scvx-sp-4); padding: var(--scvx-sp-5) var(--scvx-sp-6); background: var(--scvx-card); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius); box-shadow: var(--scvx-shadow-sm); }
 .scvx-group--skel { gap: var(--scvx-sp-2); }
-.scvx-group__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--scvx-sp-3); }
+.scvx-group__head { display: flex; align-items: center; justify-content: space-between; gap: var(--scvx-sp-3); list-style: none; cursor: pointer; }
+.scvx-group__head::-webkit-details-marker { display: none; }
+.scvx-group__head:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 4px; border-radius: var(--scvx-radius-sm); }
+.scvx-group[open] .scvx-group__head > .scvx-icon { transform: rotate(180deg); }
+.scvx-group[open] .scvx-group__head ~ * { margin-block-start: var(--scvx-sp-4); }
 .scvx-group__intro { display: flex; flex-direction: column; gap: var(--scvx-sp-1); flex: 1 1 420px; min-width: 0; }
 .scvx-group__title-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-2); }
 .scvx-group__title { margin: 0; font-size: var(--scvx-fs-md); font-weight: 650; line-height: var(--scvx-lh-snug); color: var(--scvx-ink); }
 .scvx-group__tag { padding: 2px 8px; border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-sm); background: var(--scvx-surface); color: var(--scvx-muted); font-size: var(--scvx-fs-xs); font-weight: 500; font-variant-numeric: tabular-nums; }
 .scvx-group__desc { margin: 0; color: var(--scvx-muted); font-size: var(--scvx-fs-sm); max-inline-size: 75ch; }
 .scvx-group__head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--scvx-sp-3); }
-.scvx-group__how { display: inline-flex; align-items: center; gap: 4px; min-block-size: 32px; padding: 0; border: 0; background: none; color: var(--scvx-primary); font: inherit; font-size: var(--scvx-fs-sm); font-weight: 600; cursor: pointer; }
-.scvx-group__how:hover { text-decoration: underline; }
-.scvx-group__how:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 2px; border-radius: 4px; }
 .scvx-group__fix { display: flex; flex-direction: column; gap: 4px; padding: var(--scvx-sp-4); background: var(--scvx-surface); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-ctl); }
 .scvx-group__fix[hidden] { display: none; }
 .scvx-group__fix-label { font-size: var(--scvx-fs-xs); font-weight: 650; color: var(--scvx-ink); }
@@ -95,7 +93,8 @@ a.scvx-group__page-title:focus-visible { outline: 2px solid var(--scvx-primary);
 	.scvx-audit__head { align-items: flex-start; }
 	.scvx-audit__search { flex: 1 1 100%; }
 	.scvx-group { padding: var(--scvx-sp-4); }
-	.scvx-group__row { flex-direction: column; align-items: stretch; }
+	.scvx-group__row { flex-flow: column nowrap; align-items: stretch; }
+	.scvx-group__page { flex: 0 1 auto; }
 	.scvx-group__actions { justify-content: flex-start; }
 	.scvx-find__fixed { text-align: start; }
 	.scvx-find__fixed-title { justify-content: flex-start; }
