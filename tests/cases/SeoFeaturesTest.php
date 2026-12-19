@@ -655,9 +655,9 @@ scvx_test(
 	'List column: shows the stored score, or a not-scanned marker, plus noindex / missing title / missing description flags',
 	function () {
 		scvx_reset_options();
-		assert_contains( 'scvx-score--good">92', ListColumns::cell_html( 92, false, false, false ) );
-		assert_contains( 'scvx-score--ok">60', ListColumns::cell_html( 60, false, false, false ) );
-		assert_contains( 'scvx-score--poor">10', ListColumns::cell_html( 10, false, false, false ) );
+		assert_contains( 'scvx-score--good">92%</strong>', ListColumns::cell_html( 92, false, false, false ) );
+		assert_contains( 'scvx-score--ok">60%</strong>', ListColumns::cell_html( 60, false, false, false ) );
+		assert_contains( 'scvx-score--poor">10%</strong>', ListColumns::cell_html( 10, false, false, false ) );
 		assert_contains( 'Not scanned yet', ListColumns::cell_html( null, false, false, false ) );
 
 		$html = ListColumns::cell_html( 50, true, true, true );
@@ -666,6 +666,14 @@ scvx_test(
 		assert_contains( 'no description', $html );
 		assert_true( false === strpos( ListColumns::cell_html( 50, false, false, false ), 'scvx-flag' ), 'no flags when nothing is wrong' );
 
-		assert_same( array( 'a' => 'b', ListColumns::COLUMN => 'SEO' ), ( new ListColumns( new MetaRepository() ) )->add_column( array( 'a' => 'b' ) ) );
+		assert_same(
+			array(
+				'a'                             => 'b',
+				ListColumns::COLUMN              => 'SEO Details',
+				ListColumns::TITLE_COLUMN        => 'SEO title',
+				ListColumns::DESCRIPTION_COLUMN  => 'Meta description',
+			),
+			( new ListColumns( new MetaRepository() ) )->add_column( array( 'a' => 'b' ) )
+		);
 	}
 );
