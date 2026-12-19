@@ -113,8 +113,7 @@ final class IssuesApi extends AbstractController {
 		$issues = array();
 		foreach ( $rows as $issue ) {
 			$object_id = (int) $issue['object_id'];
-			$details   = json_decode( (string) ( $issue['meta'] ?? '' ), true );
-			$details   = is_array( $details ) ? $details : array();
+			$details   = $auditor->finding_details( $issue );
 			$ts        = strtotime( (string) $issue['detected_at'] . ' UTC' );
 
 			$issues[] = array(

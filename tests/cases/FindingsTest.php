@@ -190,6 +190,20 @@ scvx_test(
 );
 
 scvx_test(
+	'Existing findings get current fix guidance without rescanning',
+	function () {
+		$auditor = new SiteAuditor( new MetaRepository() );
+		$old_schema = $auditor->finding_details( array( 'issue_type' => 'invalid_schema_node', 'meta' => '{}' ) );
+		assert_contains( 'JSON-LD', $old_schema['recommendation'] );
+		$old_find = $auditor->finding_details( array( 'issue_type' => 'missing_description', 'meta' => '{"links":["/example"]}' ) );
+		assert_contains( 'Scanvexa SEO panel', $old_find['recommendation'] );
+		assert_same( array( '/example' ), $old_find['links'] );
+		$custom = $auditor->finding_details( array( 'issue_type' => 'custom_addon', 'meta' => '{"recommendation":"An add-on suggestion"}' ) );
+		assert_same( 'An add-on suggestion', $custom['recommendation'] );
+	}
+);
+
+scvx_test(
 	'Settings: obsolete scan schedules are ignored',
 	function () {
 		$settings = new Settings();

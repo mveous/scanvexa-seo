@@ -85,24 +85,17 @@ function groupFindings( issues ) {
 	return groups;
 }
 
-function Evidence( { details, showRecommendation } ) {
+function Evidence( { details } ) {
 	const lists = Object.entries( details.lists || {} );
-	const reco = showRecommendation && details.recommendation;
-	if ( ! reco && lists.length === 0 && ! details.limitations ) {
+	if ( lists.length === 0 && ! details.limitations && ! details.confidence ) {
 		return null;
 	}
 	const labels = LIST_LABELS();
 	const confidence = CONFIDENCE();
 	return (
 		<details className="scvx-find__details">
-			<summary>{ reco ? __( 'Evidence and recommendation', 'scanvexa-seo' ) : __( 'Evidence', 'scanvexa-seo' ) }</summary>
+			<summary>{ __( 'Evidence', 'scanvexa-seo' ) }</summary>
 			<div className="scvx-find__details-body">
-				{ reco && (
-					<p className="scvx-find__reco">
-						<DashIcon name="bulb" size={ 16 } />
-						<span><strong>{ __( 'Recommended fix:', 'scanvexa-seo' ) }</strong> { details.recommendation }</span>
-					</p>
-				) }
 				{ lists.map( ( [ key, items ] ) => (
 					<div key={ key }>
 						<p className="scvx-find__label">{ labels[ key ] || key }</p>
@@ -111,9 +104,10 @@ function Evidence( { details, showRecommendation } ) {
 						</ul>
 					</div>
 				) ) }
-				{ details.confidence && (
+				{ ( details.confidence || details.limitations ) && (
 					<p className="scvx-find__confidence">
-						<strong>{ ( confidence[ details.confidence ] || details.confidence ) + '.' }</strong> { details.limitations }
+						{ details.confidence && <><strong>{ ( confidence[ details.confidence ] || details.confidence ) + '.' }</strong>{ ' ' }</> }
+						{ details.limitations }
 					</p>
 				) }
 			</div>
@@ -271,7 +265,10 @@ function FindingRow( { issue, group, data, onChanged } ) {
 					</span>
 				</p>
 				{ ownDescription && <p className="scvx-group__row-desc">{ issue.description }</p> }
-				{ issue.details && <Evidence details={ issue.details } showRecommendation={ ! group.recommendation } /> }
+				{ ! group.recommendation && issue.details?.recommendation && (
+					<p className="scvx-group__row-desc"><strong>{ __( 'How to fix:', 'scanvexa-seo' ) }</strong>{ ' ' }{ issue.details.recommendation }</p>
+				) }
+				{ issue.details && <Evidence details={ issue.details } /> }
 			</div>
 			<div className="scvx-group__actions">
 				<RowActions issue={ issue } data={ data } primaryEdit={ group.severity === 'high' } onChanged={ onChanged } />
@@ -332,7 +329,7 @@ function IssueGroup( { group, data, aiSettingsUrl, onChanged, initiallyOpen } ) 
 
 			{ group.recommendation && (
 				<div className="scvx-group__fix">
-					<span className="scvx-group__fix-label">{ __( 'Recommendation', 'scanvexa-seo' ) }</span>
+					<span className="scvx-group__fix-label">{ __( 'How to fix', 'scanvexa-seo' ) }</span>
 					<p>{ group.recommendation }</p>
 				</div>
 			) }

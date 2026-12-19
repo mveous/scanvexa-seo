@@ -839,6 +839,30 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
+	 * Resolve current fix guidance for findings stored before it was available.
+	 *
+	 * @param array<string,mixed> $issue Stored finding.
+	 * @return array<string,mixed>
+	 */
+	public function finding_details( array $issue ): array {
+		$details = json_decode( (string) ( $issue['meta'] ?? '' ), true );
+		$details = is_array( $details ) ? $details : array();
+		$guide   = $this->issue_guide()[ $issue['issue_type'] ?? '' ] ?? null;
+
+		if ( null !== $guide ) {
+			$details['recommendation'] = $guide['fix'];
+			$details['confidence']      = $guide['confidence'];
+			$details['limitations']     = $guide['note'];
+		} elseif ( empty( $details['recommendation'] ) ) {
+			$details['recommendation'] = ! empty( $details['geo_fix'] )
+				? $details['geo_fix']
+				: __( 'Review the issue description and the evidence for the affected page or setting. Make the relevant change, then scan again to check the result.', 'scanvexa-seo' );
+		}
+
+		return $details;
+	}
+
+	/**
 	 * Fix advice and detection confidence per issue type.
 	 *
 	 * @return array<string,array{fix:string,confidence:string,note:string}>
@@ -846,27 +870,27 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	private function issue_guide(): array {
 		return array(
 			'missing_title'          => array(
-				'fix'        => __( 'Set an SEO title of roughly 50-60 characters that describes the page.', 'scanvexa-seo' ),
+				'fix'        => __( 'Edit the page, open the Scanvexa SEO panel, and enter a title that describes the page. Update the page to save it.', 'scanvexa-seo' ),
 				'confidence' => 'high',
 				'note'       => __( 'Detected from the stored SEO title and the post title.', 'scanvexa-seo' ),
 			),
 			'missing_description'    => array(
-				'fix'        => __( 'Write a unique meta description of roughly 140-160 characters, or use "Fix with AI" to draft one you can review.', 'scanvexa-seo' ),
+				'fix'        => __( 'Edit the page and open the Scanvexa SEO panel. In Meta description, write a short summary specific to this page, then update the page.', 'scanvexa-seo' ),
 				'confidence' => 'high',
 				'note'       => __( 'Only an explicitly saved description counts; search engines may still show an automatic snippet.', 'scanvexa-seo' ),
 			),
 			'duplicate_title'        => array(
-				'fix'        => __( 'Give each page its own descriptive title.', 'scanvexa-seo' ),
+				'fix'        => __( 'Use the pages listed under Evidence to find the duplicates. In the Scanvexa SEO panel, give each page a title that describes its own content.', 'scanvexa-seo' ),
 				'confidence' => 'high',
 				'note'       => __( 'Compared across published pages scanned by this plugin only.', 'scanvexa-seo' ),
 			),
 			'duplicate_description'  => array(
-				'fix'        => __( 'Write a distinct meta description for each page.', 'scanvexa-seo' ),
+				'fix'        => __( 'Open each page listed under Evidence and edit its Meta description in the Scanvexa SEO panel. Summarize what is unique about each page.', 'scanvexa-seo' ),
 				'confidence' => 'high',
 				'note'       => __( 'Compared across explicitly saved descriptions of published pages.', 'scanvexa-seo' ),
 			),
 			'missing_h1'             => array(
-				'fix'        => __( 'Make sure the page has one H1 heading (often the page title).', 'scanvexa-seo' ),
+				'fix'        => __( 'Preview the page and check whether the theme already displays its title as an H1. If it does not, set the main heading to H1 in the editor.', 'scanvexa-seo' ),
 				'confidence' => 'medium',
 				'note'       => __( 'Only the post content is inspected. Many themes print the page title as an H1 outside the content, in which case this is not a real problem.', 'scanvexa-seo' ),
 			),
@@ -886,7 +910,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'note'       => __( 'Decorative images may intentionally have empty ALT text.', 'scanvexa-seo' ),
 			),
 			'thin_content'           => array(
-				'fix'        => __( 'Expand the page with useful, original information if it is meant to rank.', 'scanvexa-seo' ),
+				'fix'        => __( 'If this page is meant to appear in search, add information that helps readers complete their task. Include details such as steps, examples, or answers that are missing from the page.', 'scanvexa-seo' ),
 				'confidence' => 'medium',
 				'note'       => __( 'Word count is a rough signal; short pages such as contact pages can be perfectly fine.', 'scanvexa-seo' ),
 			),
@@ -939,6 +963,11 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'fix'        => __( 'Confirm the noindex setting is intended; clear it if the page should appear in search.', 'scanvexa-seo' ),
 				'confidence' => 'high',
 				'note'       => __( 'Reflects this plugin\'s noindex setting for the page only.', 'scanvexa-seo' ),
+			),
+			'invalid_schema_node'    => array(
+				'fix'        => __( 'Open the affected page’s Scanvexa schema settings. Correct the invalid @type in the custom JSON-LD or restore the default schema, then run the Schema scan again.', 'scanvexa-seo' ),
+				'confidence' => 'medium',
+				'note'       => __( 'Checks the structure of Scanvexa’s schema output. A theme or add-on can also modify that output.', 'scanvexa-seo' ),
 			),
 		);
 	}

@@ -182,8 +182,7 @@ final class IssuesView implements View {
 								$obj_title    = $object_id ? get_the_title( $object_id ) : '';
 								$ai_field     = SiteAuditor::ai_fix_field( (string) $issue['issue_type'] );
 								$row_status   = (string) $issue['status'];
-								$details      = json_decode( (string) ( $issue['meta'] ?? '' ), true );
-								$details      = is_array( $details ) ? $details : array();
+								$details      = $auditor->finding_details( $issue );
 								$can_edit     = $object_id ? current_user_can( 'edit_post', $object_id ) : current_user_can( 'edit_posts' );
 								$detected_ts  = strtotime( (string) $issue['detected_at'] . ' UTC' );
 								?>
@@ -303,12 +302,16 @@ final class IssuesView implements View {
 			}
 		}
 
-		if ( '' === $recommendation && ! $has_lists ) {
+		if ( '' !== $recommendation ) {
+			?><p><strong><?php esc_html_e( 'How to fix:', 'scanvexa-seo' ); ?></strong> <?php echo esc_html( $recommendation ); ?></p><?php
+		}
+
+		if ( ! $has_lists && '' === $confidence && '' === $limitations ) {
 			return;
 		}
 		?>
 		<details class="scvx-issue-details">
-			<summary><?php esc_html_e( 'Evidence and recommendation', 'scanvexa-seo' ); ?></summary>
+			<summary><?php esc_html_e( 'Evidence', 'scanvexa-seo' ); ?></summary>
 
 			<?php foreach ( $lists as $key => $label ) : ?>
 				<?php if ( ! empty( $details[ $key ] ) && is_array( $details[ $key ] ) ) : ?>
@@ -330,13 +333,11 @@ final class IssuesView implements View {
 				<?php endif; ?>
 			<?php endforeach; ?>
 
-			<?php if ( '' !== $recommendation ) : ?>
-				<p><strong><?php esc_html_e( 'Recommended fix:', 'scanvexa-seo' ); ?></strong> <?php echo esc_html( $recommendation ); ?></p>
-			<?php endif; ?>
-
-			<?php if ( '' !== $confidence ) : ?>
+			<?php if ( '' !== $confidence || '' !== $limitations ) : ?>
 				<p class="description">
-					<strong><?php echo esc_html( $confidence_labels[ $confidence ] ?? $confidence ); ?>.</strong>
+					<?php if ( '' !== $confidence ) : ?>
+						<strong><?php echo esc_html( $confidence_labels[ $confidence ] ?? $confidence ); ?>.</strong>
+					<?php endif; ?>
 					<?php echo esc_html( $limitations ); ?>
 				</p>
 			<?php endif; ?>

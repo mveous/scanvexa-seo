@@ -81,8 +81,6 @@ a.scvx-group__page-title:focus-visible { outline: 2px solid var(--scvx-primary);
 .scvx-find__details > summary:focus-visible { outline: 2px solid var(--scvx-primary); outline-offset: 2px; border-radius: 4px; }
 .scvx-find__details-body { display: grid; gap: var(--scvx-sp-2); margin-block-start: var(--scvx-sp-2); padding: var(--scvx-sp-3); background: var(--scvx-surface); border-radius: var(--scvx-radius-sm); font-size: var(--scvx-fs-sm); }
 .scvx-find__details-body p { margin: 0; }
-.scvx-find__reco { display: flex; gap: var(--scvx-sp-2); align-items: flex-start; }
-.scvx-find__reco .scvx-icon { flex: none; margin-block-start: 2px; color: var(--scvx-primary); }
 .scvx-find__label { font-size: var(--scvx-fs-xs); font-weight: 650; color: var(--scvx-muted); }
 .scvx-find__list { margin: var(--scvx-sp-1) 0 0; padding-inline-start: 18px; list-style: disc; overflow-wrap: anywhere; }
 .scvx-find__confidence { color: var(--scvx-muted); }
