@@ -207,7 +207,6 @@ final class Settings implements Registrable {
 			),
 			'advanced' => array(
 				'remove_data_on_uninstall' => false,
-				'scan_frequency'           => 'daily',
 				'window_enabled'           => false,
 				'window_start'             => '01:00',
 				'window_end'               => '06:00',
@@ -876,7 +875,6 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_advanced( array $raw ): array {
-		$frequency = $raw['scan_frequency'] ?? 'daily';
 
 		$defaults  = self::defaults()['advanced'];
 		$time      = static function ( $value, string $fallback ): string {
@@ -887,7 +885,6 @@ final class Settings implements Registrable {
 
 		return array(
 			'remove_data_on_uninstall' => ! empty( $raw['remove_data_on_uninstall'] ),
-			'scan_frequency'           => in_array( $frequency, array( 'daily', 'weekly', 'manual' ), true ) ? $frequency : 'daily',
 			'window_enabled'           => ! empty( $raw['window_enabled'] ),
 			'window_start'             => $time( $raw['window_start'] ?? '', $defaults['window_start'] ),
 			'window_end'               => $time( $raw['window_end'] ?? '', $defaults['window_end'] ),

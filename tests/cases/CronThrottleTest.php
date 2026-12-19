@@ -35,7 +35,7 @@ class Scvx_Fake_Scanner implements BatchScanner {
 	public function get_latest_summary(): ?array { return null; }
 	public function remaining_in_queue(): int { return max( 0, $this->total - $this->cursor ); }
 
-	public function run_batch( int $batch_size = 50, int $time_budget = 0 ): array {
+	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true ): array {
 		$this->calls[] = array( $batch_size, $time_budget );
 
 		if ( $this->locked ) {
@@ -346,9 +346,9 @@ scvx_test(
 );
 
 scvx_test(
-	'Scheduler: idle tick records nothing-to-do and "Off" automatic scans never start one',
+	'Scheduler: idle ticks never start a scan even with a legacy daily schedule',
 	function () {
-		scvx_throttle_reset( array( 'scan_frequency' => 'manual' ) );
+		scvx_throttle_reset( array( 'scan_frequency' => 'daily' ) );
 		$scan = new Scvx_Fake_Scanner( 0 );
 		$s    = new Scheduler( fn() => $scan );
 		$s->run_site_scan_tick( 100 );
@@ -371,7 +371,7 @@ scvx_test(
 		assert_same( 5, $c['max_seconds_per_run'] );
 		assert_same( 0.0, $c['max_load'] );
 		assert_true( true === $c['window_enabled'] && true === $c['pause_on_stalled_cron'] );
-		assert_same( 'daily', $c['scan_frequency'] );
+		assert_true( ! array_key_exists( 'scan_frequency', $c ) );
 
 		$d = $m->invoke( new Settings(), array() );
 		assert_true( false === $d['window_enabled'] && 100 === $d['max_posts_per_run'] );

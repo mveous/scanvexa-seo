@@ -28,8 +28,7 @@ final class Scheduler implements Registrable {
 	public const HOOK_SITE_SCAN = 'scvx/cron/site_scan';
 	public const STATUS_OPTION  = 'scvx_cron_status';
 
-	private const RESCAN_INTERVAL = DAY_IN_SECONDS;
-	private const TICK_INTERVAL   = 15 * MINUTE_IN_SECONDS;
+	private const TICK_INTERVAL = 15 * MINUTE_IN_SECONDS;
 
 	/** @var (callable():?object)|null Scanner factory (tests); defaults to the container's auditor. */
 	private $scanner_provider;
@@ -65,8 +64,7 @@ final class Scheduler implements Registrable {
 	}
 
 	/**
-	 * Runs on every cron tick: continues an in-progress scan, or starts a
-	 * fresh one if the last completed scan is older than the rescan interval.
+	 * Continues a scan that is already in progress.
 	 * At most one budgeted batch is processed per tick, and only when the
 	 * throttle allows it. The scanner's saved cursor means a paused or
 	 * budget-limited run resumes exactly where it stopped. Manual (REST)
@@ -87,7 +85,7 @@ final class Scheduler implements Registrable {
 			return;
 		}
 
-		if ( ! $auditor->is_scan_in_progress() && ! $this->scan_is_due( $auditor, $now ) ) {
+		if ( ! $auditor->is_scan_in_progress() ) {
 			$this->record( $state, $now, 'idle', '' );
 			return;
 		}
@@ -100,7 +98,7 @@ final class Scheduler implements Registrable {
 
 		$settings = $this->throttle_settings();
 		$started  = microtime( true );
-		$result   = $auditor->run_batch( $settings['max_posts_per_run'], $settings['max_seconds_per_run'] );
+		$result   = $auditor->run_batch( $settings['max_posts_per_run'], $settings['max_seconds_per_run'], false );
 
 		$this->record(
 			$state,
@@ -114,18 +112,6 @@ final class Scheduler implements Registrable {
 				'seconds'   => round( microtime( true ) - $started, 2 ),
 			)
 		);
-	}
-
-	private function scan_is_due( BatchScanner $auditor, int $now ): bool {
-		$interval = $this->rescan_interval();
-		if ( null === $interval ) {
-			return false; // Automatic scans are switched off; manual scans still work.
-		}
-
-		$summary      = $auditor->get_latest_summary();
-		$last_scan_at = $summary['last_scan_at'] ?? null;
-
-		return null === $last_scan_at || ( $now - strtotime( $last_scan_at . ' UTC' ) ) >= $interval;
 	}
 
 	/**
@@ -312,22 +298,6 @@ final class Scheduler implements Registrable {
 			'max_load'         => $settings['max_load'],
 			'scan_in_progress' => $auditor ? $auditor->is_scan_in_progress() : false,
 			'remaining'        => $auditor ? $auditor->remaining_in_queue() : 0,
-			'auto_scans'       => null !== $this->rescan_interval(),
 		);
-	}
-
-	/**
-	 * Seconds between automatic scans per the "Automatic scans" setting, or
-	 * null when they are turned off.
-	 */
-	public function rescan_interval(): ?int {
-		$settings  = get_option( 'scvx_settings', array() );
-		$frequency = is_array( $settings ) ? (string) ( $settings['advanced']['scan_frequency'] ?? 'daily' ) : 'daily';
-
-		if ( 'manual' === $frequency ) {
-			return null;
-		}
-
-		return 'weekly' === $frequency ? WEEK_IN_SECONDS : self::RESCAN_INTERVAL;
 	}
 }

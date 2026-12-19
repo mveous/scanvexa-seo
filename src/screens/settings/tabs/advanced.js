@@ -5,7 +5,7 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
-import { Chip, Loading, SelectField, TextField } from '../../../components/ui';
+import { Chip, Loading, TextField } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
 import { Advanced, FieldGrid, KeyValues, Rows, Section, TabPage, ToggleRow } from '../tabkit';
 
@@ -111,21 +111,9 @@ export default function Tab() {
 				<Section
 					icon="refresh"
 					title={ __( 'Background scans', 'scanvexa-seo' ) }
-					help={ __( 'Scans run in small batches through WP-Cron, so they depend on your site receiving visits (or a real cron job). A scan in progress always finishes.', 'scanvexa-seo' ) }
+					help={ __( 'Scans run in small batches through WP-Cron, after you start them manually.', 'scanvexa-seo' ) }
 				>
-					<FieldGrid>
-						<SelectField
-							label={ __( 'Automatic scan schedule', 'scanvexa-seo' ) }
-							help={ __( 'How often a full content scan starts on its own.', 'scanvexa-seo' ) }
-							options={ [
-								{ value: 'daily', label: __( 'Daily', 'scanvexa-seo' ) },
-								{ value: 'weekly', label: __( 'Weekly', 'scanvexa-seo' ) },
-								{ value: 'manual', label: __( 'Off (manual scans only)', 'scanvexa-seo' ) },
-							] }
-							{ ...s.bind( 'scan_frequency' ) }
-						/>
-						<Status />
-					</FieldGrid>
+					<Status />
 				</Section>
 
 				<Section

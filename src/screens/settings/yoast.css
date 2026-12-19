@@ -70,7 +70,7 @@
 .scvx-yo-block__fields .components-base-control__help, .scvx-yo-block__fields .scvx-field__help { margin-block: 6px 0; }
 
 /* ---- Separator picker: square buttons that wrap evenly ---- */
-.scvx-yo .scvx-st-seg { display: grid; grid-template-columns: repeat(7, 44px); gap: var(--scvx-sp-2); padding: 0; background: transparent; border: 0; }
+.scvx-yo .scvx-st-seg { display: flex; flex-wrap: wrap; gap: var(--scvx-sp-2); padding: 0; background: transparent; border: 0; }
 .scvx-yo .scvx-st-seg__item { min-inline-size: 0; inline-size: 44px; block-size: 44px; padding: 0; background: var(--scvx-card); border: 1px solid var(--scvx-border); border-radius: var(--scvx-radius-ctl); color: var(--scvx-ink); }
 .scvx-yo .scvx-st-seg__item:hover { border-color: var(--scvx-primary); }
 .scvx-yo .scvx-st-seg__item.is-on { border-color: var(--scvx-primary); background: var(--scvx-primary-soft); color: var(--scvx-primary-ink); box-shadow: 0 0 0 1px var(--scvx-primary); }

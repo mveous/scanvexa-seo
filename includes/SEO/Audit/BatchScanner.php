@@ -24,10 +24,11 @@ interface BatchScanner {
 	public function remaining_in_queue(): int;
 
 	/**
-	 * @param int $batch_size  Maximum posts to process.
-	 * @param int $time_budget Soft cap in seconds (0 = none). At least one post is always processed.
+	 * @param int  $batch_size    Maximum posts to process.
+	 * @param int  $time_budget   Soft cap in seconds (0 = none).
+	 * @param bool $start_if_idle Whether to start a scan when no queue exists.
 	 *
 	 * @return array{processed:int,remaining:int,finished:bool,locked?:bool}
 	 */
-	public function run_batch( int $batch_size = 50, int $time_budget = 0 ): array;
+	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true ): array;
 }

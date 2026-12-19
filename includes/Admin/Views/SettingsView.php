@@ -304,7 +304,7 @@ final class SettingsView implements View {
 			),
 			'advanced'      => array(
 				'icon' => 'admin-settings',
-				'desc' => __( 'Scan schedule and limits, background work throttling, and data removal.', 'scanvexa-seo' ),
+				'desc' => __( 'Background scan limits and data removal.', 'scanvexa-seo' ),
 			),
 			'privacy'       => array(
 				'icon' => 'shield',

@@ -5,11 +5,9 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { useFetch } from '../../api';
 import { adminUrl } from '../../app/router';
 import { useToast } from '../../components/toasts';
-import { ChevronIcon, DashIcon } from '../../components/icons';
-import { Button, Card, ErrorBox, Skeleton } from '../../components/ui';
-import { GeoCard, HistoryCard, IntegrationsCard, NextFix } from './Cards';
+import { Button, ErrorBox, Skeleton } from '../../components/ui';
+import { IntegrationsGrid, NextFix } from './Cards';
 import useReturnStatus from '../google/useReturnStatus';
-import Trend from './Trend';
 import './style.css';
 import useScan from './useScan';
 
@@ -91,35 +89,6 @@ function ScanControl( { data, canScan, primary, onDone } ) {
 }
 
 /** Automatic-scan status as one badge, linking to where it is configured. */
-function CronBadge( { cron, href } ) {
-	if ( ! ( 'auto_scans' in cron ) ) {
-		return null;
-	}
-	let tone = 'ok';
-	let icon = 'check';
-	let label = __( 'Auto-scans on', 'scanvexa-seo' );
-	if ( ! cron.auto_scans ) {
-		tone = 'off';
-		icon = 'clock';
-		label = __( 'Auto-scans off', 'scanvexa-seo' );
-	} else if ( cron.window_paused ) {
-		tone = 'warn';
-		icon = 'clock';
-		/* translators: %s: date and time the scan window opens */
-		label = sprintf( __( 'Scans paused until %s', 'scanvexa-seo' ), cron.window_opens_at );
-	} else if ( cron.stalled ) {
-		tone = 'warn';
-		icon = 'alert';
-		label = __( 'WP-Cron looks stalled', 'scanvexa-seo' );
-	}
-	return (
-		<a className={ `scvx-status-pill scvx-status-pill--${ tone }` } href={ href }>
-			<DashIcon name={ icon } size={ 14 } />
-			{ label }
-		</a>
-	);
-}
-
 function HealthScore( { overall } ) {
 	const tones = { good: __( 'Good', 'scanvexa-seo' ), ok: __( 'Needs work', 'scanvexa-seo' ), poor: __( 'Poor', 'scanvexa-seo' ) };
 	return (
@@ -195,8 +164,6 @@ export default function Dashboard( { config } ) {
 	const bySeverity = summary.issues_by_severity || {};
 	const issueCount = ( bySeverity.high || 0 ) + ( bySeverity.medium || 0 ) + ( bySeverity.low || 0 );
 	const lastScan = summary.last_scan_at || null;
-	const geo = data.geo;
-	const cron = data.cron || {};
 	const history = data.history || [];
 	const lastCompleted = history.find( ( scan ) => scan.status === 'completed' );
 
@@ -256,43 +223,7 @@ export default function Dashboard( { config } ) {
 				) }
 			</section>
 
-			{ ! pending && (
-				<>
-					<details className="scvx-dash__details" name="scvx-reports">
-						<summary>
-							{ __( 'AI search & integrations', 'scanvexa-seo' ) }
-							<ChevronIcon size={ 18 } />
-						</summary>
-						<div className="scvx-dash__details-body">
-							<div className="scvx-dash__row">
-								{ geo ? (
-									<GeoCard geo={ geo } issuesUrl={ issuesUrl } settingsUrl={ settingsUrl } />
-								) : (
-									<Card title={ __( 'AI search readiness', 'scanvexa-seo' ) } className="scvx-dash__span-7">
-										<p className="scvx-field__help">{ __( 'After a scan, this shows how easily AI assistants can read and quote your pages.', 'scanvexa-seo' ) }</p>
-									</Card>
-								) }
-								<IntegrationsCard data={ data } settingsUrl={ settingsUrl } />
-							</div>
-						</div>
-					</details>
-					<details className="scvx-dash__details" name="scvx-reports">
-						<summary>
-							{ __( 'Scan history & schedule', 'scanvexa-seo' ) }
-							<ChevronIcon size={ 18 } />
-						</summary>
-						<div className="scvx-dash__details-body">
-							<div className="scvx-dash__row">
-								<Trend trend={ data.trend || [] } />
-								<HistoryCard history={ history } activity={ data.activity || [] } />
-							</div>
-							<div>
-								<CronBadge cron={ cron } href={ settingsUrl( 'advanced' ) } />
-							</div>
-						</div>
-					</details>
-				</>
-			) }
+			{ ! pending && <IntegrationsGrid data={ data } settingsUrl={ settingsUrl } /> }
 		</div>
 	);
 }

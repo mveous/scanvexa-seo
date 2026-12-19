@@ -6,7 +6,6 @@
 
 use Scvx\Admin\Settings;
 use Scvx\Content\Analyzer\ContentScanner;
-use Scvx\Cron\Scheduler;
 use Scvx\SEO\Audit\SiteAuditor;
 use Scvx\SEO\Metadata\MetaRepository;
 
@@ -161,27 +160,11 @@ scvx_test(
 );
 
 scvx_test(
-	'Schedule: daily / weekly / off',
-	function () {
-		scvx_reset_options();
-		$s = new Scheduler();
-		assert_same( DAY_IN_SECONDS, $s->rescan_interval(), 'default is daily' );
-		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'weekly' ) ) );
-		assert_same( WEEK_IN_SECONDS, $s->rescan_interval() );
-		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'manual' ) ) );
-		assert_same( null, $s->rescan_interval(), 'manual means no automatic scans' );
-		update_option( 'scvx_settings', array( 'advanced' => array( 'scan_frequency' => 'bogus' ) ) );
-		assert_same( DAY_IN_SECONDS, $s->rescan_interval(), 'unknown value falls back to daily' );
-	}
-);
-
-scvx_test(
-	'Settings: scan_frequency is whitelisted on save and defaults to daily',
+	'Settings: obsolete scan schedules are ignored',
 	function () {
 		$settings = new Settings();
-		assert_same( 'daily', Settings::defaults()['advanced']['scan_frequency'] );
-		assert_same( 'weekly', scvx_call_private( $settings, 'sanitize_advanced', array( 'scan_frequency' => 'weekly' ) )['scan_frequency'] );
-		assert_same( 'daily', scvx_call_private( $settings, 'sanitize_advanced', array( 'scan_frequency' => '<script>' ) )['scan_frequency'] );
+		assert_true( ! array_key_exists( 'scan_frequency', Settings::defaults()['advanced'] ) );
+		assert_true( ! array_key_exists( 'scan_frequency', scvx_call_private( $settings, 'sanitize_advanced', array( 'scan_frequency' => 'weekly' ) ) ) );
 		assert_same( false, scvx_call_private( $settings, 'sanitize_advanced', array() )['remove_data_on_uninstall'] );
 	}
 );

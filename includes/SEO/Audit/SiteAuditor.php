@@ -224,12 +224,12 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * Process the next batch of the current scan, starting a new scan if
-	 * none is in progress.
+	 * Process the next batch. Only callers that allow a new scan can start
+	 * one when no queue exists.
 	 *
 	 * @return array{processed:int,remaining:int,finished:bool}
 	 */
-	public function run_batch( int $batch_size = 50, int $time_budget = 0 ): array {
+	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true ): array {
 		// REST and cron can both call this; the lock stops them processing the
 		// same queue slice (and double-counting it) at the same time.
 		if ( ! $this->acquire_lock() ) {
@@ -244,7 +244,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		}
 
 		try {
-			return $this->run_locked_batch( $batch_size, $time_budget );
+			return $this->run_locked_batch( $batch_size, $time_budget, $start_if_idle );
 		} finally {
 			$this->release_lock();
 		}
@@ -257,11 +257,21 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 *
 	 * @return array{processed:int,failed:int,skipped:int,remaining:int,finished:bool,locked:bool}
 	 */
-	private function run_locked_batch( int $batch_size, int $time_budget = 0 ): array {
+	private function run_locked_batch( int $batch_size, int $time_budget, bool $start_if_idle ): array {
 		$this->migrate_legacy_queue();
 
 		$state = $this->read_state();
 		if ( null === $state ) {
+			if ( ! $start_if_idle ) {
+				return array(
+					'processed' => 0,
+					'failed'    => 0,
+					'skipped'   => 0,
+					'remaining' => 0,
+					'finished'  => true,
+					'locked'    => false,
+				);
+			}
 			$state = $this->start_new_scan();
 		}
 

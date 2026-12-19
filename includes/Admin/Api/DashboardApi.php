@@ -53,7 +53,6 @@ final class DashboardApi extends AbstractController {
 		$cron_out = array();
 		if ( ! empty( $cron ) ) {
 			$cron_out = array(
-				'auto_scans'      => ! empty( $cron['auto_scans'] ),
 				'window_paused'   => ! empty( $cron['window_enabled'] ) && empty( $cron['window_open'] ) && ! empty( $cron['window_opens_at'] ),
 				'window_opens_at' => ! empty( $cron['window_opens_at'] ) ? wp_date( $time, (int) $cron['window_opens_at'] ) : '',
 				'stalled'         => ! empty( $cron['cron_stalled'] ),

@@ -121,7 +121,7 @@ function buildGroups( phpGroups, meta ) {
 		],
 	} );
 	const maintenance = selected( 'advanced', 'tools', 'compatibility' ).map( ( tab ) => (
-		tab.key === 'advanced' ? { ...tab, label: __( 'Scan schedule & limits', 'scanvexa-seo' ) } : tab
+		tab.key === 'advanced' ? { ...tab, label: __( 'Background scan limits', 'scanvexa-seo' ) } : tab
 	) );
 	maintenance.push( page( 'rss', __( 'RSS', 'scanvexa-seo' ), __( 'Add content to your RSS feed.', 'scanvexa-seo' ) ) );
 	groups.push( { key: 'maintenance', label: __( 'Maintenance', 'scanvexa-seo' ), icon: 'admin-tools', tabs: maintenance } );
@@ -136,38 +136,75 @@ function buildGroups( phpGroups, meta ) {
 
 function SettingsSidebar( { groups, current } ) {
 	const [ expanded, setExpanded ] = useState( false );
+	const [ openGroup, setOpenGroup ] = useState( current.groupKey );
 	const navigation = useRef( null );
+	const mobileToggle = useRef( null );
+
+	useEffect( () => {
+		setOpenGroup( current.groupKey );
+		setExpanded( false );
+	}, [ current.key, current.groupKey ] );
 
 	useEffect( () => {
 		const nav = navigation.current;
 		const active = nav.querySelector( '[aria-current="page"]' );
-		if ( active && nav.scrollHeight > nav.clientHeight ) {
-			nav.scrollTop = active.offsetTop - nav.clientHeight / 2;
+		if ( active?.offsetHeight && nav.scrollHeight > nav.clientHeight ) {
+			const top = active.offsetTop;
+			const toggleHeight = mobileToggle.current.offsetHeight;
+			if ( top < nav.scrollTop + toggleHeight || top + active.offsetHeight > nav.scrollTop + nav.clientHeight ) {
+				nav.scrollTop = top - nav.clientHeight / 2;
+			}
 		}
-	}, [ current, expanded, groups ] );
+	}, [ current.key, expanded, openGroup ] );
 
 	return (
 		<nav className="scvx-st-nav" ref={ navigation } aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }>
-			<button type="button" className="scvx-st-nav__toggle" aria-expanded={ expanded } aria-controls="scvx-settings-tabs" onClick={ () => setExpanded( ! expanded ) }>
+			<button ref={ mobileToggle } type="button" className="scvx-st-nav__toggle" aria-expanded={ expanded } aria-controls="scvx-settings-tabs" onClick={ () => {
+				if ( ! expanded ) {
+					setOpenGroup( current.groupKey );
+				}
+				setExpanded( ! expanded );
+			} }>
 				{ expanded ? __( 'Hide settings menu', 'scanvexa-seo' ) : __( 'All settings', 'scanvexa-seo' ) }
 			</button>
 			<div id="scvx-settings-tabs" className="scvx-st-nav__list">
-				{ groups.map( ( group ) => (
-					<section key={ group.key } className="scvx-st-nav__section">
-						<h2 className="scvx-st-nav__group">{ group.label }</h2>
-						{ group.tabs.map( ( tab ) => (
-							<Link
-								key={ tab.key }
-								params={ { tab: tab.key } }
-								className={ tab.key === current ? 'scvx-st-nav__link is-active' : 'scvx-st-nav__link' }
-								aria-current={ tab.key === current ? 'page' : undefined }
-								onClick={ () => setExpanded( false ) }
-							>
-								{ tab.label }
-							</Link>
-						) ) }
-					</section>
-				) ) }
+				{ groups.map( ( group ) => {
+					const panelId = `scvx-settings-group-${ group.key }`;
+					const open = openGroup === group.key;
+					return (
+						<div key={ group.key } className="scvx-st-nav__section">
+							<h2 className="scvx-st-nav__group">
+								<button
+									type="button"
+									className={ group.key === current.groupKey ? 'scvx-st-nav__group-button is-current' : 'scvx-st-nav__group-button' }
+									aria-expanded={ open }
+									aria-controls={ panelId }
+									onClick={ () => setOpenGroup( open ? null : group.key ) }
+								>
+									{ group.label }
+								</button>
+							</h2>
+							<div id={ panelId } className="scvx-st-nav__links" hidden={ ! open }>
+								{ group.tabs.map( ( tab ) => (
+									<Link
+										key={ tab.key }
+										params={ { tab: tab.key } }
+										className={ tab.key === current.key ? 'scvx-st-nav__link is-active' : 'scvx-st-nav__link' }
+										aria-current={ tab.key === current.key ? 'page' : undefined }
+										onClick={ () => {
+											if ( tab.key === current.key && expanded ) {
+												mobileToggle.current.focus();
+												setExpanded( false );
+											}
+										} }
+									>
+										{ tab.label }
+									</Link>
+								) ) }
+							</div>
+						</div>
+					);
+				} ) }
 			</div>
 		</nav>
 	);
@@ -268,7 +305,7 @@ export default function SettingsScreen( { config } ) {
 
 	return (
 		<main className={ current ? 'scvx-yo scvx-st-layout' : 'scvx-yo' }>
-			{ current && <SettingsSidebar groups={ groups } current={ current.key } /> }
+			{ current && <SettingsSidebar groups={ groups } current={ current } /> }
 			<div className={ `scvx-yo-card${ cards ? ' scvx-yo-card--cards' : '' }${ sheet ? ' scvx-yo-card--sheet' : '' }` }>
 				<header className={ `scvx-yo-card__head${ cards ? ' scvx-yo-pagehead' : '' }` }>
 					{ current && <Link params={ { tab: null } } className="scvx-yo-back">{ __( 'Settings home', 'scanvexa-seo' ) }</Link> }

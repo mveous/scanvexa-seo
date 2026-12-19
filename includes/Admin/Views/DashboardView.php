@@ -1,7 +1,7 @@
 <?php
 /**
  * Main dashboard page: health score, status at a glance, the next things to
- * do, then cards for issues, Google, AI-search readiness and AI usage.
+ * do, then cards for issues, Google and AI usage.
  * Every number comes from an existing service; nothing is placeholder data.
  *
  * @package Scvx\Admin\Views
@@ -55,7 +55,6 @@ final class DashboardView implements View {
 		$auditor   = $plugin->get( 'seo.auditor' );
 		$usage     = $plugin->get( 'ai.usage' );
 		$providers = $plugin->get( 'ai.providers' );
-		$scheduler = $plugin->get( 'cron.scheduler' );
 
 		$summary      = $auditor ? $auditor->get_latest_summary() : null;
 		$overall      = $summary['overall'] ?? null;
@@ -66,7 +65,6 @@ final class DashboardView implements View {
 			'low'    => 0,
 		);
 		$last_scan_at = $summary['last_scan_at'] ?? null;
-		$geo          = is_array( $summary['geo'] ?? null ) ? $summary['geo'] : null;
 
 		$usage_summary = $usage ? $usage->get_summary( 30 ) : array(
 			'requests' => 0,
@@ -77,8 +75,6 @@ final class DashboardView implements View {
 		$ai_configured    = $providers ? $providers->is_configured() : false;
 		$google_connected = Credentials::enabled() && Credentials::is_connected();
 		$scan_running     = $auditor && $auditor->is_scan_in_progress();
-		$cron             = $scheduler ? $scheduler->status() : array();
-		$time_format      = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 
 		// What to do next, in priority order, from real state only.
 		$steps = array();
@@ -101,7 +97,6 @@ final class DashboardView implements View {
 		if ( ! $google_connected ) {
 			$steps[] = array( '', __( 'Connect Google', 'scanvexa-seo' ), __( 'See real clicks, queries, page views and speed alongside your scan results.', 'scanvexa-seo' ), $this->settings_url( 'google' ), __( 'Set up', 'scanvexa-seo' ) );
 		}
-		$robots_status = $geo['robots']['summary']['status'] ?? '';
 		if ( 'fail' === $robots_status ) {
 			$steps[] = array( '', __( 'Review your robots.txt', 'scanvexa-seo' ), __( 'It blocks AI search crawlers from your whole site. Keep it if that is intended.', 'scanvexa-seo' ), $this->settings_url( 'tools' ), __( 'Open tools', 'scanvexa-seo' ) );
 		}
@@ -140,23 +135,6 @@ final class DashboardView implements View {
 							$this->chip( $ai_configured ? 'ok' : 'off', $ai_configured ? 'yes-alt' : 'minus', $ai_configured ? __( 'AI provider connected', 'scanvexa-seo' ) : __( 'AI not connected', 'scanvexa-seo' ), $this->settings_url( 'ai' ) );
 							$this->chip( $google_connected ? 'ok' : 'off', $google_connected ? 'yes-alt' : 'minus', $google_connected ? __( 'Google connected', 'scanvexa-seo' ) : __( 'Google not connected', 'scanvexa-seo' ), $this->settings_url( 'google' ) );
 
-							if ( ! empty( $cron ) ) {
-								if ( empty( $cron['auto_scans'] ) ) {
-									$this->chip( 'off', 'minus', __( 'Automatic scans off', 'scanvexa-seo' ), $this->settings_url( 'advanced' ) );
-								} elseif ( ! empty( $cron['window_enabled'] ) && ! $cron['window_open'] && ! empty( $cron['window_opens_at'] ) ) {
-									/* translators: %s: date and time the scan window opens */
-									$this->chip( 'warn', 'clock', sprintf( __( 'Scans paused until %s', 'scanvexa-seo' ), wp_date( $time_format, (int) $cron['window_opens_at'] ) ), $this->settings_url( 'advanced' ) );
-								} elseif ( ! empty( $cron['cron_stalled'] ) ) {
-									$this->chip( 'warn', 'warning', __( 'WP-Cron looks stalled', 'scanvexa-seo' ), $this->settings_url( 'advanced' ) );
-								} else {
-									$this->chip( 'ok', 'update', __( 'Automatic scans on', 'scanvexa-seo' ), $this->settings_url( 'advanced' ) );
-								}
-							}
-
-							if ( $geo && null !== $geo['score'] ) {
-								/* translators: %d: AI-search readiness score */
-								$this->chip( 'off', 'chart-bar', sprintf( __( 'AI-search readiness %d', 'scanvexa-seo' ), (int) $geo['score'] ) );
-							}
 							?>
 						</ul>
 					</div>
@@ -290,70 +268,6 @@ final class DashboardView implements View {
 					<?php endif; ?>
 				</section>
 
-				<?php if ( $geo ) : ?>
-					<?php
-					$status_labels = array(
-						'allowed'     => __( 'Not blocked', 'scanvexa-seo' ),
-						'partial'     => __( 'Some paths restricted', 'scanvexa-seo' ),
-						'blocked'     => __( 'Blocked', 'scanvexa-seo' ),
-						'unavailable' => __( 'Not checked', 'scanvexa-seo' ),
-					);
-					?>
-					<section class="scvx-card" aria-labelledby="scvx-card-geo">
-						<div class="scvx-card__header">
-							<span class="dashicons dashicons-chart-bar" aria-hidden="true"></span>
-							<h3 class="scvx-card__title" id="scvx-card-geo"><?php esc_html_e( 'AI-search readiness', 'scanvexa-seo' ); ?></h3>
-							<span class="scvx-badge scvx-badge--off"><?php esc_html_e( 'Heuristic', 'scanvexa-seo' ); ?></span>
-						</div>
-						<p class="scvx-metric">
-							<?php echo null === $geo['score'] ? '—' : esc_html( (string) $geo['score'] ); ?>
-							<small>
-								<?php
-								echo null === $geo['score']
-									? esc_html__( 'Not enough detectable signals to score.', 'scanvexa-seo' )
-									: esc_html(
-										sprintf(
-											/* translators: 1: pages scored, 2: pages scanned */
-											__( 'from %1$d of %2$d scanned pages plus robots.txt', 'scanvexa-seo' ),
-											(int) $geo['pages_scored'],
-											(int) $geo['pages_total']
-										)
-									);
-								?>
-							</small>
-						</p>
-						<ul class="scvx-meter-list">
-							<?php foreach ( $geo['pillars'] as $pillar ) : ?>
-								<li class="scvx-meter-list__row">
-									<span><?php echo esc_html( $pillar['label'] ); ?></span>
-									<?php if ( null === $pillar['score'] ) : ?>
-										<span class="scvx-field__help"><?php esc_html_e( 'Not available', 'scanvexa-seo' ); ?></span>
-										<span></span>
-									<?php else : ?>
-										<meter min="0" max="100" low="50" high="80" optimum="100" value="<?php echo esc_attr( (string) $pillar['score'] ); ?>" aria-label="<?php echo esc_attr( $pillar['label'] ); ?>"></meter>
-										<span class="scvx-meter-list__value"><?php echo esc_html( (string) $pillar['score'] ); ?></span>
-									<?php endif; ?>
-								</li>
-							<?php endforeach; ?>
-						</ul>
-						<p class="scvx-field__help"><?php echo esc_html( (string) $geo['disclaimer'] ); ?></p>
-						<details class="scvx-details">
-							<summary><?php esc_html_e( 'AI crawler rules in robots.txt', 'scanvexa-seo' ); ?></summary>
-							<p><?php echo esc_html( (string) $geo['robots']['summary']['message'] ); ?>
-								<?php if ( '' !== $geo['robots']['summary']['fix'] ) : ?>
-									<br /><em><?php echo esc_html( (string) $geo['robots']['summary']['fix'] ); ?></em>
-								<?php endif; ?>
-							</p>
-							<ul>
-								<?php foreach ( $geo['robots']['results'] as $crawler ) : ?>
-									<li><?php echo esc_html( $crawler['label'] . ' — ' . ( $status_labels[ $crawler['status'] ] ?? $crawler['status'] ) . ': ' . $crawler['reason'] ); ?></li>
-								<?php endforeach; ?>
-							</ul>
-							<p class="scvx-field__help"><?php esc_html_e( 'Reads robots.txt locally only. Blocking training crawlers is a valid choice and does not lower the score. Rules applied by a CDN or firewall are not visible here.', 'scanvexa-seo' ); ?></p>
-						</details>
-						<div class="scvx-card__footer"><a href="<?php echo esc_url( $this->issues_url( '&category=geo' ) ); ?>" class="scvx-link"><?php esc_html_e( 'View AI-search readiness issues', 'scanvexa-seo' ); ?> →</a></div>
-					</section>
-				<?php endif; ?>
 
 				<section class="scvx-card" aria-labelledby="scvx-card-ai">
 					<div class="scvx-card__header">
@@ -375,14 +289,7 @@ final class DashboardView implements View {
 			</div>
 
 			<?php
-			$history            = $auditor ? $auditor->get_scan_history( 5 ) : array();
 			$activity           = $auditor ? $auditor->get_recent_activity( 5 ) : array();
-			$scan_status_labels = array(
-				'completed' => __( 'Completed', 'scanvexa-seo' ),
-				'running'   => __( 'Running', 'scanvexa-seo' ),
-				'abandoned' => __( 'Interrupted', 'scanvexa-seo' ),
-				'queued'    => __( 'Queued', 'scanvexa-seo' ),
-			);
 			?>
 			<?php
 			// Real stored scan scores, oldest first, for the trend chart.
@@ -465,53 +372,6 @@ final class DashboardView implements View {
 					<?php endif; ?>
 				</section>
 
-				<section class="scvx-card" aria-labelledby="scvx-card-scans">
-					<div class="scvx-card__header">
-						<span class="dashicons dashicons-backup" aria-hidden="true"></span>
-						<h3 class="scvx-card__title" id="scvx-card-scans"><?php esc_html_e( 'Recent scans', 'scanvexa-seo' ); ?></h3>
-					</div>
-					<?php if ( empty( $history ) ) : ?>
-						<p class="scvx-card__description"><?php esc_html_e( 'No scans have run yet. Press "Run SEO Scan" to create the first one.', 'scanvexa-seo' ); ?></p>
-					<?php else : ?>
-						<table class="widefat striped scvx-history-table">
-							<thead>
-								<tr>
-									<th scope="col"><?php esc_html_e( 'Started', 'scanvexa-seo' ); ?></th>
-									<th scope="col"><?php esc_html_e( 'Status', 'scanvexa-seo' ); ?></th>
-									<th scope="col"><?php esc_html_e( 'Pages', 'scanvexa-seo' ); ?></th>
-									<th scope="col"><?php esc_html_e( 'Failed', 'scanvexa-seo' ); ?></th>
-									<th scope="col"><?php esc_html_e( 'Trigger', 'scanvexa-seo' ); ?></th>
-								</tr>
-							</thead>
-							<tbody>
-								<?php foreach ( $history as $scan ) : ?>
-									<?php
-									$scan_summary = json_decode( (string) ( $scan['results_summary'] ?? '' ), true );
-									$scan_failed  = is_array( $scan_summary ) ? (int) ( $scan_summary['items_failed'] ?? 0 ) : 0;
-									$started_ts   = strtotime( (string) $scan['started_at'] . ' UTC' );
-									?>
-									<tr>
-										<td>
-											<span title="<?php echo esc_attr( (string) $scan['started_at'] . ' UTC' ); ?>">
-												<?php
-												printf(
-													/* translators: %s: human-readable time difference */
-													esc_html__( '%s ago', 'scanvexa-seo' ),
-													esc_html( human_time_diff( $started_ts ? $started_ts : time() ) )
-												);
-												?>
-											</span>
-										</td>
-										<td><?php echo esc_html( $scan_status_labels[ $scan['status'] ] ?? (string) $scan['status'] ); ?></td>
-										<td><?php echo esc_html( number_format_i18n( (int) $scan['processed_items'] ) . ' / ' . number_format_i18n( (int) $scan['total_items'] ) ); ?></td>
-										<td><?php echo esc_html( number_format_i18n( $scan_failed ) ); ?></td>
-										<td><?php echo 'cron' === $scan['triggered_by'] ? esc_html__( 'Scheduled', 'scanvexa-seo' ) : esc_html__( 'Manual', 'scanvexa-seo' ); ?></td>
-									</tr>
-								<?php endforeach; ?>
-							</tbody>
-						</table>
-					<?php endif; ?>
-				</section>
 
 				<section class="scvx-card" aria-labelledby="scvx-card-activity">
 					<div class="scvx-card__header">
