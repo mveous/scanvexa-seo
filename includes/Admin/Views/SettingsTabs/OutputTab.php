@@ -70,12 +70,6 @@ final class OutputTab implements View {
 				<textarea id="scvx-rss-after" class="large-text" rows="2" name="settings[rss_after]"><?php echo esc_textarea( (string) $o['rss_after'] ); ?></textarea>
 			</div>
 
-			<h3><?php esc_html_e( 'Images', 'scanvexa-seo' ); ?></h3>
-			<?php $this->checkbox( $o, 'auto_alt', __( 'Add ALT text automatically to images that have none', 'scanvexa-seo' ) ); ?>
-			<div class="scvx-field">
-				<label for="scvx-alt-pattern"><?php esc_html_e( 'ALT text pattern', 'scanvexa-seo' ); ?></label>
-				<input type="text" id="scvx-alt-pattern" class="regular-text" name="settings[alt_pattern]" value="<?php echo esc_attr( (string) $o['alt_pattern'] ); ?>" />
-				<p class="scvx-field__help"><?php esc_html_e( 'Variables: %1$filename%, %title% (page title), %2$sitename%. Images with an empty alt="" in post content are left alone (they mark decorative images).', 'scanvexa-seo' ); ?></p>
 			</div>
 
 			<h3><?php esc_html_e( 'External links', 'scanvexa-seo' ); ?></h3>

@@ -4,16 +4,15 @@
 import { __ } from '@wordpress/i18n';
 
 import { Disclosure } from '../../../components/ui';
-import { SettingsForm, useMulti } from '../useSection';
+import { SettingsForm, useSection } from '../useSection';
 import { Switch } from '../yoast/blocks';
 import { Panel, Switches } from '../yoast/panel';
 
 export default function FeaturesTab() {
-	const m = useMulti( [ 'features', 'sitemap', 'llms', 'tools' ] );
-	const [ f, sitemap, llms, tools ] = m.states;
+	const f = useSection( 'features' );
 
 	return (
-		<SettingsForm state={ m }>
+		<SettingsForm state={ f }>
 			<Panel title={ __( 'Essential features', 'scanvexa-seo' ) }>
 				<Switches>
 					<Switch
@@ -31,14 +30,6 @@ export default function FeaturesTab() {
 							'scanvexa-seo'
 						) }
 						{ ...f.bindToggle( 'readability_analysis' ) }
-					/>
-					<Switch
-						label={ __( 'XML sitemaps', 'scanvexa-seo' ) }
-						help={ __(
-							'Lists your essential pages so Google and Bing can find and crawl them.',
-							'scanvexa-seo'
-						) }
-						{ ...sitemap.bindToggle( 'enabled' ) }
 					/>
 				</Switches>
 			</Panel>
@@ -89,14 +80,6 @@ export default function FeaturesTab() {
 							{ ...f.bindToggle( 'cornerstone' ) }
 						/>
 						<Switch
-							label={ __( 'llms.txt', 'scanvexa-seo' ) }
-							help={ __(
-								'Publishes a file that points AI assistants to your most relevant pages.',
-								'scanvexa-seo'
-							) }
-							{ ...llms.bindToggle( 'enabled' ) }
-						/>
-						<Switch
 							label={ __( 'Schema aggregation endpoint', 'scanvexa-seo' ) }
 							help={ __(
 								'GET /wp-json/scvx/v1/schema-graph?url= returns the structured data of a public URL, so conversational interfaces can query your content.',
@@ -112,16 +95,6 @@ export default function FeaturesTab() {
 							) }
 							{ ...f.bindToggle( 'rest_endpoint' ) }
 						/>
-						{ window.scvxApp?.premium && (
-							<Switch
-								label="IndexNow"
-								help={ __(
-									'Pings search engines like Bing and Yandex whenever you publish, update or delete a post.',
-									'scanvexa-seo'
-								) }
-								{ ...tools.bindToggle( 'indexnow_enabled' ) }
-							/>
-						) }
 					</Switches>
 				</Panel>
 

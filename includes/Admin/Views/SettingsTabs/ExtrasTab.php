@@ -55,6 +55,17 @@ final class ExtrasTab implements View {
 						<input type="text" id="scvx-alt-template" name="extras[image_template]" value="<?php echo esc_attr( $o['image_seo']['template'] ); ?>" aria-describedby="scvx-alt-template-help" />
 						<p class="scvx-field__help" id="scvx-alt-template-help"><?php esc_html_e( 'Available: %title% (media title), %filename%, %post_title% (page the image is attached to), %site_name%. Descriptive ALT text written by hand is always better for accessibility.', 'scanvexa-seo' ); ?></p>
 					</div>
+					<?php $previous = array_diff( $o['image_seo']['saved_templates'], array( $o['image_seo']['template'] ) ); ?>
+					<?php if ( $previous ) : ?>
+						<details>
+							<summary><?php esc_html_e( 'Previously saved ALT templates', 'scanvexa-seo' ); ?></summary>
+							<ul>
+								<?php foreach ( $previous as $template ) : ?>
+									<li><code><?php echo esc_html( $template ); ?></code></li>
+								<?php endforeach; ?>
+							</ul>
+						</details>
+					<?php endif; ?>
 					<?php $this->save_button(); ?>
 			</section>
 

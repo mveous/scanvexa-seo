@@ -41,6 +41,7 @@ const loadTab = ( key ) =>
 /* Pages that replace the older tabs (their settings live in the new pages). */
 /* Old tab keys (bookmarks, links from other screens) and where they live now. */
 const MOVED = {
+	'taxonomy:post_format': 'format-archives',
 	seo: 'site-basics',
 	titles: 'homepage',
 	social: 'site-representation',
@@ -99,7 +100,7 @@ function buildGroups( phpGroups, meta ) {
 			)
 		);
 	const taxonomies = ( meta?.taxonomies || [] )
-		.filter( ( t ) => t.nav !== false )
+		.filter( ( t ) => t.nav !== false && t.name !== 'post_format' )
 		.map( ( t ) =>
 			page(
 				`taxonomy:${ t.name }`,

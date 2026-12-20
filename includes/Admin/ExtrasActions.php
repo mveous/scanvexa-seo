@@ -42,9 +42,9 @@ final class ExtrasActions implements Registrable {
 
 		switch ( $section ) {
 			case 'image_seo':
-				$current['image_seo'] = array(
-					'enabled'  => ! empty( $raw['image_enabled'] ),
-					'template' => sanitize_text_field( (string) ( $raw['image_template'] ?? '%title%' ) ),
+				$current['image_seo'] = ExtrasModule::image_settings_for_save(
+					! empty( $raw['image_enabled'] ),
+					is_string( $raw['image_template'] ?? null ) ? $raw['image_template'] : '%title%'
 				);
 				break;
 

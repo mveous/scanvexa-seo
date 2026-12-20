@@ -8,7 +8,7 @@ import { __ } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../../api';
 import { useToast } from '../../../components/toasts';
-import { Chip, ErrorBox, Loading, Notice, TextArea, TextField } from '../../../components/ui';
+import { Button, Chip, ErrorBox, Loading, Notice, TextArea, TextField } from '../../../components/ui';
 import { Advanced, Rows, SaveFoot, Section, TabPage, ToggleRow } from '../tabkit';
 
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
@@ -47,7 +47,8 @@ function useDraft( section, source, toPayload, onSaved ) {
 }
 
 function ImageAlt( { data, onSaved } ) {
-	const form = useDraft( 'image_seo', data.image_seo, ( d ) => d, onSaved );
+	const form = useDraft( 'image_seo', data.image_seo, ( { enabled, template } ) => ( { enabled, template } ), onSaved );
+	const previous = ( data.image_seo.saved_templates || [] ).filter( ( template ) => template !== data.image_seo.template );
 
 	return (
 		<Section
@@ -79,12 +80,26 @@ function ImageAlt( { data, onSaved } ) {
 					<TextField
 						label={ __( 'ALT text template', 'scanvexa-seo' ) }
 						help={ __(
-							'Available: %title% (media title), %filename%, %post_title% (page the image is attached to), %site_name%. Descriptive ALT text written by hand is always better for accessibility.',
+							'Available variables are %title%, %filename%, %post_title%, and %site_name%. Existing templates can also use %sitename%.',
 							'scanvexa-seo'
 						) }
 						value={ form.draft.template }
 						onChange={ ( value ) => form.set( 'template', value ) }
 					/>
+				) }
+				{ previous.length > 0 && (
+					<Advanced title={ __( 'Previously saved ALT templates', 'scanvexa-seo' ) }>
+						<ul>
+							{ previous.map( ( template ) => (
+								<li key={ template }>
+									<code>{ template }</code>{ ' ' }
+									<Button type="button" onClick={ () => form.set( 'template', template ) }>
+										{ __( 'Use this template', 'scanvexa-seo' ) }
+									</Button>
+								</li>
+							) ) }
+						</ul>
+					</Advanced>
 				) }
 				<SaveFoot dirty={ form.dirty } saving={ form.saving } />
 			</form>

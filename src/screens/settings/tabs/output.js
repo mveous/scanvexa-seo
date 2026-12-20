@@ -1,5 +1,5 @@
 /**
- * Site output tab: webmaster verification, head clean-up, feed text, images, external links.
+ * Site output tab: webmaster verification, head clean-up, feeds, and external links.
  */
 import { __ } from '@wordpress/i18n';
 
@@ -76,30 +76,6 @@ export default function OutputTab() {
 					<ToggleRow
 						label={ __( 'Disable comment feeds only', 'scanvexa-seo' ) }
 						{ ...s.bindToggle( 'disable_comment_feeds' ) }
-					/>
-				) }
-			</SettingsCard>
-
-			<SettingsCard
-				icon="file"
-				title={ __( 'Images', 'scanvexa-seo' ) }
-				description={ __( 'Accessibility and image SEO.', 'scanvexa-seo' ) }
-			>
-				<ToggleRow
-					label={ __(
-						'Add ALT text automatically to images that have none',
-						'scanvexa-seo'
-					) }
-					{ ...s.bindToggle( 'auto_alt' ) }
-				/>
-				{ s.values?.auto_alt && (
-					<TextField
-						label={ __( 'ALT text pattern', 'scanvexa-seo' ) }
-						help={ __(
-							'Variables: %filename%, %title% (page title), %sitename%. Images with an empty alt="" in post content are left alone (they mark decorative images).',
-							'scanvexa-seo'
-						) }
-						{ ...s.bind( 'alt_pattern' ) }
 					/>
 				) }
 			</SettingsCard>

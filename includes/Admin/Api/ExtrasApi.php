@@ -78,9 +78,9 @@ final class ExtrasApi extends AbstractController {
 
 		switch ( $section ) {
 			case 'image_seo':
-				$current['image_seo'] = array(
-					'enabled'  => ! empty( $raw['enabled'] ),
-					'template' => sanitize_text_field( (string) ( $raw['template'] ?? '%title%' ) ),
+				$current['image_seo'] = ExtrasModule::image_settings_for_save(
+					! empty( $raw['enabled'] ),
+					is_string( $raw['template'] ?? null ) ? $raw['template'] : '%title%'
 				);
 				break;
 

@@ -606,6 +606,42 @@ scvx_test(
 );
 
 scvx_test(
+	'Image ALT settings: merge both saved templates and preserve them on save and export',
+	static function (): void {
+		scvx_reset_options();
+		$extras_option = \Scvx\Extras\ExtrasModule::OPTION;
+		$legacy        = 'Legacy %filename% %sitename%';
+		$site_tools    = 'Media %title% %site_name%';
+		update_option( Settings::OPTION, array( 'output' => array( 'auto_alt' => false, 'alt_pattern' => '%filename%' ) ) );
+		$disabled = \Scvx\Extras\ExtrasModule::options()['image_seo'];
+		assert_same( '%title%', $disabled['template'] );
+		assert_same( array( '%filename%' ), $disabled['saved_templates'] );
+
+		update_option( Settings::OPTION, array( 'output' => array( 'auto_alt' => true, 'alt_pattern' => $legacy ) ) );
+		assert_same( $legacy, \Scvx\Extras\ExtrasModule::options()['image_seo']['template'] );
+		update_option( $extras_option, array( 'image_seo' => array( 'enabled' => true, 'template' => $site_tools ) ) );
+		$merged = \Scvx\Extras\ExtrasModule::options()['image_seo'];
+		assert_same( $site_tools, $merged['template'] );
+		assert_same( array( $site_tools, $legacy ), $merged['saved_templates'] );
+
+		$settings = new Settings();
+		$settings->save_section( 'output', array( 'clean_generator' => true ) );
+		assert_same( $legacy, $settings->get( 'output', 'alt_pattern' ) );
+		$image = \Scvx\Extras\ExtrasModule::image_settings_for_save( false, $legacy );
+		update_option( $extras_option, array( 'image_seo' => $image ) );
+		$export = $settings->export_data();
+		assert_same( false, $export['image_seo']['enabled'], 'legacy enable flag must not reactivate the feature' );
+		assert_same( $legacy, $export['image_seo']['template'] );
+		assert_same( array( $site_tools, $legacy ), $export['image_seo']['saved_templates'] );
+
+		scvx_reset_options();
+		$result = $settings->import_data( wp_json_encode( $export ) );
+		assert_true( in_array( 'image_seo', $result['imported'], true ) );
+		assert_same( $export['image_seo'], \Scvx\Extras\ExtrasModule::options()['image_seo'] );
+	}
+);
+
+scvx_test(
 	'Settings export/import: round-trips, never exports AI settings, re-sanitizes, ignores unknown sections and rejects other documents',
 	function () {
 		scvx_na_ctx( 'home' );

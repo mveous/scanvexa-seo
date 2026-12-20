@@ -13,6 +13,7 @@ namespace Scvx\Admin;
 use Scvx\AI\AIProviderManager;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
+use Scvx\Extras\ExtrasModule;
 use Scvx\Features\CapabilityManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -360,9 +361,10 @@ final class Settings implements Registrable {
 		unset( $all['ai'] );
 
 		return array(
-			'plugin'   => 'scanvexa-seo',
-			'version'  => defined( 'SCVX_VERSION' ) ? SCVX_VERSION : '',
-			'settings' => $all,
+			'plugin'    => 'scanvexa-seo',
+			'version'   => defined( 'SCVX_VERSION' ) ? SCVX_VERSION : '',
+			'settings'  => $all,
+			'image_seo' => ExtrasModule::options()['image_seo'],
 		);
 	}
 
@@ -398,6 +400,18 @@ final class Settings implements Registrable {
 		}
 
 		update_option( self::OPTION, $all );
+		if ( is_array( $doc['image_seo'] ?? null ) && is_string( $doc['image_seo']['template'] ?? null ) ) {
+			$image  = $doc['image_seo'];
+			$extras = get_option( ExtrasModule::OPTION, array() );
+			$extras = is_array( $extras ) ? $extras : array();
+			$extras['image_seo'] = ExtrasModule::image_settings_for_save(
+				! empty( $image['enabled'] ),
+				$image['template'],
+				(array) ( $image['saved_templates'] ?? array() )
+			);
+			update_option( ExtrasModule::OPTION, $extras, false );
+			$imported[] = 'image_seo';
+		}
 
 		return array(
 			'imported' => $imported,
@@ -797,14 +811,20 @@ final class Settings implements Registrable {
 		foreach ( array_keys( \Scvx\SEO\Output\SiteOutput::VERIFICATION ) as $key ) {
 			$clean[ $key ] = \Scvx\SEO\Output\SiteOutput::clean_verification_code( (string) ( $raw[ $key ] ?? '' ) );
 		}
-		foreach ( array( 'clean_generator', 'clean_wlw_rsd', 'clean_shortlink', 'clean_feed_links', 'clean_rest_link', 'clean_oembed', 'clean_pingback', 'clean_powered_by', 'disable_feeds', 'disable_comment_feeds', 'disable_feed_global', 'disable_feed_author', 'disable_feed_post_types', 'disable_feed_categories', 'disable_feed_tags', 'disable_feed_custom_tax', 'disable_feed_search', 'auto_alt', 'external_nofollow', 'external_new_tab' ) as $flag ) {
+		foreach ( array( 'clean_generator', 'clean_wlw_rsd', 'clean_shortlink', 'clean_feed_links', 'clean_rest_link', 'clean_oembed', 'clean_pingback', 'clean_powered_by', 'disable_feeds', 'disable_comment_feeds', 'disable_feed_global', 'disable_feed_author', 'disable_feed_post_types', 'disable_feed_categories', 'disable_feed_tags', 'disable_feed_custom_tax', 'disable_feed_search', 'external_nofollow', 'external_new_tab' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $raw[ $flag ] );
 		}
 
 		$clean['rss_before']  = wp_kses_post( mb_substr( (string) ( $raw['rss_before'] ?? '' ), 0, 1000 ) );
 		$clean['rss_after']   = wp_kses_post( mb_substr( (string) ( $raw['rss_after'] ?? '' ), 0, 1000 ) );
-		$pattern              = $this->clean_template( $raw['alt_pattern'] ?? '' );
-		$clean['alt_pattern'] = '' !== $pattern ? mb_substr( $pattern, 0, 120 ) : '%filename%';
+		// Keep old exports readable without letting a Crawl optimization save reset ALT settings.
+		if ( array_key_exists( 'auto_alt', $raw ) ) {
+			$clean['auto_alt'] = ! empty( $raw['auto_alt'] );
+		}
+		if ( array_key_exists( 'alt_pattern', $raw ) ) {
+			$pattern              = $this->clean_template( $raw['alt_pattern'] );
+			$clean['alt_pattern'] = '' !== $pattern ? mb_substr( $pattern, 0, 120 ) : '%filename%';
+		}
 
 		return $clean;
 	}

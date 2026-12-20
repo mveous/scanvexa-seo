@@ -11,7 +11,9 @@
 
 namespace Scvx\Extras;
 
+use Scvx\Admin\Settings;
 use Scvx\Core\Registrable;
+use Scvx\SEO\Templates\Variables;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,7 +35,7 @@ final class ExtrasModule implements Registrable {
 	public const SENSITIVE_ACTIONS = array( 'manage_settings', 'run_scan', 'manage_redirects', 'approve_actions' );
 
 	/**
-	 * @return array{image_seo:array{enabled:bool,template:string},code:array{head:string,body:string,footer:string,skip_admins:bool},roles:array<string,string>}
+	 * @return array{image_seo:array{enabled:bool,template:string,saved_templates:string[]},code:array{head:string,body:string,footer:string,skip_admins:bool},roles:array<string,string>}
 	 */
 	public static function options(): array {
 		$saved = get_option( self::OPTION, array() );
@@ -44,10 +46,7 @@ final class ExtrasModule implements Registrable {
 		$roles = isset( $saved['roles'] ) && is_array( $saved['roles'] ) ? $saved['roles'] : array();
 
 		return array(
-			'image_seo' => array(
-				'enabled'  => ! empty( $image['enabled'] ),
-				'template' => isset( $image['template'] ) && '' !== trim( (string) $image['template'] ) ? (string) $image['template'] : '%title%',
-			),
+			'image_seo' => self::resolve_image_settings( $image ),
 			'code'      => array(
 				'head'        => (string) ( $code['head'] ?? '' ),
 				'body'        => (string) ( $code['body'] ?? '' ),
@@ -56,6 +55,57 @@ final class ExtrasModule implements Registrable {
 			),
 			'roles'     => array_map( 'strval', $roles ),
 		);
+	}
+
+	/** Read older settings until the combined option is saved explicitly. */
+	private static function resolve_image_settings( array $image ): array {
+		$template = is_string( $image['template'] ?? null ) ? $image['template'] : '';
+		$enabled  = ! empty( $image['enabled'] );
+		$saved    = (array) ( $image['saved_templates'] ?? array() );
+		if ( empty( $image['merged'] ) ) {
+			$settings       = get_option( Settings::OPTION, array() );
+			$output         = is_array( $settings['output'] ?? null ) ? $settings['output'] : array();
+			$legacy_enabled = ! empty( $output['auto_alt'] );
+			$legacy         = is_string( $output['alt_pattern'] ?? null ) ? $output['alt_pattern'] : '';
+			if ( $legacy_enabled && '' === trim( $legacy ) ) {
+				$legacy = '%filename%';
+			}
+			if ( $enabled && '' === trim( $template ) ) {
+				$template = '%title%';
+			}
+			$saved = array_merge( $saved, array( $template, $legacy ) );
+			// Prefer the Site tools template when both features were enabled.
+			if ( ! $enabled && ( $legacy_enabled || ( '' === trim( $template ) && '%filename%' !== $legacy ) ) ) {
+				$template = $legacy;
+			}
+			$enabled = $enabled || $legacy_enabled;
+		}
+
+		return array(
+			'enabled'         => $enabled,
+			'template'        => '' === trim( $template ) ? '%title%' : $template,
+			'saved_templates' => array_values( array_unique( array_filter( $saved, static fn( $value ) => is_string( $value ) && '' !== trim( $value ) ) ) ),
+		);
+	}
+
+	/** Save through either settings UI without discarding recovered templates. */
+	public static function image_settings_for_save( bool $enabled, string $template, array $imported_templates = array() ): array {
+		$current = self::options()['image_seo'];
+		$saved   = array();
+		foreach ( $imported_templates as $value ) {
+			if ( is_string( $value ) ) {
+				$saved[] = sanitize_text_field( $value );
+			}
+		}
+
+		return self::resolve_image_settings(
+			array(
+				'enabled'         => $enabled,
+				'template'        => sanitize_text_field( $template ),
+				'saved_templates' => array_merge( $saved, $current['saved_templates'] ),
+				'merged'          => true,
+			)
+		) + array( 'merged' => true );
 	}
 
 	public function register(): void {
@@ -103,17 +153,17 @@ final class ExtrasModule implements Registrable {
 		$name     = trim( (string) preg_replace( '/[-_]+/', ' ', (string) $name ) );
 		$parent   = (int) get_post_field( 'post_parent', $attachment_id );
 
-		$alt = strtr(
+		$site_name = wp_strip_all_tags( get_bloginfo( 'name' ) );
+		return Variables::replace(
 			$template,
 			array(
-				'%title%'      => wp_strip_all_tags( get_the_title( $attachment_id ) ),
-				'%filename%'   => $name,
-				'%post_title%' => $parent ? wp_strip_all_tags( get_the_title( $parent ) ) : '',
-				'%site_name%'  => wp_strip_all_tags( get_bloginfo( 'name' ) ),
+				'title'      => wp_strip_all_tags( get_the_title( $attachment_id ) ),
+				'filename'   => $name,
+				'post_title' => $parent ? wp_strip_all_tags( get_the_title( $parent ) ) : '',
+				'site_name'  => $site_name,
+				'sitename'   => $site_name,
 			)
 		);
-
-		return trim( (string) preg_replace( '/\s+/', ' ', $alt ) );
 	}
 
 	/**
@@ -165,10 +215,10 @@ final class ExtrasModule implements Registrable {
 
 		$attribute = ' alt="' . esc_attr( $alt ) . '"';
 		if ( preg_match( '/\salt=(["\'])\1/i', $image ) ) {
-			return (string) preg_replace( '/\salt=(["\'])\1/i', $attribute, $image, 1 );
+			return (string) preg_replace_callback( '/\salt=(["\'])\1/i', static fn() => $attribute, $image, 1 );
 		}
 
-		return (string) preg_replace( '/<img\b/i', '<img' . $attribute, $image, 1 );
+		return (string) preg_replace_callback( '/<img\b/i', static fn() => '<img' . $attribute, $image, 1 );
 	}
 
 	// -----------------------------------------------------------------

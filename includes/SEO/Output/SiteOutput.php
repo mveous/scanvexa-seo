@@ -12,6 +12,7 @@ namespace Scvx\SEO\Output;
 
 use Scvx\Admin\Settings;
 use Scvx\Core\Registrable;
+use Scvx\Extras\ExtrasModule;
 use Scvx\SEO\Templates\Variables;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -34,7 +35,6 @@ final class SiteOutput implements Registrable {
 		add_action( 'wp_head', array( $this, 'output_verification' ), 1 );
 		add_action( 'init', array( $this, 'apply_head_cleanup' ), 20 );
 		add_filter( 'the_content_feed', array( $this, 'filter_feed_content' ), 20 );
-		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'filter_attachment_attributes' ), 20, 2 );
 		add_filter( 'the_content', array( $this, 'filter_content' ), 30 );
 	}
 
@@ -228,35 +228,20 @@ final class SiteOutput implements Registrable {
 	public static function alt_from_pattern( string $pattern, string $title, string $src_or_file ): string {
 		$file = pathinfo( (string) wp_parse_url( $src_or_file, PHP_URL_PATH ), PATHINFO_FILENAME );
 		$file = trim( (string) preg_replace( '/[-_]+|\s+/', ' ', (string) preg_replace( '/-\d+x\d+$/', '', $file ) ) );
+		$site_name = wp_strip_all_tags( (string) get_bloginfo( 'name' ) );
 
 		return trim(
 			Variables::replace(
 				'' === trim( $pattern ) ? '%filename%' : $pattern,
 				array(
-					'title'    => wp_strip_all_tags( $title ),
-					'filename' => $file,
-					'sitename' => wp_strip_all_tags( (string) get_bloginfo( 'name' ) ),
+					'title'      => wp_strip_all_tags( $title ),
+					'filename'   => $file,
+					'sitename'   => $site_name,
+					'site_name'  => $site_name,
+					'post_title' => wp_strip_all_tags( $title ),
 				)
 			)
 		);
-	}
-
-	/**
-	 * @param array<string,string> $attr
-	 * @param \WP_Post             $attachment
-	 *
-	 * @return array<string,string>
-	 */
-	public function filter_attachment_attributes( $attr, $attachment ) {
-		$s = $this->settings();
-
-		if ( empty( $s['auto_alt'] ) || ! is_array( $attr ) || '' !== trim( (string) ( $attr['alt'] ?? '' ) ) ) {
-			return $attr;
-		}
-
-		$attr['alt'] = self::alt_from_pattern( (string) $s['alt_pattern'], (string) get_the_title( $attachment ), (string) ( $attr['src'] ?? '' ) );
-
-		return $attr;
 	}
 
 	// -----------------------------------------------------------------
@@ -265,6 +250,10 @@ final class SiteOutput implements Registrable {
 
 	public function filter_content( $content ) {
 		$s = $this->settings();
+		// Extras handles media-library images. This pass also covers raw image tags.
+		$image            = ExtrasModule::options()['image_seo'];
+		$s['auto_alt']    = $image['enabled'];
+		$s['alt_pattern'] = $image['template'];
 
 		if ( ! is_string( $content ) || '' === $content || ( empty( $s['auto_alt'] ) && empty( $s['external_nofollow'] ) && empty( $s['external_new_tab'] ) ) ) {
 			return $content;
@@ -288,7 +277,7 @@ final class SiteOutput implements Registrable {
 					$src = preg_match( '/\ssrc\s*=\s*["\']([^"\']+)["\']/i', $m[0], $sm ) ? $sm[1] : '';
 					$alt = self::alt_from_pattern( (string) $s['alt_pattern'], $post_title, $src );
 
-					return '' === $alt ? $m[0] : preg_replace( '/<img\b/i', '<img alt="' . esc_attr( $alt ) . '"', $m[0], 1 );
+					return '' === $alt ? $m[0] : preg_replace_callback( '/<img\b/i', static fn() => '<img alt="' . esc_attr( $alt ) . '"', $m[0], 1 );
 				},
 				$content
 			);

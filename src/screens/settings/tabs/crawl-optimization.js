@@ -1,7 +1,7 @@
 /** Crawl optimization: remove unwanted metadata, feeds, plus image and link handling. */
 import { __, sprintf } from '@wordpress/i18n';
 
-import { Badge, TextField } from '../../../components/ui';
+import { Badge } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
 import { Switch } from '../yoast/blocks';
 import { Panel } from '../yoast/panel';
@@ -134,32 +134,6 @@ export default function CrawlOptimization() {
 					/>
 				</div>
 				{ ! v.disable_feeds && <Tiles s={ s } items={ feeds } /> }
-			</Panel>
-
-			<Panel
-				title={ __( 'Images', 'scanvexa-seo' ) }
-				description={ __( 'Accessibility and image SEO.', 'scanvexa-seo' ) }
-			>
-				<div className="scvx-gp-switches">
-					<Switch
-						label={ __(
-							'Add ALT text automatically to images that have none',
-							'scanvexa-seo'
-						) }
-						help={ __(
-							'Applied when the page is shown; your media library is not changed.',
-							'scanvexa-seo'
-						) }
-						{ ...s.bindToggle( 'auto_alt' ) }
-					/>
-				</div>
-				{ v.auto_alt && (
-					<TextField
-						label={ __( 'ALT text pattern', 'scanvexa-seo' ) }
-						help={ __( 'Variables: %filename%, %title%, %sitename%.', 'scanvexa-seo' ) }
-						{ ...s.bind( 'alt_pattern' ) }
-					/>
-				) }
 			</Panel>
 
 			<Panel
