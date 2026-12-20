@@ -16,7 +16,6 @@ use Scvx\Admin\Assets;
 use Scvx\Admin\ReactApp;
 use Scvx\Admin\ListColumns;
 use Scvx\Admin\Menu;
-use Scvx\Admin\RedirectActions;
 use Scvx\Admin\Settings;
 use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Content\Analyzer\SeoAnalyzer;
@@ -28,9 +27,7 @@ use Scvx\Features\PublicEndpoints;
 use Scvx\Admin\ExtrasActions;
 use Scvx\Google\Connection as GoogleConnection;
 use Scvx\Google\GoogleData;
-use Scvx\Indexing\IndexNow;
 use Scvx\LlmsTxt\LlmsTxtGenerator;
-use Scvx\Redirects\RedirectManager;
 use Scvx\Modules\ModuleLoader;
 use Scvx\REST\RestBootstrap;
 use Scvx\SEO\Audit\SiteAuditor;
@@ -133,10 +130,6 @@ final class Plugin {
 		$this->set( 'seo.archives', new ArchiveControls() );
 		$this->set( 'seo.output', new SiteOutput() );
 		$this->set( 'features.endpoints', new PublicEndpoints() );
-		if ( self::premium() ) {
-			$this->set( 'indexing.indexnow', new IndexNow() );
-			$this->set( 'redirects.manager', new RedirectManager() );
-		}
 		$this->set( 'extras.module', new ExtrasModule() );
 
 		$google = new GoogleConnection();
@@ -156,9 +149,6 @@ final class Plugin {
 			$this->set( 'admin.menu', new Menu() );
 			$this->set( 'admin.assets', new Assets() );
 			$this->set( 'admin.react', new ReactApp() );
-			if ( self::premium() ) {
-				$this->set( 'admin.redirect_actions', new RedirectActions() );
-			}
 			$this->set( 'admin.extras_actions', new ExtrasActions() );
 			$this->set( 'admin.list_columns', new ListColumns( $this->get( 'seo.meta_repository' ) ) );
 		}
@@ -178,13 +168,6 @@ final class Plugin {
 
 	private function set( string $id, object $service ): void {
 		$this->services[ $id ] = $service;
-	}
-
-	/**
-	 * Whether the licensed Pro add-on is supplying the paid features.
-	 */
-	public static function premium(): bool {
-		return (bool) apply_filters( 'scvx/premium_available', false );
 	}
 
 	/**

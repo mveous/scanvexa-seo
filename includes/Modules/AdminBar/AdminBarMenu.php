@@ -39,7 +39,7 @@ final class AdminBarMenu {
 		}
 		$plugin = Plugin::instance();
 		$caps   = $plugin->get( 'capabilities' );
-		if ( ! $caps || ! $caps->current_user_can( 'view_dashboard' ) || ( Plugin::premium() && ! \Scvx\Modules\Reports\ReportsOptions::get()['admin_bar'] ) ) {
+		if ( ! $caps || ! $caps->current_user_can( 'view_dashboard' ) ) {
 			return;
 		}
 

@@ -177,7 +177,6 @@ final class ReactApp implements Registrable {
 			'namespace' => 'scvx/v1',
 			'nonce'     => wp_create_nonce( 'wp_rest' ),
 			'adminUrl'  => esc_url_raw( admin_url( 'admin.php' ) ),
-			'premium'   => \Scvx\Core\Plugin::premium(),
 			'pluginUrl' => esc_url_raw( SCVX_URL ),
 			'can'       => $can,
 			'initial'   => (object) $this->initial_data( $screen ),
