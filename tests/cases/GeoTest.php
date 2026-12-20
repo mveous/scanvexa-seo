@@ -11,13 +11,19 @@ use Scvx\Geo\GeoRobots;
 use Scvx\Geo\GeoSite;
 
 if ( ! function_exists( '_n' ) ) {
-	function _n( $single, $plural, $number, $domain = '' ) { return 1 === (int) $number ? $single : $plural; }
+	function _n( $single, $plural, $number, $domain = '' ) {
+		return 1 === (int) $number ? $single : $plural;
+	}
 }
 if ( ! function_exists( 'site_url' ) ) {
-	function site_url( $path = '' ) { return 'http://example.test' . $path; }
+	function site_url( $path = '' ) {
+		return 'http://example.test' . $path;
+	}
 }
 if ( ! function_exists( 'absint' ) ) {
-	function absint( $v ) { return abs( (int) $v ); }
+	function absint( $v ) {
+		return abs( (int) $v );
+	}
 }
 
 function scvx_geo_status( array $results, string $token ): string {

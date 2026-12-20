@@ -17,12 +17,21 @@ export default function Tab() {
 				<Section
 					icon="edit"
 					title={ __( 'Editor analysis', 'scanvexa-seo' ) }
-					help={ __( 'Control what the post editor checks while you write.', 'scanvexa-seo' ) }
+					help={ __(
+						'Control what the post editor checks while you write.',
+						'scanvexa-seo'
+					) }
 				>
 					<Rows>
 						<ToggleRow
-							label={ __( 'Focus keyword and keyword-based analysis', 'scanvexa-seo' ) }
-							help={ __( 'Shows the focus keyword field and the keyword checks in the post editor.', 'scanvexa-seo' ) }
+							label={ __(
+								'Focus keyword and keyword-based analysis',
+								'scanvexa-seo'
+							) }
+							help={ __(
+								'Shows the focus keyword field and the keyword checks in the post editor.',
+								'scanvexa-seo'
+							) }
 							{ ...s.bindToggle( 'focus_keyword_enabled' ) }
 						/>
 					</Rows>
@@ -31,12 +40,21 @@ export default function Tab() {
 				<Section
 					icon="bulb"
 					title={ __( 'AI-search readiness', 'scanvexa-seo' ) }
-					help={ __( 'Heuristic checks that help AI assistants understand and quote your pages.', 'scanvexa-seo' ) }
+					help={ __(
+						'Heuristic checks that help AI assistants understand and quote your pages.',
+						'scanvexa-seo'
+					) }
 				>
 					<Rows>
 						<ToggleRow
-							label={ __( 'Include AI-search (GEO) readiness checks in scans', 'scanvexa-seo' ) }
-							help={ __( 'Local heuristics only: robots.txt rules for AI crawlers, direct-answer paragraphs, question headings, lists/tables, content freshness and Article/FAQ/HowTo schema. The score is a readiness heuristic and does not measure or predict citations.', 'scanvexa-seo' ) }
+							label={ __(
+								'Include AI-search (GEO) readiness checks in scans',
+								'scanvexa-seo'
+							) }
+							help={ __(
+								'Local heuristics only: robots.txt rules for AI crawlers, direct-answer paragraphs, question headings, lists/tables, content freshness and Article/FAQ/HowTo schema. The score is a readiness heuristic and does not measure or predict citations.',
+								'scanvexa-seo'
+							) }
 							{ ...s.bindToggle( 'geo_enabled' ) }
 						/>
 					</Rows>
@@ -46,7 +64,10 @@ export default function Tab() {
 								type="number"
 								min={ 1 }
 								max={ 60 }
-								label={ __( 'Treat content as fresh for (months)', 'scanvexa-seo' ) }
+								label={ __(
+									'Treat content as fresh for (months)',
+									'scanvexa-seo'
+								) }
 								help={ __( 'Between 1 and 60 months.', 'scanvexa-seo' ) }
 								{ ...s.bind( 'geo_fresh_months' ) }
 							/>

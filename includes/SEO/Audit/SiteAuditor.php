@@ -254,9 +254,20 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * Process the next batch. Only callers that allow a new scan can start
 	 * one when no queue exists.
 	 *
-	 * @return array{processed:int,remaining:int,finished:bool}
+	 * @param int    $batch_size    Maximum number of posts to fetch for this batch.
+	 * @param int    $time_budget   Time to spend processing posts in seconds, or zero for no limit.
+	 * @param bool   $start_if_idle Whether the caller can start a new scan.
+	 * @param string $category      Issue category to scan. An empty string scans the whole site.
+	 * @param int    $scan_id       ID of the active scan when continuing a previous request.
+	 * @return array Batch progress, or a scope conflict if another scan owns the queue.
 	 */
-	public function run_batch( int $batch_size = 50, int $time_budget = 0, bool $start_if_idle = true, string $category = '', int $scan_id = 0 ): array {
+	public function run_batch(
+		int $batch_size = 50,
+		int $time_budget = 0,
+		bool $start_if_idle = true,
+		string $category = '',
+		int $scan_id = 0
+	): array {
 		// REST and cron can both call this; the lock stops them processing the
 		// same queue slice (and double-counting it) at the same time.
 		if ( ! $this->acquire_lock() ) {
@@ -287,8 +298,9 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	private function run_locked_batch( int $batch_size, int $time_budget, bool $start_if_idle, string $category, int $scan_id ): array {
 		$this->migrate_legacy_queue();
 
-		$state = $this->read_state();
+		$state        = $this->read_state();
 		$current_scan = (int) get_option( self::CURRENT_SCAN_OPTION, 0 );
+		// A continuation must match the active category and, when supplied, the scan ID.
 		if ( null !== $state && ( $state['category'] !== $category || ( $scan_id && $scan_id !== $current_scan ) ) ) {
 			return array( 'scope_conflict' => true );
 		}

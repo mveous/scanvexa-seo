@@ -20,10 +20,14 @@ use Scvx\DataSharing\Logger;
 use Scvx\DataSharing\Policy;
 
 if ( ! function_exists( 'wp_doing_cron' ) ) {
-	function wp_doing_cron() { return false; }
+	function wp_doing_cron() {
+		return false;
+	}
 }
 if ( ! function_exists( 'absint' ) ) {
-	function absint( $v ) { return abs( (int) $v ); }
+	function absint( $v ) {
+		return abs( (int) $v );
+	}
 }
 
 const SCVX_DS_KEY = 'test-key-not-real';

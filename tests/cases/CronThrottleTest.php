@@ -11,13 +11,19 @@ use Scvx\SEO\Audit\BatchRunner;
 use Scvx\SEO\Audit\BatchScanner;
 
 if ( ! function_exists( 'wp_timezone' ) ) {
-	function wp_timezone() { return new DateTimeZone( $GLOBALS['scvx_tz'] ?? 'UTC' ); }
+	function wp_timezone() {
+		return new DateTimeZone( $GLOBALS['scvx_tz'] ?? 'UTC' );
+	}
 }
 if ( ! function_exists( 'wp_next_scheduled' ) ) {
-	function wp_next_scheduled( $hook ) { return $GLOBALS['scvx_next_scheduled'] ?? false; }
+	function wp_next_scheduled( $hook ) {
+		return $GLOBALS['scvx_next_scheduled'] ?? false;
+	}
 }
 if ( ! function_exists( 'absint' ) ) {
-	function absint( $v ) { return abs( (int) $v ); }
+	function absint( $v ) {
+		return abs( (int) $v );
+	}
 }
 
 /** In-memory scanner with the same cursor/lock contract as SiteAuditor. */

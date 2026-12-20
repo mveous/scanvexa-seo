@@ -53,29 +53,73 @@ export function useTemplateTools( meta ) {
 	const bar = () =>
 		variables.length ? (
 			<div className="scvx-yo-vars">
-				<p className="scvx-yo-vars__label">{ __( 'Insert a replacement variable:', 'scanvexa-seo' ) }</p>
-				<ul className="scvx-st-varlist" aria-label={ __( 'Template variables', 'scanvexa-seo' ) }>
+				<p className="scvx-yo-vars__label">
+					{ __( 'Insert a replacement variable:', 'scanvexa-seo' ) }
+				</p>
+				<ul
+					className="scvx-st-varlist"
+					aria-label={ __( 'Template variables', 'scanvexa-seo' ) }
+				>
 					{ variables.map( ( variable ) => (
 						<li key={ variable.name }>
-							<button type="button" className="scvx-st-var" title={ variable.description } onMouseDown={ ( event ) => event.preventDefault() } onClick={ () => insert( variable.name ) }>
+							<button
+								type="button"
+								className="scvx-st-var"
+								title={ variable.description }
+								onMouseDown={ ( event ) => event.preventDefault() }
+								onClick={ () => insert( variable.name ) }
+							>
 								{ `%${ variable.name }%` }
 							</button>
 						</li>
 					) ) }
 				</ul>
-				{ noTarget && <Hint tone="warn">{ __( 'Click into a title or description field first.', 'scanvexa-seo' ) }</Hint> }
+				{ noTarget && (
+					<Hint tone="warn">
+						{ __( 'Click into a title or description field first.', 'scanvexa-seo' ) }
+					</Hint>
+				) }
 			</div>
 		) : null;
 
-	return { active, bar, insert, variables, noTarget, sep: meta?.separator || '-', postTypes: meta?.post_types || [], taxonomies: meta?.taxonomies || [] };
+	return {
+		active,
+		bar,
+		insert,
+		variables,
+		noTarget,
+		sep: meta?.separator || '-',
+		postTypes: meta?.post_types || [],
+		taxonomies: meta?.taxonomies || [],
+	};
 }
 
-export function TemplateFields( { tools, title, description, placeholder = DEFAULT_TITLE, onChange } ) {
+export function TemplateFields( {
+	tools,
+	title,
+	description,
+	placeholder = DEFAULT_TITLE,
+	onChange,
+} ) {
 	return (
 		<>
 			<Serp title={ title || placeholder } description={ description } sep={ tools.sep } />
-			<TemplateInput label={ __( 'SEO title', 'scanvexa-seo' ) } value={ title || '' } placeholder={ placeholder } max={ 0 } onChange={ ( v ) => onChange( 'title', v ) } active={ tools.active } />
-			<TemplateInput label={ __( 'Meta description', 'scanvexa-seo' ) } value={ description || '' } multiline max={ DESC_MAX } onChange={ ( v ) => onChange( 'description', v ) } active={ tools.active } />
+			<TemplateInput
+				label={ __( 'SEO title', 'scanvexa-seo' ) }
+				value={ title || '' }
+				placeholder={ placeholder }
+				max={ 0 }
+				onChange={ ( v ) => onChange( 'title', v ) }
+				active={ tools.active }
+			/>
+			<TemplateInput
+				label={ __( 'Meta description', 'scanvexa-seo' ) }
+				value={ description || '' }
+				multiline
+				max={ DESC_MAX }
+				onChange={ ( v ) => onChange( 'description', v ) }
+				active={ tools.active }
+			/>
 			{ tools.bar() }
 		</>
 	);

@@ -18,7 +18,10 @@ export default function FormatArchives( { meta } ) {
 			state={ s }
 			meta={ meta }
 			heading={ __( 'Format archives', 'scanvexa-seo' ) }
-			intro={ __( 'Format archives list posts by their format, such as gallery or video. Most sites do not use them, and they duplicate content that exists elsewhere.', 'scanvexa-seo' ) }
+			intro={ __(
+				'Format archives list posts by their format, such as gallery or video. Most sites do not use them, and they duplicate content that exists elsewhere.',
+				'scanvexa-seo'
+			) }
 			enableLabel={ __( 'Enable format-based archives', 'scanvexa-seo' ) }
 			enabled={ ! v.disable_format_archives }
 			setEnabled={ ( on ) => s.setValue( 'disable_format_archives', ! on ) }
@@ -31,7 +34,12 @@ export default function FormatArchives( { meta } ) {
 			title={ tpl.title || '' }
 			description={ tpl.description || '' }
 			placeholder="%term% %sep% %sitename%"
-			onTemplate={ ( field, value ) => s.setValue( 'taxonomies', { ...asMap( v.taxonomies ), post_format: { title: '', description: '', ...tpl, [ field ]: value } } ) }
+			onTemplate={ ( field, value ) =>
+				s.setValue( 'taxonomies', {
+					...asMap( v.taxonomies ),
+					post_format: { title: '', description: '', ...tpl, [ field ]: value },
+				} )
+			}
 			url={ `${ window.location.host }/type/gallery/` }
 			sample={ { term: gallery, title: gallery, term_description: '' } }
 			featured={ [ 'term', 'sep', 'sitename', 'term_description' ] }

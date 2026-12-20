@@ -14,7 +14,15 @@ import { api, useFetch } from '../../api';
 import { adminUrl, navigate, useParams } from '../../app/router';
 import { ChevronIcon, DashIcon } from '../../components/icons';
 import { useToast } from '../../components/toasts';
-import { Badge, Button, Empty, ErrorBox, Pagination, Skeleton, TextArea } from '../../components/ui';
+import {
+	Badge,
+	Button,
+	Empty,
+	ErrorBox,
+	Pagination,
+	Skeleton,
+	TextArea,
+} from '../../components/ui';
 import useScan from '../dashboard/useScan';
 import './style.css';
 
@@ -67,7 +75,13 @@ function groupFindings( issues ) {
 	issues.forEach( ( issue ) => {
 		const key = `${ issue.severity }|${ issue.type || issue.title }`;
 		if ( ! index[ key ] ) {
-			index[ key ] = { key, severity: issue.severity, category: issue.category, title: issue.title, issues: [] };
+			index[ key ] = {
+				key,
+				severity: issue.severity,
+				category: issue.category,
+				title: issue.title,
+				issues: [],
+			};
 			groups.push( index[ key ] );
 		}
 		index[ key ].issues.push( issue );
@@ -79,7 +93,9 @@ function groupFindings( issues ) {
 		};
 		// Text that is identical for every page is said once, in the group header.
 		group.description = same( ( issue ) => issue.description );
-		group.recommendation = same( ( issue ) => ( issue.details && issue.details.recommendation ) || '' );
+		group.recommendation = same(
+			( issue ) => ( issue.details && issue.details.recommendation ) || ''
+		);
 		group.pages = new Set( group.issues.map( ( issue ) => issue.object_id || 0 ) ).size;
 	} );
 	return groups;
@@ -100,13 +116,22 @@ function Evidence( { details } ) {
 					<div key={ key }>
 						<p className="scvx-find__label">{ labels[ key ] || key }</p>
 						<ul className="scvx-find__list">
-							{ items.map( ( item, i ) => <li key={ i }>{ item }</li> ) }
+							{ items.map( ( item, i ) => (
+								<li key={ i }>{ item }</li>
+							) ) }
 						</ul>
 					</div>
 				) ) }
 				{ ( details.confidence || details.limitations ) && (
 					<p className="scvx-find__confidence">
-						{ details.confidence && <><strong>{ ( confidence[ details.confidence ] || details.confidence ) + '.' }</strong>{ ' ' }</> }
+						{ details.confidence && (
+							<>
+								<strong>
+									{ ( confidence[ details.confidence ] || details.confidence ) +
+										'.' }
+								</strong>{ ' ' }
+							</>
+						) }
 						{ details.limitations }
 					</p>
 				) }
@@ -163,7 +188,9 @@ function FixControl( { issue, onApplied } ) {
 		return (
 			<Button loading={ phase === 'loading' } onClick={ suggest }>
 				<DashIcon name="sparkles" size={ 16 } />
-				{ phase === 'loading' ? __( 'Generating…', 'scanvexa-seo' ) : __( 'Fix with AI', 'scanvexa-seo' ) }
+				{ phase === 'loading'
+					? __( 'Generating…', 'scanvexa-seo' )
+					: __( 'Fix with AI', 'scanvexa-seo' ) }
 			</Button>
 		);
 	}
@@ -172,28 +199,56 @@ function FixControl( { issue, onApplied } ) {
 		<div className="scvx-find__review">
 			<p className="scvx-find__review-head">
 				<DashIcon name="sparkles" size={ 16 } />
-				{ isTitle ? __( 'AI suggestion for the page title', 'scanvexa-seo' ) : __( 'AI suggestion for the meta description', 'scanvexa-seo' ) }
+				{ isTitle
+					? __( 'AI suggestion for the page title', 'scanvexa-seo' )
+					: __( 'AI suggestion for the meta description', 'scanvexa-seo' ) }
 			</p>
 			{ issue.description && (
 				<div className="scvx-find__before">
-					<span className="scvx-find__label">{ __( 'Current problem', 'scanvexa-seo' ) }</span>
+					<span className="scvx-find__label">
+						{ __( 'Current problem', 'scanvexa-seo' ) }
+					</span>
 					<span>{ issue.description }</span>
 				</div>
 			) }
 			<TextArea
 				ref={ areaRef }
-				label={ isTitle ? __( 'Review the new title', 'scanvexa-seo' ) : __( 'Review the new meta description', 'scanvexa-seo' ) }
-				help={ sprintf( /* translators: 1: characters used, 2: maximum characters */ __( '%1$d / %2$d characters', 'scanvexa-seo' ), value.length, isTitle ? 70 : 320 ) }
+				label={
+					isTitle
+						? __( 'Review the new title', 'scanvexa-seo' )
+						: __( 'Review the new meta description', 'scanvexa-seo' )
+				}
+				help={ sprintf(
+					/* translators: 1: characters used, 2: maximum characters */ __(
+						'%1$d / %2$d characters',
+						'scanvexa-seo'
+					),
+					value.length,
+					isTitle ? 70 : 320
+				) }
 				value={ value }
 				rows={ isTitle ? 2 : 4 }
 				maxLength={ isTitle ? 70 : 320 }
 				onChange={ setValue }
 				disabled={ phase === 'applying' }
 			/>
-			<p className="scvx-field__help">{ __( 'Nothing is saved until you press Apply. You can edit the text first.', 'scanvexa-seo' ) }</p>
+			<p className="scvx-field__help">
+				{ __(
+					'Nothing is saved until you press Apply. You can edit the text first.',
+					'scanvexa-seo'
+				) }
+			</p>
 			<div className="scvx-find__actions">
-				<Button primary loading={ phase === 'applying' } onClick={ apply }>{ __( 'Apply', 'scanvexa-seo' ) }</Button>
-				<Button ghost disabled={ phase === 'applying' } onClick={ () => setPhase( 'idle' ) }>{ __( 'Discard', 'scanvexa-seo' ) }</Button>
+				<Button primary loading={ phase === 'applying' } onClick={ apply }>
+					{ __( 'Apply', 'scanvexa-seo' ) }
+				</Button>
+				<Button
+					ghost
+					disabled={ phase === 'applying' }
+					onClick={ () => setPhase( 'idle' ) }
+				>
+					{ __( 'Discard', 'scanvexa-seo' ) }
+				</Button>
 			</div>
 		</div>
 	);
@@ -208,9 +263,16 @@ function RowActions( { issue, data, primaryEdit, onChanged } ) {
 	if ( fixed ) {
 		return (
 			<div className="scvx-find__fixed" role="status">
-				<span className="scvx-find__fixed-title"><DashIcon name="check" size={ 16 } />{ __( 'Fixed', 'scanvexa-seo' ) }</span>
+				<span className="scvx-find__fixed-title">
+					<DashIcon name="check" size={ 16 } />
+					{ __( 'Fixed', 'scanvexa-seo' ) }
+				</span>
 				<span className="scvx-field__help">
-					{ ( fixed.field === 'title' ? __( 'New title:', 'scanvexa-seo' ) : __( 'New description:', 'scanvexa-seo' ) ) + ' ' + ( fixed.value || '' ) }
+					{ ( fixed.field === 'title'
+						? __( 'New title:', 'scanvexa-seo' )
+						: __( 'New description:', 'scanvexa-seo' ) ) +
+						' ' +
+						( fixed.value || '' ) }
 				</span>
 			</div>
 		);
@@ -220,7 +282,11 @@ function RowActions( { issue, data, primaryEdit, onChanged } ) {
 		setBusy( true );
 		try {
 			await api.post( `issues/${ issue.id }/status`, { status } );
-			toast.success( status === 'dismissed' ? __( 'Issue dismissed.', 'scanvexa-seo' ) : __( 'Issue reopened.', 'scanvexa-seo' ) );
+			toast.success(
+				status === 'dismissed'
+					? __( 'Issue dismissed.', 'scanvexa-seo' )
+					: __( 'Issue reopened.', 'scanvexa-seo' )
+			);
 			onChanged();
 		} catch ( error ) {
 			toast.error( error.message );
@@ -229,21 +295,35 @@ function RowActions( { issue, data, primaryEdit, onChanged } ) {
 	};
 
 	// "Fix with AI" only when a provider is connected; otherwise the group header offers to connect one.
-	const canFix = isOpen && issue.ai_field && issue.object_id && data.can_use_ai && issue.can_edit && data.ai_configured;
+	const canFix =
+		isOpen &&
+		issue.ai_field &&
+		issue.object_id &&
+		data.can_use_ai &&
+		issue.can_edit &&
+		data.ai_configured;
 
 	return (
 		<>
 			{ canFix && <FixControl issue={ issue } onApplied={ setFixed } /> }
 			{ isOpen && issue.edit_link && (
-				<a className={ `scvx-find__btn${ primaryEdit ? ' scvx-find__btn--primary' : '' }` } href={ issue.edit_link }>
-					<DashIcon name="edit" size={ 16 } />{ __( 'Edit page', 'scanvexa-seo' ) }
+				<a
+					className={ `scvx-find__btn${ primaryEdit ? ' scvx-find__btn--primary' : '' }` }
+					href={ issue.edit_link }
+				>
+					<DashIcon name="edit" size={ 16 } />
+					{ __( 'Edit page', 'scanvexa-seo' ) }
 				</a>
 			) }
 			{ isOpen && issue.can_edit && (
-				<Button ghost disabled={ busy } onClick={ () => setStatus( 'dismissed' ) }>{ __( 'Dismiss', 'scanvexa-seo' ) }</Button>
+				<Button ghost disabled={ busy } onClick={ () => setStatus( 'dismissed' ) }>
+					{ __( 'Dismiss', 'scanvexa-seo' ) }
+				</Button>
 			) }
 			{ issue.status === 'dismissed' && issue.can_edit && (
-				<Button ghost disabled={ busy } onClick={ () => setStatus( 'open' ) }>{ __( 'Reopen', 'scanvexa-seo' ) }</Button>
+				<Button ghost disabled={ busy } onClick={ () => setStatus( 'open' ) }>
+					{ __( 'Reopen', 'scanvexa-seo' ) }
+				</Button>
 			) }
 		</>
 	);
@@ -251,27 +331,51 @@ function RowActions( { issue, data, primaryEdit, onChanged } ) {
 
 function FindingRow( { issue, group, data, onChanged } ) {
 	const statuses = STATUSES();
-	const pageTitle = issue.object_id ? issue.page_title || `#${ issue.object_id }` : __( 'Whole site', 'scanvexa-seo' );
+	const pageTitle = issue.object_id
+		? issue.page_title || `#${ issue.object_id }`
+		: __( 'Whole site', 'scanvexa-seo' );
 	const ownDescription = ! group.description && issue.description;
 	return (
 		<li className="scvx-group__row">
 			<div className="scvx-group__page">
 				<p className="scvx-group__page-line">
 					<DashIcon name={ issue.object_id ? 'file' : 'globe' } size={ 16 } />
-					{ issue.edit_link ? <a href={ issue.edit_link } className="scvx-group__page-title">{ pageTitle }</a> : <span className="scvx-group__page-title">{ pageTitle }</span> }
-					{ issue.status !== 'open' && <Badge>{ statuses[ issue.status ] || issue.status }</Badge> }
+					{ issue.edit_link ? (
+						<a href={ issue.edit_link } className="scvx-group__page-title">
+							{ pageTitle }
+						</a>
+					) : (
+						<span className="scvx-group__page-title">{ pageTitle }</span>
+					) }
+					{ issue.status !== 'open' && (
+						<Badge>{ statuses[ issue.status ] || issue.status }</Badge>
+					) }
 					<span className="scvx-group__when" title={ issue.detected }>
-						{ sprintf( /* translators: %s: human-readable time difference */ __( 'Detected %s ago', 'scanvexa-seo' ), issue.ago ) }
+						{ sprintf(
+							/* translators: %s: human-readable time difference */ __(
+								'Detected %s ago',
+								'scanvexa-seo'
+							),
+							issue.ago
+						) }
 					</span>
 				</p>
 				{ ownDescription && <p className="scvx-group__row-desc">{ issue.description }</p> }
 				{ ! group.recommendation && issue.details?.recommendation && (
-					<p className="scvx-group__row-desc"><strong>{ __( 'How to fix:', 'scanvexa-seo' ) }</strong>{ ' ' }{ issue.details.recommendation }</p>
+					<p className="scvx-group__row-desc">
+						<strong>{ __( 'How to fix:', 'scanvexa-seo' ) }</strong>{ ' ' }
+						{ issue.details.recommendation }
+					</p>
 				) }
 				{ issue.details && <Evidence details={ issue.details } /> }
 			</div>
 			<div className="scvx-group__actions">
-				<RowActions issue={ issue } data={ data } primaryEdit={ group.severity === 'high' } onChanged={ onChanged } />
+				<RowActions
+					issue={ issue }
+					data={ data }
+					primaryEdit={ group.severity === 'high' }
+					onChanged={ onChanged }
+				/>
 			</div>
 		</li>
 	);
@@ -283,7 +387,13 @@ function FilterTabs( { label, options, value, onChange } ) {
 			<span className="scvx-audit__filter-label">{ label }</span>
 			<div className="scvx-filter-tabs" role="group" aria-label={ label }>
 				{ options.map( ( [ key, text ] ) => (
-					<button type="button" className="scvx-filter-tab" key={ key } aria-pressed={ key === value } onClick={ () => onChange( key ) }>
+					<button
+						type="button"
+						className="scvx-filter-tab"
+						key={ key }
+						aria-pressed={ key === value }
+						onClick={ () => onChange( key ) }
+					>
 						{ text }
 					</button>
 				) ) }
@@ -294,26 +404,45 @@ function FilterTabs( { label, options, value, onChange } ) {
 
 function IssueGroup( { group, data, aiSettingsUrl, onChanged, initiallyOpen } ) {
 	const categories = CATEGORIES();
-	const aiEligible = group.issues.filter( ( issue ) => issue.status === 'open' && issue.ai_field && issue.object_id && issue.can_edit ).length;
+	const aiEligible = group.issues.filter(
+		( issue ) => issue.status === 'open' && issue.ai_field && issue.object_id && issue.can_edit
+	).length;
 	const offerConnect = aiEligible > 0 && data.can_use_ai && ! data.ai_configured;
 
 	return (
-		<details className={ `scvx-group scvx-group--${ group.severity }` } name="scvx-issue-groups" open={ initiallyOpen }>
+		<details
+			className={ `scvx-group scvx-group--${ group.severity }` }
+			name="scvx-issue-groups"
+			open={ initiallyOpen }
+		>
 			<summary className="scvx-group__head">
 				<div className="scvx-group__intro">
 					<div className="scvx-group__title-line">
 						<span className={ `scvx-sev-pill scvx-sev-pill--${ group.severity }` }>
-							<DashIcon name={ SEVERITY_ICON[ group.severity ] || 'info' } size={ 14 } />
+							<DashIcon
+								name={ SEVERITY_ICON[ group.severity ] || 'info' }
+								size={ 14 }
+							/>
 							{ SEVERITY_PILL()[ group.severity ] || group.severity }
 						</span>
 						<h3 className="scvx-group__title">{ group.title }</h3>
 						<span className="scvx-group__tag">
 							{ categories[ group.category ] || group.category }
 							{ ' · ' }
-							{ sprintf( /* translators: %d: number of pages */ _n( '%d page', '%d pages', group.pages, 'scanvexa-seo' ), group.pages ) }
+							{ sprintf(
+								/* translators: %d: number of pages */ _n(
+									'%d page',
+									'%d pages',
+									group.pages,
+									'scanvexa-seo'
+								),
+								group.pages
+							) }
 						</span>
 					</div>
-					{ group.description && <p className="scvx-group__desc">{ group.description }</p> }
+					{ group.description && (
+						<p className="scvx-group__desc">{ group.description }</p>
+					) }
 				</div>
 				<ChevronIcon size={ 18 } />
 			</summary>
@@ -322,21 +451,35 @@ function IssueGroup( { group, data, aiSettingsUrl, onChanged, initiallyOpen } ) 
 				<div className="scvx-group__head-actions">
 					<a className="scvx-find__btn scvx-find__btn--soft" href={ aiSettingsUrl }>
 						<DashIcon name="sparkles" size={ 16 } />
-						{ sprintf( /* translators: %d: number of findings AI could fix */ __( 'Connect AI to auto-generate (%d)', 'scanvexa-seo' ), aiEligible ) }
+						{ sprintf(
+							/* translators: %d: number of findings AI could fix */ __(
+								'Connect AI to auto-generate (%d)',
+								'scanvexa-seo'
+							),
+							aiEligible
+						) }
 					</a>
 				</div>
 			) }
 
 			{ group.recommendation && (
 				<div className="scvx-group__fix">
-					<span className="scvx-group__fix-label">{ __( 'How to fix', 'scanvexa-seo' ) }</span>
+					<span className="scvx-group__fix-label">
+						{ __( 'How to fix', 'scanvexa-seo' ) }
+					</span>
 					<p>{ group.recommendation }</p>
 				</div>
 			) }
 
 			<ul className="scvx-group__rows">
 				{ group.issues.map( ( issue ) => (
-					<FindingRow key={ issue.id } issue={ issue } group={ group } data={ data } onChanged={ onChanged } />
+					<FindingRow
+						key={ issue.id }
+						issue={ issue }
+						group={ group }
+						data={ data }
+						onChanged={ onChanged }
+					/>
 				) ) }
 			</ul>
 		</details>
@@ -365,14 +508,22 @@ export default function Issues( { config } ) {
 	const search = params.s || '';
 	const paged = Math.max( 1, parseInt( params.paged, 10 ) || 1 );
 
-	const { data, loading, error, reload } = useFetch( 'findings', { status, severity, category, s: search, paged } );
+	const { data, loading, error, reload } = useFetch( 'findings', {
+		status,
+		severity,
+		category,
+		s: search,
+		paged,
+	} );
 	const toast = useToast();
-	const scan = useScan( { onFinished: ( failure ) => {
-		if ( ! failure ) {
-			toast.success( __( 'Scan complete.', 'scanvexa-seo' ) );
-		}
-		reload();
-	} } );
+	const scan = useScan( {
+		onFinished: ( failure ) => {
+			if ( ! failure ) {
+				toast.success( __( 'Scan complete.', 'scanvexa-seo' ) );
+			}
+			reload();
+		},
+	} );
 	const [ term, setTerm ] = useState( search );
 	const timer = useRef( null );
 	useEffect( () => {
@@ -390,14 +541,17 @@ export default function Issues( { config } ) {
 	const resumingScan = data?.scan_category === category;
 	const lastScan = data?.last_scan?.category === category ? data.last_scan : null;
 	const scanLabel = category
-		? ( resumingScan
-			/* translators: %s: category name. */
-			? sprintf( __( 'Resume %s scan', 'scanvexa-seo' ), categories[ category ] )
-			/* translators: %s: category name. */
-			: sprintf( __( 'Scan %s', 'scanvexa-seo' ), categories[ category ] ) )
-		: ( resumingScan ? __( 'Resume full website scan', 'scanvexa-seo' ) : __( 'Full website scan', 'scanvexa-seo' ) );
+		? resumingScan
+			? /* translators: %s: category name. */
+			  sprintf( __( 'Resume %s scan', 'scanvexa-seo' ), categories[ category ] )
+			: /* translators: %s: category name. */
+			  sprintf( __( 'Scan %s', 'scanvexa-seo' ), categories[ category ] )
+		: resumingScan
+		? __( 'Resume full website scan', 'scanvexa-seo' )
+		: __( 'Full website scan', 'scanvexa-seo' );
 
-	const setFilter = ( key, value ) => navigate( { [ key ]: key === 'status' && value === 'open' ? '' : value, paged: '' } );
+	const setFilter = ( key, value ) =>
+		navigate( { [ key ]: key === 'status' && value === 'open' ? '' : value, paged: '' } );
 	const clearAll = () => {
 		clearTimeout( timer.current );
 		setTerm( '' );
@@ -419,15 +573,28 @@ export default function Issues( { config } ) {
 			<section className="scvx-card scvx-audit__overview">
 				<div className="scvx-audit__head">
 					<div className="scvx-audit__intro">
-						<h1 className="scvx-audit__title">{ __( 'SEO issues', 'scanvexa-seo' ) }</h1>
-						<p className="scvx-audit__lead">{ __( 'Review findings by issue type and fix high-priority issues first.', 'scanvexa-seo' ) }</p>
+						<h1 className="scvx-audit__title">
+							{ __( 'SEO issues', 'scanvexa-seo' ) }
+						</h1>
+						<p className="scvx-audit__lead">
+							{ __(
+								'Review findings by issue type and fix high-priority issues first.',
+								'scanvexa-seo'
+							) }
+						</p>
 					</div>
-					<div className="scvx-audit__chips" role="group" aria-label={ __( 'Filter by severity', 'scanvexa-seo' ) }>
+					<div
+						className="scvx-audit__chips"
+						role="group"
+						aria-label={ __( 'Filter by severity', 'scanvexa-seo' ) }
+					>
 						{ chips.map( ( [ key, label ] ) => (
 							<button
 								key={ key || 'all' }
 								type="button"
-								className={ `scvx-sev-chip${ severity === key ? ' is-active' : '' }` }
+								className={ `scvx-sev-chip${
+									severity === key ? ' is-active' : ''
+								}` }
 								aria-pressed={ severity === key }
 								onClick={ () => setFilter( 'severity', key ) }
 							>
@@ -462,14 +629,20 @@ export default function Issues( { config } ) {
 					<FilterTabs
 						label={ __( 'Status', 'scanvexa-seo' ) }
 						options={ Object.entries( statuses ).map( ( [ key, label ] ) => [
-							key, byStatus && key !== 'all' ? `${ label } (${ n( byStatus[ key ] ) })` : label,
+							key,
+							byStatus && key !== 'all'
+								? `${ label } (${ n( byStatus[ key ] ) })`
+								: label,
 						] ) }
 						value={ status }
 						onChange={ ( value ) => setFilter( 'status', value ) }
 					/>
 					<FilterTabs
 						label={ __( 'Category', 'scanvexa-seo' ) }
-						options={ [ [ '', __( 'All categories', 'scanvexa-seo' ) ], ...Object.entries( categories ) ] }
+						options={ [
+							[ '', __( 'All categories', 'scanvexa-seo' ) ],
+							...Object.entries( categories ),
+						] }
 						value={ category }
 						onChange={ ( value ) => setFilter( 'category', value ) }
 					/>
@@ -477,30 +650,56 @@ export default function Issues( { config } ) {
 			</section>
 
 			{ config.can?.run_scan && (
-				<section className="scvx-card scvx-audit__scan" aria-label={ __( 'SEO scan', 'scanvexa-seo' ) }>
+				<section
+					className="scvx-card scvx-audit__scan"
+					aria-label={ __( 'SEO scan', 'scanvexa-seo' ) }
+				>
 					{ lastScan && (
 						<p className="scvx-audit__last-scan">
 							{ lastScan.at ? (
 								<>
-									{ lastScan.full_scan_fallback ? __( 'Last full-site scan:', 'scanvexa-seo' ) : __( 'Last scan:', 'scanvexa-seo' ) }{ ' ' }
+									{ lastScan.full_scan_fallback
+										? __( 'Last full-site scan:', 'scanvexa-seo' )
+										: __( 'Last scan:', 'scanvexa-seo' ) }{ ' ' }
 									<time dateTime={ lastScan.at }>{ lastScan.label }</time>
 								</>
-							) : __( 'No completed scan yet.', 'scanvexa-seo' ) }
+							) : (
+								__( 'No completed scan yet.', 'scanvexa-seo' )
+							) }
 						</p>
 					) }
 					<div className="scvx-audit__scan-action">
 						{ scan.running ? (
 							<div className="scvx-audit__scan-progress" role="status">
-								<span>{ scan.total
-									/* translators: 1: pages processed, 2: total pages. */
-									? sprintf( __( 'Scanning… %1$s of %2$s pages', 'scanvexa-seo' ), scan.done, scan.total )
-									: __( 'Scanning…', 'scanvexa-seo' ) }</span>
-								<progress max={ scan.total || 1 } value={ scan.total ? scan.done : undefined } aria-label={ __( 'Scan progress', 'scanvexa-seo' ) } />
+								<span>
+									{ scan.total
+										? /* translators: 1: pages processed, 2: total pages. */
+										  sprintf(
+												__(
+													'Scanning… %1$s of %2$s pages',
+													'scanvexa-seo'
+												),
+												scan.done,
+												scan.total
+										  )
+										: __( 'Scanning…', 'scanvexa-seo' ) }
+								</span>
+								<progress
+									max={ scan.total || 1 }
+									value={ scan.total ? scan.done : undefined }
+									aria-label={ __( 'Scan progress', 'scanvexa-seo' ) }
+								/>
 							</div>
 						) : (
-							<Button primary onClick={ () => scan.start( category ) }>{ scanLabel }</Button>
+							<Button primary onClick={ () => scan.start( category ) }>
+								{ scanLabel }
+							</Button>
 						) }
-						{ scan.error && <p className="scvx-field__help" role="alert">{ scan.error }</p> }
+						{ scan.error && (
+							<p className="scvx-field__help" role="alert">
+								{ scan.error }
+							</p>
+						) }
 					</div>
 				</section>
 			) }
@@ -508,7 +707,10 @@ export default function Issues( { config } ) {
 			{ error && <ErrorBox message={ error } onRetry={ reload } /> }
 			{ loading && ! data && <ListSkeleton /> }
 			{ data && (
-				<div aria-busy={ loading } className={ loading ? 'scvx-audit__results is-loading' : 'scvx-audit__results' }>
+				<div
+					aria-busy={ loading }
+					className={ loading ? 'scvx-audit__results is-loading' : 'scvx-audit__results' }
+				>
 					{ groups.length > 0 ? (
 						<div className="scvx-groups">
 							{ groups.map( ( group, index ) => (
@@ -526,22 +728,57 @@ export default function Issues( { config } ) {
 						<div className="scvx-card">
 							<Empty
 								icon={ filtered ? 'search' : 'check' }
-								title={ filtered
-									? ( status === 'resolved' && ! severity && ! category && ! search ? __( 'No resolved issues yet', 'scanvexa-seo' )
-										: status === 'dismissed' && ! severity && ! category && ! search ? __( 'No dismissed issues', 'scanvexa-seo' )
-											: __( 'No findings match these filters', 'scanvexa-seo' ) )
-									: __( 'No open issues', 'scanvexa-seo' ) }
-								action={ filtered
-									? <Button onClick={ clearAll }>{ __( 'Show open issues', 'scanvexa-seo' ) }</Button>
-									: <a className="scvx-button scvx-button--primary" href={ adminUrl( dashboardPage ) }>{ __( 'Go to dashboard to scan', 'scanvexa-seo' ) }</a> }
+								title={
+									filtered
+										? status === 'resolved' &&
+										  ! severity &&
+										  ! category &&
+										  ! search
+											? __( 'No resolved issues yet', 'scanvexa-seo' )
+											: status === 'dismissed' &&
+											  ! severity &&
+											  ! category &&
+											  ! search
+											? __( 'No dismissed issues', 'scanvexa-seo' )
+											: __(
+													'No findings match these filters',
+													'scanvexa-seo'
+											  )
+										: __( 'No open issues', 'scanvexa-seo' )
+								}
+								action={
+									filtered ? (
+										<Button onClick={ clearAll }>
+											{ __( 'Show open issues', 'scanvexa-seo' ) }
+										</Button>
+									) : (
+										<a
+											className="scvx-button scvx-button--primary"
+											href={ adminUrl( dashboardPage ) }
+										>
+											{ __( 'Go to dashboard to scan', 'scanvexa-seo' ) }
+										</a>
+									)
+								}
 							>
 								{ filtered
-									? __( 'Try clearing your filters or switching back to open issues.', 'scanvexa-seo' )
-									: __( 'Run an SEO scan from the dashboard to check your site.', 'scanvexa-seo' ) }
+									? __(
+											'Try clearing your filters or switching back to open issues.',
+											'scanvexa-seo'
+									  )
+									: __(
+											'Run an SEO scan from the dashboard to check your site.',
+											'scanvexa-seo'
+									  ) }
 							</Empty>
 						</div>
 					) }
-					<Pagination page={ data.page } total={ data.total } perPage={ data.per_page } onChange={ ( page ) => navigate( { paged: page > 1 ? page : '' } ) } />
+					<Pagination
+						page={ data.page }
+						total={ data.total }
+						perPage={ data.per_page }
+						onChange={ ( page ) => navigate( { paged: page > 1 ? page : '' } ) }
+					/>
 				</div>
 			) }
 		</div>

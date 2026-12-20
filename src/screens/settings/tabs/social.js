@@ -15,8 +15,19 @@ function UrlField( { label, value, onChange, help } ) {
 	const bad = value !== '' && ! isUrl( value );
 	return (
 		<div className={ `scvx-st-field ${ bad ? 'is-invalid' : '' }` }>
-			<TextField type="url" label={ label } placeholder="https://" value={ value } onChange={ onChange } help={ help } />
-			{ bad && <Hint tone="danger">{ __( 'Enter a full address that starts with https://', 'scanvexa-seo' ) }</Hint> }
+			<TextField
+				type="url"
+				label={ label }
+				placeholder="https://"
+				value={ value }
+				onChange={ onChange }
+				help={ help }
+			/>
+			{ bad && (
+				<Hint tone="danger">
+					{ __( 'Enter a full address that starts with https://', 'scanvexa-seo' ) }
+				</Hint>
+			) }
 		</div>
 	);
 }
@@ -36,7 +47,14 @@ export default function SocialTab() {
 
 	return (
 		<SettingsForm state={ s }>
-			<SettingsCard icon="share" title={ __( 'Sharing defaults', 'scanvexa-seo' ) } description={ __( 'How your pages look when shared on social networks.', 'scanvexa-seo' ) }>
+			<SettingsCard
+				icon="share"
+				title={ __( 'Sharing defaults', 'scanvexa-seo' ) }
+				description={ __(
+					'How your pages look when shared on social networks.',
+					'scanvexa-seo'
+				) }
+			>
 				<UrlField
 					label={ __( 'Default social share image URL', 'scanvexa-seo' ) }
 					help={ __( 'Used when a page has no featured image.', 'scanvexa-seo' ) }
@@ -47,16 +65,42 @@ export default function SocialTab() {
 					} }
 				/>
 				{ image && isUrl( image ) && broken !== image && (
-					<img className="scvx-st-thumb" src={ image } alt="" onError={ () => setBroken( image ) } />
+					<img
+						className="scvx-st-thumb"
+						src={ image }
+						alt=""
+						onError={ () => setBroken( image ) }
+					/>
 				) }
-				{ broken === image && image && <Hint tone="warn">{ __( 'This image could not be loaded. Check the address.', 'scanvexa-seo' ) }</Hint> }
+				{ broken === image && image && (
+					<Hint tone="warn">
+						{ __(
+							'This image could not be loaded. Check the address.',
+							'scanvexa-seo'
+						) }
+					</Hint>
+				) }
 				<FieldGrid>
-					<TextField label={ __( 'Facebook App ID', 'scanvexa-seo' ) } { ...s.bind( 'facebook_app_id' ) } />
-					<TextField label={ __( 'X (Twitter) username', 'scanvexa-seo' ) } placeholder="yourhandle" { ...s.bind( 'twitter_username' ) } />
+					<TextField
+						label={ __( 'Facebook App ID', 'scanvexa-seo' ) }
+						{ ...s.bind( 'facebook_app_id' ) }
+					/>
+					<TextField
+						label={ __( 'X (Twitter) username', 'scanvexa-seo' ) }
+						placeholder="yourhandle"
+						{ ...s.bind( 'twitter_username' ) }
+					/>
 				</FieldGrid>
 			</SettingsCard>
 
-			<SettingsCard icon="globe" title={ __( 'Social profiles', 'scanvexa-seo' ) } description={ __( 'Added to your Organization schema as sameAs links so search engines can connect your site to your profiles.', 'scanvexa-seo' ) }>
+			<SettingsCard
+				icon="globe"
+				title={ __( 'Social profiles', 'scanvexa-seo' ) }
+				description={ __(
+					'Added to your Organization schema as sameAs links so search engines can connect your site to your profiles.',
+					'scanvexa-seo'
+				) }
+			>
 				<FieldGrid>
 					{ Object.entries( profiles ).map( ( [ key, label ] ) => (
 						<UrlField key={ key } label={ label } { ...s.bind( key ) } />

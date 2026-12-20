@@ -46,7 +46,8 @@
 
 			button.disabled = true;
 			var originalText = button.innerHTML;
-			button.innerHTML = '<span class="dashicons dashicons-update scvx-spin" aria-hidden="true"></span> …';
+			button.innerHTML =
+				'<span class="dashicons dashicons-update scvx-spin" aria-hidden="true"></span> …';
 
 			var done = 0;
 
@@ -61,7 +62,8 @@
 						throw new Error( config.i18n.scanLocked );
 					}
 
-					var handled = ( data.processed || 0 ) + ( data.failed || 0 ) + ( data.skipped || 0 );
+					var handled =
+						( data.processed || 0 ) + ( data.failed || 0 ) + ( data.skipped || 0 );
 					done += handled;
 
 					if ( data.finished ) {
@@ -103,7 +105,10 @@
 
 		var text = document.createElement( 'span' );
 		text.className = 'description';
-		text.textContent = ( 'title' === field ? config.i18n.newTitle : config.i18n.newDescription ) + ' ' + ( value || '' );
+		text.textContent =
+			( 'title' === field ? config.i18n.newTitle : config.i18n.newDescription ) +
+			' ' +
+			( value || '' );
 
 		cell.textContent = '';
 		cell.appendChild( status );
@@ -121,7 +126,8 @@
 		var label = document.createElement( 'label' );
 		var inputId = 'scvx-fix-' + issueId;
 		label.setAttribute( 'for', inputId );
-		label.textContent = 'title' === data.field ? config.i18n.reviewTitle : config.i18n.reviewDescription;
+		label.textContent =
+			'title' === data.field ? config.i18n.reviewTitle : config.i18n.reviewDescription;
 
 		var input = document.createElement( 'textarea' );
 		input.id = inputId;
@@ -209,7 +215,11 @@
 			button.addEventListener( 'click', function () {
 				button.disabled = true;
 
-				restRequest( '/issues/' + button.getAttribute( 'data-issue-id' ) + '/status', 'POST', { status: button.getAttribute( 'data-status' ) } )
+				restRequest(
+					'/issues/' + button.getAttribute( 'data-issue-id' ) + '/status',
+					'POST',
+					{ status: button.getAttribute( 'data-status' ) }
+				)
 					.then( function () {
 						// The list is filtered by status and shows a total, so reload to keep both accurate.
 						window.location.reload();
@@ -235,7 +245,9 @@
 
 		function dismiss() {
 			toast.classList.add( 'is-hidden' );
-			setTimeout( function () { toast.remove(); }, 300 );
+			setTimeout( function () {
+				toast.remove();
+			}, 300 );
 		}
 
 		toast.querySelector( '.scvx-toast__close' ).addEventListener( 'click', dismiss );
@@ -257,13 +269,19 @@
 
 				button.disabled = true;
 
-				fetch( config.adminPostUrl, { method: 'POST', credentials: 'same-origin', body: body } )
+				fetch( config.adminPostUrl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					body: body,
+				} )
 					.then( function () {
 						var url = new URL( window.location.href );
 						url.searchParams.set( 'status', 'deleted' );
 						window.location.href = url.toString();
 					} )
-					.catch( function () { button.disabled = false; } );
+					.catch( function () {
+						button.disabled = false;
+					} );
 			} );
 		} );
 	}
@@ -305,15 +323,24 @@
 			return;
 		}
 
-		var links = Array.prototype.slice.call( nav.querySelectorAll( '.scvx-settings-nav__link' ) );
-		var sections = Array.prototype.slice.call( nav.querySelectorAll( '[data-scvx-nav-section]' ) );
+		var links = Array.prototype.slice.call(
+			nav.querySelectorAll( '.scvx-settings-nav__link' )
+		);
+		var sections = Array.prototype.slice.call(
+			nav.querySelectorAll( '[data-scvx-nav-section]' )
+		);
 		var status = nav.querySelector( '[data-scvx-nav-status]' );
 		var empty = nav.querySelector( '[data-scvx-nav-empty]' );
 
 		function announce( count, active ) {
 			var text = '';
 			if ( active ) {
-				text = 0 === count ? nav.dataset.countNone : ( 1 === count ? nav.dataset.countOne : nav.dataset.countMany.replace( '%d', String( count ) ) );
+				text =
+					0 === count
+						? nav.dataset.countNone
+						: 1 === count
+						? nav.dataset.countOne
+						: nav.dataset.countMany.replace( '%d', String( count ) );
 			}
 			if ( status ) {
 				status.textContent = text;
@@ -325,7 +352,9 @@
 			var shown = 0;
 
 			links.forEach( function ( link ) {
-				var haystack = ( link.getAttribute( 'data-scvx-search' ) || link.textContent ).toLowerCase();
+				var haystack = (
+					link.getAttribute( 'data-scvx-search' ) || link.textContent
+				).toLowerCase();
 				var match = terms.every( function ( term ) {
 					return haystack.indexOf( term ) !== -1;
 				} );
@@ -336,7 +365,9 @@
 			} );
 
 			sections.forEach( function ( section ) {
-				section.hidden = ! section.querySelector( '.scvx-settings-nav__link:not([hidden])' );
+				section.hidden = ! section.querySelector(
+					'.scvx-settings-nav__link:not([hidden])'
+				);
 			} );
 
 			if ( empty ) {
@@ -385,10 +416,14 @@
 
 		// "Use automatic text": shown only while its field is empty.
 		function fieldFor( button ) {
-			return form.querySelector( '[aria-describedby="' + button.getAttribute( 'data-scvx-use' ) + '"]' );
+			return form.querySelector(
+				'[aria-describedby="' + button.getAttribute( 'data-scvx-use' ) + '"]'
+			);
 		}
 		function syncButton( field ) {
-			var button = form.querySelector( '[data-scvx-use="' + field.getAttribute( 'aria-describedby' ) + '"]' );
+			var button = form.querySelector(
+				'[data-scvx-use="' + field.getAttribute( 'aria-describedby' ) + '"]'
+			);
 			if ( button ) {
 				button.hidden = '' !== field.value || ! field.placeholder;
 			}
@@ -418,7 +453,14 @@
 				return;
 			}
 			var length = Array.from( field.value ).length;
-			var state = 0 === length ? 'empty' : ( length > rule.max ? 'long' : ( length < rule.min ? 'short' : 'good' ) );
+			var state =
+				0 === length
+					? 'empty'
+					: length > rule.max
+					? 'long'
+					: length < rule.min
+					? 'short'
+					: 'good';
 			hint.className = 'scvx-len is-' + state;
 			hint.querySelector( '.scvx-len__count' ).textContent = length + ' / ' + rule.max;
 			hint.querySelector( '.scvx-len__verdict' ).textContent = rules.labels[ state ];
@@ -484,7 +526,10 @@
 			loader.hidden = false;
 			content.inert = true;
 			try {
-				var response = await fetch( url, { signal: controller.signal, credentials: 'same-origin' } );
+				var response = await fetch( url, {
+					signal: controller.signal,
+					credentials: 'same-origin',
+				} );
 				if ( ! response.ok ) {
 					throw new Error( 'Bulk editor request failed' );
 				}
@@ -529,7 +574,15 @@
 
 		page.addEventListener( 'click', function ( event ) {
 			var tab = event.target.closest( '[data-scvx-content-tab]' );
-			if ( ! tab || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ) {
+			if (
+				! tab ||
+				event.defaultPrevented ||
+				event.button !== 0 ||
+				event.ctrlKey ||
+				event.metaKey ||
+				event.shiftKey ||
+				event.altKey
+			) {
 				return;
 			}
 			event.preventDefault();

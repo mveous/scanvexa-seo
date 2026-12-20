@@ -14,7 +14,10 @@ let counter = 0;
 export function ToastProvider( { children } ) {
 	const [ toasts, setToasts ] = useState( [] );
 
-	const dismiss = useCallback( ( id ) => setToasts( ( list ) => list.filter( ( toast ) => toast.id !== id ) ), [] );
+	const dismiss = useCallback(
+		( id ) => setToasts( ( list ) => list.filter( ( toast ) => toast.id !== id ) ),
+		[]
+	);
 
 	const push = useCallback(
 		( type, message ) => {
@@ -25,7 +28,13 @@ export function ToastProvider( { children } ) {
 		[ dismiss ]
 	);
 
-	const api = useMemo( () => ( { success: ( message ) => push( 'success', message ), error: ( message ) => push( 'error', message ) } ), [ push ] );
+	const api = useMemo(
+		() => ( {
+			success: ( message ) => push( 'success', message ),
+			error: ( message ) => push( 'error', message ),
+		} ),
+		[ push ]
+	);
 
 	return (
 		<ToastContext.Provider value={ api }>
@@ -33,9 +42,20 @@ export function ToastProvider( { children } ) {
 			<div className="scvx-toasts" aria-live="polite" role="status">
 				{ toasts.map( ( toast ) => (
 					<div key={ toast.id } className={ `scvx-toast scvx-toast--${ toast.type }` }>
-						<span className="scvx-toast__icon">{ toast.type === 'error' ? <AlertIcon size={ 18 } /> : <CheckIcon size={ 18 } /> }</span>
+						<span className="scvx-toast__icon">
+							{ toast.type === 'error' ? (
+								<AlertIcon size={ 18 } />
+							) : (
+								<CheckIcon size={ 18 } />
+							) }
+						</span>
 						<span className="scvx-toast__message">{ toast.message }</span>
-						<button type="button" className="scvx-toast__close" aria-label={ __( 'Dismiss', 'scanvexa-seo' ) } onClick={ () => dismiss( toast.id ) }>
+						<button
+							type="button"
+							className="scvx-toast__close"
+							aria-label={ __( 'Dismiss', 'scanvexa-seo' ) }
+							onClick={ () => dismiss( toast.id ) }
+						>
 							<CloseIcon size={ 16 } />
 						</button>
 					</div>

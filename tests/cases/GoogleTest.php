@@ -18,10 +18,18 @@ use Scvx\Google\SearchConsole;
 use Scvx\Google\Transport;
 
 foreach ( array(
-	'wp_remote_retrieve_response_code' => function ( $r ) { return $r['response']['code'] ?? 0; },
-	'wp_remote_retrieve_body'          => function ( $r ) { return $r['body'] ?? ''; },
-	'add_query_arg'                    => function ( $args, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args ); },
-	'trailingslashit'                  => function ( $s ) { return rtrim( (string) $s, '/' ) . '/'; },
+	'wp_remote_retrieve_response_code' => function ( $r ) {
+		return $r['response']['code'] ?? 0;
+	},
+	'wp_remote_retrieve_body'          => function ( $r ) {
+		return $r['body'] ?? '';
+	},
+	'add_query_arg'                    => function ( $args, $url = '' ) {
+		return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args );
+	},
+	'trailingslashit'                  => function ( $s ) {
+		return rtrim( (string) $s, '/' ) . '/';
+	},
 ) as $name => $fn ) {
 	if ( ! function_exists( $name ) ) {
 		eval( 'function ' . $name . '(...$a) { return ( $GLOBALS["scvx_g_fn"]["' . $name . '"] )( ...$a ); }' );

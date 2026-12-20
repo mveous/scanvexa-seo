@@ -22,11 +22,7 @@ function applyToBlocks( find, makeReplacement, skipLinks ) {
 			const block = blocks[ i ];
 			const content = block.attributes && block.attributes.content;
 
-			if (
-				content !== undefined &&
-				content !== null &&
-				String( content ) !== ''
-			) {
+			if ( content !== undefined && content !== null && String( content ) !== '' ) {
 				const updated = replaceInHtml(
 					String( content ),
 					find,
@@ -94,15 +90,7 @@ function SuggestionRow( { onApply, children } ) {
 	);
 }
 
-function FixSection( {
-	feature,
-	postId,
-	title,
-	help,
-	button,
-	emptyText,
-	renderItem,
-} ) {
+function FixSection( { feature, postId, title, help, button, emptyText, renderItem } ) {
 	const [ loading, setLoading ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ items, setItems ] = useState( null );
@@ -124,10 +112,7 @@ function FixSection( {
 			} )
 			.catch( ( err ) => {
 				setLoading( false );
-				setError(
-					( err && err.message ) ||
-						__( 'AI generation failed.', 'scanvexa-seo' )
-				);
+				setError( ( err && err.message ) || __( 'AI generation failed.', 'scanvexa-seo' ) );
 			} );
 	}
 
@@ -255,11 +240,7 @@ export default function SmartFixes( { postId } ) {
 						key={ index }
 						onApply={ () => {
 							if (
-								applyToBlocks(
-									fix.find,
-									() => escapeHtml( fix.replace ),
-									false
-								)
+								applyToBlocks( fix.find, () => escapeHtml( fix.replace ), false )
 							) {
 								return true;
 							}
@@ -302,10 +283,7 @@ export default function SmartFixes( { postId } ) {
 					'scanvexa-seo'
 				) }
 				button={ __( 'Suggest links', 'scanvexa-seo' ) }
-				emptyText={ __(
-					'No good link opportunities found.',
-					'scanvexa-seo'
-				) }
+				emptyText={ __( 'No good link opportunities found.', 'scanvexa-seo' ) }
 				renderItem={ ( link, index ) => (
 					<SuggestionRow
 						key={ index }
@@ -313,11 +291,7 @@ export default function SmartFixes( { postId } ) {
 							applyToBlocks(
 								link.anchor,
 								( matched ) =>
-									'<a href="' +
-									escapeHtml( link.url ) +
-									'">' +
-									matched +
-									'</a>',
+									'<a href="' + escapeHtml( link.url ) + '">' + matched + '</a>',
 								true
 							)
 						}

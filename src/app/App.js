@@ -2,7 +2,15 @@
  * App shell: top bar + the screen chosen by PHP (config.screen). Screens are
  * lazy chunks, so the shell itself stays tiny.
  */
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import {
+	Component,
+	lazy,
+	Suspense,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { ToastProvider } from '../components/toasts';
@@ -15,7 +23,11 @@ import { adminUrl, useParams } from './router';
  * (build/screen-<folder>.js). Add a screen by adding a folder; nothing here changes.
  */
 const loadScreen = ( id ) =>
-	lazy( () => import( /* webpackChunkName: "screen-[request]", webpackExclude: /[\\/]tabs[\\/]|\.css$/ */ `../screens/${ id }` ) );
+	lazy( () =>
+		import(
+			/* webpackChunkName: "screen-[request]", webpackExclude: /[\\/]tabs[\\/]|\.css$/ */ `../screens/${ id }`
+		)
+	);
 
 class ErrorBoundary extends Component {
 	state = { failed: false };
@@ -31,7 +43,9 @@ class ErrorBoundary extends Component {
 			return (
 				<Notice status="error">
 					{ __( 'This screen could not be displayed.', 'scanvexa-seo' ) }{ ' ' }
-					<a href={ classic.toString() }>{ __( 'Open the basic version', 'scanvexa-seo' ) }</a>
+					<a href={ classic.toString() }>
+						{ __( 'Open the basic version', 'scanvexa-seo' ) }
+					</a>
 				</Notice>
 			);
 		}
@@ -85,9 +99,26 @@ function navIcon( item ) {
 }
 
 const TAB_ICONS = {
-	general: 'settings', ai: 'sparkles', sitemap: 'globe', google: 'chart', social: 'share', schema: 'code', redirects: 'redirect',
-	local: 'pin', woocommerce: 'cart', multilingual: 'language', breadcrumbs: 'list', llms: 'bolt', advanced: 'settings',
-	content: 'edit', webmaster: 'shield', titles: 'edit', reports: 'chart', abilities: 'key', compatibility: 'plug', extras: 'plug',
+	general: 'settings',
+	ai: 'sparkles',
+	sitemap: 'globe',
+	google: 'chart',
+	social: 'share',
+	schema: 'code',
+	redirects: 'redirect',
+	local: 'pin',
+	woocommerce: 'cart',
+	multilingual: 'language',
+	breadcrumbs: 'list',
+	llms: 'bolt',
+	advanced: 'settings',
+	content: 'edit',
+	webmaster: 'shield',
+	titles: 'edit',
+	reports: 'chart',
+	abilities: 'key',
+	compatibility: 'plug',
+	extras: 'plug',
 };
 
 function NavGroup( { group, index, current, open, onToggle, onClose } ) {
@@ -99,28 +130,49 @@ function NavGroup( { group, index, current, open, onToggle, onClose } ) {
 		<div className={ `scvx-nav-group ${ open ? 'is-open' : '' }` }>
 			<button
 				type="button"
-				className={ `scvx-topbar__link scvx-nav-group__button ${ active ? 'is-active' : '' }` }
+				className={ `scvx-topbar__link scvx-nav-group__button ${
+					active ? 'is-active' : ''
+				}` }
 				aria-expanded={ open }
 				aria-controls={ open ? id : undefined }
 				onClick={ onToggle }
 			>
-				<DashIcon name={ group.icon || ( group.children.some( ( c ) => c.page && c.page.includes( 'settings' ) ) ? 'settings' : 'dashboard' ) } size={ 18 } />
+				<DashIcon
+					name={
+						group.icon ||
+						( group.children.some( ( c ) => c.page && c.page.includes( 'settings' ) )
+							? 'settings'
+							: 'dashboard' )
+					}
+					size={ 18 }
+				/>
 				{ group.label }
 				<ChevronIcon size={ 16 } className="scvx-nav-group__chevron" />
 			</button>
 			{ open && (
-				<ul id={ id } className={ `scvx-nav-menu ${ group.wide ? 'scvx-nav-menu--wide' : '' }` }>
+				<ul
+					id={ id }
+					className={ `scvx-nav-menu ${ group.wide ? 'scvx-nav-menu--wide' : '' }` }
+				>
 					{ group.children.map( ( child, index ) =>
 						child.heading ? (
-							<li key={ `h${ index }` } className="scvx-nav-menu__heading" role="presentation">
+							<li
+								key={ `h${ index }` }
+								className="scvx-nav-menu__heading"
+								role="presentation"
+							>
 								{ child.heading }
 							</li>
 						) : (
 							<li key={ `${ child.page }-${ index }` }>
 								<a
 									href={ adminUrl( child.page, child.params || {} ) }
-									className={ isActiveLink( child, current ) ? 'is-active' : undefined }
-									aria-current={ isActiveLink( child, current ) ? 'page' : undefined }
+									className={
+										isActiveLink( child, current ) ? 'is-active' : undefined
+									}
+									aria-current={
+										isActiveLink( child, current ) ? 'page' : undefined
+									}
 									onClick={ onClose }
 								>
 									<DashIcon name={ navIcon( child ) } size={ 18 } />
@@ -194,7 +246,9 @@ function TopBar( { config } ) {
 						<a
 							key={ item.label }
 							href={ adminUrl( item.page, item.params || {} ) }
-							className={ `scvx-topbar__link ${ isActiveLink( item, params ) ? 'is-active' : '' }` }
+							className={ `scvx-topbar__link ${
+								isActiveLink( item, params ) ? 'is-active' : ''
+							}` }
 							aria-current={ isActiveLink( item, params ) ? 'page' : undefined }
 						>
 							<DashIcon name={ navIcon( item ) } size={ 18 } />

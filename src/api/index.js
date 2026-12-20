@@ -40,7 +40,10 @@ export async function request( path, { method = 'GET', data, query, signal } = {
 			throw error;
 		}
 		// apiFetch rejects with the parsed JSON body for HTTP errors.
-		throw new Error( ( error && error.message ) || __( 'Something went wrong. Please try again.', 'scanvexa-seo' ) );
+		throw new Error(
+			( error && error.message ) ||
+				__( 'Something went wrong. Please try again.', 'scanvexa-seo' )
+		);
 	}
 }
 
@@ -71,7 +74,9 @@ export function useFetch( path, query ) {
 	// (window.scvxApp.initial), which saves a whole second request on first paint.
 	const preloaded = useRef( takeInitial( path, query ) );
 	const [ state, setState ] = useState( () =>
-		preloaded.current ? { data: preloaded.current, loading: false, error: null } : { data: null, loading: true, error: null }
+		preloaded.current
+			? { data: preloaded.current, loading: false, error: null }
+			: { data: null, loading: true, error: null }
 	);
 	const [ tick, setTick ] = useState( 0 );
 	const key = JSON.stringify( [ path, query ] );
@@ -107,9 +112,12 @@ export function useAction( fn ) {
 	const [ error, setError ] = useState( null );
 	const alive = useRef( true );
 
-	useEffect( () => () => {
-		alive.current = false;
-	}, [] );
+	useEffect(
+		() => () => {
+			alive.current = false;
+		},
+		[]
+	);
 
 	const run = useCallback(
 		async ( ...args ) => {

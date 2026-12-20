@@ -20,7 +20,9 @@ function Field( { label, help, value, onChange, active } ) {
 	const ref = useRef( null );
 	return (
 		<div className="scvx-st-field scvx-st-field--wide">
-			<label className="scvx-st-field__label" htmlFor={ id }>{ label }</label>
+			<label className="scvx-st-field__label" htmlFor={ id }>
+				{ label }
+			</label>
 			<textarea
 				ref={ ref }
 				id={ id }
@@ -33,7 +35,9 @@ function Field( { label, help, value, onChange, active } ) {
 				} }
 				onChange={ ( event ) => onChange( event.target.value ) }
 			/>
-			<span className="scvx-gp__desc" id={ `${ id }-h` }>{ help }</span>
+			<span className="scvx-gp__desc" id={ `${ id }-h` }>
+				{ help }
+			</span>
 		</div>
 	);
 }
@@ -63,41 +67,74 @@ export default function Rss() {
 
 	return (
 		<SettingsForm state={ s }>
-			<Panel lead title={ __( 'RSS feed', 'scanvexa-seo' ) } description={ __( 'Add a line of text before or after each post in your feeds, for example a link back to the original post so copies on other sites point to you. Leave both empty to change nothing.', 'scanvexa-seo' ) }>
+			<Panel
+				lead
+				title={ __( 'RSS feed', 'scanvexa-seo' ) }
+				description={ __(
+					'Add a line of text before or after each post in your feeds, for example a link back to the original post so copies on other sites point to you. Leave both empty to change nothing.',
+					'scanvexa-seo'
+				) }
+			>
 				<div className="scvx-gp-tpl">
 					<Field
-						label={ __( 'Content to put before each post in the feed', 'scanvexa-seo' ) }
-						help={ __( 'Shown above the post content. Basic HTML is allowed.', 'scanvexa-seo' ) }
+						label={ __(
+							'Content to put before each post in the feed',
+							'scanvexa-seo'
+						) }
+						help={ __(
+							'Shown above the post content. Basic HTML is allowed.',
+							'scanvexa-seo'
+						) }
 						value={ s.values?.rss_before || '' }
 						onChange={ ( x ) => s.setValue( 'rss_before', x ) }
 						active={ active }
 					/>
 					<Field
 						label={ __( 'Content to put after each post in the feed', 'scanvexa-seo' ) }
-						help={ __( 'Shown below the post content. Basic HTML is allowed.', 'scanvexa-seo' ) }
+						help={ __(
+							'Shown below the post content. Basic HTML is allowed.',
+							'scanvexa-seo'
+						) }
 						value={ s.values?.rss_after || '' }
 						onChange={ ( x ) => s.setValue( 'rss_after', x ) }
 						active={ active }
 					/>
 					<div className="scvx-gp-vars">
-						<span className="scvx-gp-vars__label">{ __( 'Insert a variable', 'scanvexa-seo' ) }</span>
-						<ul className="scvx-gp-vars__list" aria-label={ __( 'Feed variables', 'scanvexa-seo' ) }>
+						<span className="scvx-gp-vars__label">
+							{ __( 'Insert a variable', 'scanvexa-seo' ) }
+						</span>
+						<ul
+							className="scvx-gp-vars__list"
+							aria-label={ __( 'Feed variables', 'scanvexa-seo' ) }
+						>
 							{ VARS().map( ( [ name, description ] ) => (
 								<li key={ name }>
 									<button
 										type="button"
 										className="scvx-gp-chip"
 										title={ description }
-										aria-label={ sprintf( /* translators: 1: variable such as %title%, 2: what it inserts */ __( 'Insert %1$s: %2$s', 'scanvexa-seo' ), `%${ name }%`, description ) }
+										aria-label={ sprintf(
+											/* translators: 1: variable such as %title%, 2: what it inserts */ __(
+												'Insert %1$s: %2$s',
+												'scanvexa-seo'
+											),
+											`%${ name }%`,
+											description
+										) }
 										onMouseDown={ ( event ) => event.preventDefault() }
 										onClick={ () => insert( name ) }
 									>
-										<span aria-hidden="true">+ </span>{ `%${ name }%` }
+										<span aria-hidden="true">+ </span>
+										{ `%${ name }%` }
 									</button>
 								</li>
 							) ) }
 						</ul>
-						{ noTarget && <Hint tone="warn">{ __( 'Click into one of the two fields first.', 'scanvexa-seo' ) }</Hint> }
+						{ noTarget && (
+							<Hint tone="warn">
+								{ __( 'Click into one of the two fields first.', 'scanvexa-seo' ) }
+							</Hint>
+						) }
 					</div>
 				</div>
 			</Panel>

@@ -31,7 +31,10 @@ export default function Tab() {
 						tone="warn"
 						icon="alert"
 						title={ __( 'Another SEO plugin is active', 'scanvexa-seo' ) }
-						text={ __( 'Choose below which plugin should control each area to avoid duplicate tags.', 'scanvexa-seo' ) }
+						text={ __(
+							'Choose below which plugin should control each area to avoid duplicate tags.',
+							'scanvexa-seo'
+						) }
 					>
 						{ conflicts.map( ( name ) => (
 							<Chip key={ name } tone="warn" icon="plug">
@@ -44,14 +47,20 @@ export default function Tab() {
 					<StatusBanner
 						tone="ok"
 						title={ __( 'No conflicts detected', 'scanvexa-seo' ) }
-						text={ __( 'No other active SEO plugin detected. Scanvexa SEO controls all areas below by default.', 'scanvexa-seo' ) }
+						text={ __(
+							'No other active SEO plugin detected. Scanvexa SEO controls all areas below by default.',
+							'scanvexa-seo'
+						) }
 					/>
 				) }
 
 				<Section
 					icon="plug"
 					title={ __( 'Who controls what', 'scanvexa-seo' ) }
-					help={ __( 'Turn an area off to let another active SEO plugin output it instead.', 'scanvexa-seo' ) }
+					help={ __(
+						'Turn an area off to let another active SEO plugin output it instead.',
+						'scanvexa-seo'
+					) }
 				>
 					<Rows>
 						{ areas.map( ( [ area, label ] ) => (

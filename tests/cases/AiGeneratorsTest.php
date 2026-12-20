@@ -17,9 +17,15 @@ use Scvx\AI\Providers\AbstractProvider;
 use Scvx\AI\UsageTracker;
 
 if ( ! function_exists( 'get_current_user_id' ) ) {
-	function get_current_user_id() { return 1; }
-	function get_attached_file( $id ) { return '/uploads/2026/photo-of-a-cat.jpg'; }
-	function wp_basename( $p ) { return basename( $p ); }
+	function get_current_user_id() {
+		return 1;
+	}
+	function get_attached_file( $id ) {
+		return '/uploads/2026/photo-of-a-cat.jpg';
+	}
+	function wp_basename( $p ) {
+		return basename( $p );
+	}
 }
 
 /** Scripted provider: returns whatever the test queued, records what it was asked. */
@@ -33,7 +39,9 @@ final class Scvx_Fake_Provider implements AIProviderInterface {
 	public function get_label(): string { return 'Fake'; }
 	public function get_models(): array { return array( 'fake-1' => 'Fake 1' ); }
 	public function get_default_model(): string { return 'fake-1'; }
-	public function validate_api_key( string $api_key ) { return true; }
+	public function validate_api_key( string $api_key ) {
+		return true;
+	}
 	public function generate( string $system_prompt, string $user_prompt, array $options = array() ) {
 		self::$calls[] = array( $system_prompt, $user_prompt, $options, $this->api_key );
 		return array_shift( self::$queue ) ?? new WP_Error( 'scvx_ai_empty_response', 'queue empty' );

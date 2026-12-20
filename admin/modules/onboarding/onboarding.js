@@ -21,7 +21,8 @@
 	var current = Math.max( 1, Math.min( cfg.total, parseInt( cfg.step, 10 ) || 1 ) );
 	var scanDone = false;
 	var scanning = false;
-	var reduceMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	var reduceMotion =
+		window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
 
 	function api( path, method, body ) {
 		return fetch( cfg.restUrl + path, {
@@ -30,14 +31,17 @@
 			credentials: 'same-origin',
 			body: body ? JSON.stringify( body ) : undefined,
 		} ).then( function ( response ) {
-			return response.json().catch( function () {
-				return {};
-			} ).then( function ( data ) {
-				if ( ! response.ok ) {
-					throw new Error( ( data && data.message ) || i18n.error );
-				}
-				return data;
-			} );
+			return response
+				.json()
+				.catch( function () {
+					return {};
+				} )
+				.then( function ( data ) {
+					if ( ! response.ok ) {
+						throw new Error( ( data && data.message ) || i18n.error );
+					}
+					return data;
+				} );
 		} );
 	}
 
@@ -60,7 +64,9 @@
 		steps.forEach( function ( section ) {
 			section.hidden = parseInt( section.getAttribute( 'data-step' ), 10 ) !== n;
 		} );
-		count.textContent = i18n.stepOf.replace( '%1$s', String( n ) ).replace( '%2$s', String( cfg.total ) );
+		count.textContent = i18n.stepOf
+			.replace( '%1$s', String( n ) )
+			.replace( '%2$s', String( cfg.total ) );
 		bar.style.width = Math.round( ( n / cfg.total ) * 100 ) + '%';
 		back.hidden = n === 1;
 		skip.hidden = n !== 3;
@@ -105,12 +111,14 @@
 			skipped: !! skipped,
 			complete: !! complete,
 			data: skipped ? {} : stepData( n ),
-		} ).then( function () {
-			say( '' );
-		} ).finally( function () {
-			next.disabled = false;
-			skip.disabled = false;
-		} );
+		} )
+			.then( function () {
+				say( '' );
+			} )
+			.finally( function () {
+				next.disabled = false;
+				skip.disabled = false;
+			} );
 	}
 
 	function go( skipped ) {
@@ -118,11 +126,13 @@
 			return;
 		}
 		var target = current + 1;
-		save( current, target, skipped, false ).then( function () {
-			show( target, true );
-		} ).catch( function ( error ) {
-			say( error.message || i18n.error );
-		} );
+		save( current, target, skipped, false )
+			.then( function () {
+				show( target, true );
+			} )
+			.catch( function ( error ) {
+				say( error.message || i18n.error );
+			} );
 	}
 
 	next.addEventListener( 'click', function () {
@@ -198,7 +208,9 @@
 			var total = done + ( data.remaining || 0 );
 			progress.max = Math.max( 1, total );
 			progress.value = done;
-			scanText.textContent = i18n.scanning.replace( '%1$s', String( done ) ).replace( '%2$s', String( total ) );
+			scanText.textContent = i18n.scanning
+				.replace( '%1$s', String( done ) )
+				.replace( '%2$s', String( total ) );
 			if ( data.finished ) {
 				return;
 			}
@@ -220,27 +232,35 @@
 			progress.hidden = false;
 			scanText.textContent = i18n.scanStart;
 
-			runBatches( 0 ).then( function () {
-				return api( '/onboarding/summary' );
-			} ).then( function ( response ) {
-				var score = response.data ? response.data.score : null;
-				scanDone = true;
-				progress.value = progress.max;
-				scanText.textContent = null === score ? i18n.noScore : i18n.scanDone + ' ' + i18n.scoreIs.replace( '%d', String( score ) );
-				scoreEl.textContent = null === score ? '-' : String( score );
-				summary.hidden = false;
-				return save( cfg.total, cfg.total, false, true );
-			} ).then( function () {
-				dashLink.focus();
-			} ).catch( function ( error ) {
-				scanText.textContent = error.message || i18n.error;
-				scanBtn.disabled = false;
-			} ).finally( function () {
-				scanning = false;
-				back.disabled = false;
-			} );
+			runBatches( 0 )
+				.then( function () {
+					return api( '/onboarding/summary' );
+				} )
+				.then( function ( response ) {
+					var score = response.data ? response.data.score : null;
+					scanDone = true;
+					progress.value = progress.max;
+					scanText.textContent =
+						null === score
+							? i18n.noScore
+							: i18n.scanDone + ' ' + i18n.scoreIs.replace( '%d', String( score ) );
+					scoreEl.textContent = null === score ? '-' : String( score );
+					summary.hidden = false;
+					return save( cfg.total, cfg.total, false, true );
+				} )
+				.then( function () {
+					dashLink.focus();
+				} )
+				.catch( function ( error ) {
+					scanText.textContent = error.message || i18n.error;
+					scanBtn.disabled = false;
+				} )
+				.finally( function () {
+					scanning = false;
+					back.disabled = false;
+				} );
 		} );
 	}
 
 	show( current, false );
-}() );
+} )();

@@ -11,7 +11,7 @@ const lock = path.join( __dirname, '..', '.build.lock' );
 const started = Date.now();
 
 function acquire() {
-	for ( ;; ) {
+	for (;;) {
 		try {
 			fs.mkdirSync( lock );
 			return;
@@ -37,7 +37,17 @@ acquire();
 let status = 1;
 try {
 	const script = require.resolve( '@wordpress/scripts/bin/wp-scripts.js' );
-	const result = spawnSync( process.execPath, [ script, 'build', '--webpack-src-dir=src', '--output-path=build', ...process.argv.slice( 2 ) ], { stdio: 'inherit' } );
+	const result = spawnSync(
+		process.execPath,
+		[
+			script,
+			'build',
+			'--webpack-src-dir=src',
+			'--output-path=build',
+			...process.argv.slice( 2 ),
+		],
+		{ stdio: 'inherit' }
+	);
 	status = result.status === null ? 1 : result.status;
 } finally {
 	fs.rmdirSync( lock );

@@ -45,14 +45,19 @@ export function Masonry( { children, className, minWidth = MASONRY_MIN } ) {
 		const layout = () => {
 			frame = 0;
 			const width = container.clientWidth;
-			const columns = Math.max( 1, Math.floor( ( width + MASONRY_GAP ) / ( minWidth + MASONRY_GAP ) ) );
+			const columns = Math.max(
+				1,
+				Math.floor( ( width + MASONRY_GAP ) / ( minWidth + MASONRY_GAP ) )
+			);
 			const columnWidth = ( width - ( columns - 1 ) * MASONRY_GAP ) / columns;
 			const heights = new Array( columns ).fill( 0 );
 
 			Array.from( container.children ).forEach( ( item ) => {
 				item.style.width = `${ columnWidth }px`;
 				const column = heights.indexOf( Math.min( ...heights ) );
-				item.style.transform = `translate(${ column * ( columnWidth + MASONRY_GAP ) }px, ${ heights[ column ] }px)`;
+				item.style.transform = `translate(${ column * ( columnWidth + MASONRY_GAP ) }px, ${
+					heights[ column ]
+				}px)`;
 				heights[ column ] += item.offsetHeight + MASONRY_GAP;
 			} );
 
@@ -92,9 +97,23 @@ export function Masonry( { children, className, minWidth = MASONRY_MIN } ) {
  * Modal dialog (focus trap, Esc to close, overlay) for wizards and confirmations.
  * <Modal title onClose size="medium|large" footer={ buttons }>...</Modal>
  */
-export function Modal( { title, onClose, size = 'medium', footer, className, children, ...props } ) {
+export function Modal( {
+	title,
+	onClose,
+	size = 'medium',
+	footer,
+	className,
+	children,
+	...props
+} ) {
 	return (
-		<WpModal title={ title } onRequestClose={ onClose } className={ cx( 'scvx-modal', `scvx-modal--${ size }`, className ) } overlayClassName="scvx-modal-overlay" { ...props }>
+		<WpModal
+			title={ title }
+			onRequestClose={ onClose }
+			className={ cx( 'scvx-modal', `scvx-modal--${ size }`, className ) }
+			overlayClassName="scvx-modal-overlay"
+			{ ...props }
+		>
 			<div className="scvx-modal__body">{ children }</div>
 			{ footer && <div className="scvx-modal__footer">{ footer }</div> }
 		</WpModal>
@@ -120,7 +139,11 @@ export function Card( { title, description, actions, children, className, cta = 
 
 export function Disclosure( { title, children, defaultOpen = false, className, id } ) {
 	return (
-		<details id={ id } className={ cx( 'scvx-disclosure', className ) } open={ defaultOpen || undefined }>
+		<details
+			id={ id }
+			className={ cx( 'scvx-disclosure', className ) }
+			open={ defaultOpen || undefined }
+		>
 			<summary>{ title }</summary>
 			<div className="scvx-disclosure__body">{ children }</div>
 		</details>
@@ -138,7 +161,14 @@ export function Stat( { label, value, hint, tone, icon } ) {
 				{ icon && <DashIcon name={ icon } size={ 16 } /> }
 				{ label }
 			</span>
-			<span className={ cx( 'scvx-mini-stat__value', tone && `scvx-mini-stat__value--${ tone }` ) }>{ value }</span>
+			<span
+				className={ cx(
+					'scvx-mini-stat__value',
+					tone && `scvx-mini-stat__value--${ tone }`
+				) }
+			>
+				{ value }
+			</span>
 			{ hint && <span className="scvx-mini-stat__hint">{ hint }</span> }
 		</div>
 	);
@@ -150,14 +180,27 @@ export function Stat( { label, value, hint, tone, icon } ) {
  * Button. primary = brand, default = outlined, danger = destructive, `ghost` = quiet,
  * `loading` shows a busy state and blocks double clicks.
  */
-export function Button( { primary = false, danger = false, ghost = false, loading = false, className, children, ...props } ) {
+export function Button( {
+	primary = false,
+	danger = false,
+	ghost = false,
+	loading = false,
+	className,
+	children,
+	...props
+} ) {
 	return (
 		<WpButton
 			variant={ primary ? 'primary' : 'secondary' }
 			isDestructive={ danger }
 			isBusy={ loading || undefined }
 			aria-disabled={ loading || undefined }
-			className={ cx( 'scvx-btn', ghost && 'scvx-btn--ghost', loading && 'is-loading', className ) }
+			className={ cx(
+				'scvx-btn',
+				ghost && 'scvx-btn--ghost',
+				loading && 'is-loading',
+				className
+			) }
 			{ ...props }
 			onClick={ loading ? undefined : props.onClick }
 		>
@@ -199,9 +242,13 @@ export { Link };
 
 /* ---------- Form fields ---------- */
 
-export const TextField = ( props ) => <TextControl __nextHasNoMarginBottom __next40pxDefaultSize { ...props } />;
+export const TextField = ( props ) => (
+	<TextControl __nextHasNoMarginBottom __next40pxDefaultSize { ...props } />
+);
 export const TextArea = ( props ) => <TextareaControl __nextHasNoMarginBottom { ...props } />;
-export const SelectField = ( props ) => <SelectControl __nextHasNoMarginBottom __next40pxDefaultSize { ...props } />;
+export const SelectField = ( props ) => (
+	<SelectControl __nextHasNoMarginBottom __next40pxDefaultSize { ...props } />
+);
 export const Toggle = ( props ) => <ToggleControl __nextHasNoMarginBottom { ...props } />;
 export const Checkbox = ( props ) => <CheckboxControl __nextHasNoMarginBottom { ...props } />;
 
@@ -209,7 +256,12 @@ export const Checkbox = ( props ) => <CheckboxControl __nextHasNoMarginBottom { 
 
 export function Notice( { status = 'info', children, onRemove } ) {
 	return (
-		<WpNotice status={ status } isDismissible={ !! onRemove } onRemove={ onRemove } className="scvx-react-notice">
+		<WpNotice
+			status={ status }
+			isDismissible={ !! onRemove }
+			onRemove={ onRemove }
+			className="scvx-react-notice"
+		>
 			{ children }
 		</WpNotice>
 	);
@@ -231,7 +283,10 @@ export function CardSkeleton( { lines = 3 } ) {
 		<div className="scvx-card scvx-card--skeleton" aria-hidden="true">
 			<Skeleton className="scvx-skel--title" />
 			{ Array.from( { length: lines }, ( _, i ) => (
-				<Skeleton key={ i } className={ i === lines - 1 ? 'scvx-skel--short' : undefined } />
+				<Skeleton
+					key={ i }
+					className={ i === lines - 1 ? 'scvx-skel--short' : undefined }
+				/>
 			) ) }
 		</div>
 	);
@@ -260,7 +315,11 @@ export function ErrorBox( { message, onRetry } ) {
 	return (
 		<Notice status="error">
 			{ message || __( 'Something went wrong.', 'scanvexa-seo' ) }{ ' ' }
-			{ onRetry && <Button variant="link" onClick={ onRetry }>{ __( 'Try again', 'scanvexa-seo' ) }</Button> }
+			{ onRetry && (
+				<Button variant="link" onClick={ onRetry }>
+					{ __( 'Try again', 'scanvexa-seo' ) }
+				</Button>
+			) }
 		</Notice>
 	);
 }
@@ -280,7 +339,11 @@ export function Empty( { icon = 'yes-alt', title, children, action } ) {
 
 /** Pill-style status badge. Colour is always paired with the text. */
 export function Badge( { tone = 'off', children } ) {
-	return <span className={ cx( 'scvx-badge scvx-badge--sm', `scvx-badge--${ tone }` ) }>{ children }</span>;
+	return (
+		<span className={ cx( 'scvx-badge scvx-badge--sm', `scvx-badge--${ tone }` ) }>
+			{ children }
+		</span>
+	);
 }
 
 export function Chip( { tone = 'off', icon, children } ) {
@@ -324,12 +387,24 @@ export function Pagination( { page, total, perPage, onChange } ) {
 	}
 	return (
 		<nav className="scvx-pagination" aria-label={ __( 'Pagination', 'scanvexa-seo' ) }>
-			<Button disabled={ page <= 1 } onClick={ () => onChange( page - 1 ) } aria-label={ __( 'Previous page', 'scanvexa-seo' ) }><ChevronIcon size={ 16 } className="scvx-rot-90" /></Button>
+			<Button
+				disabled={ page <= 1 }
+				onClick={ () => onChange( page - 1 ) }
+				aria-label={ __( 'Previous page', 'scanvexa-seo' ) }
+			>
+				<ChevronIcon size={ 16 } className="scvx-rot-90" />
+			</Button>
 			<span className="scvx-pagination__status">
 				{ /* translators: 1: current page, 2: number of pages */ }
 				{ sprintf( __( 'Page %1$s of %2$s', 'scanvexa-seo' ), page, pages ) }
 			</span>
-			<Button disabled={ page >= pages } onClick={ () => onChange( page + 1 ) } aria-label={ __( 'Next page', 'scanvexa-seo' ) }><ChevronIcon size={ 16 } className="scvx-rot-270" /></Button>
+			<Button
+				disabled={ page >= pages }
+				onClick={ () => onChange( page + 1 ) }
+				aria-label={ __( 'Next page', 'scanvexa-seo' ) }
+			>
+				<ChevronIcon size={ 16 } className="scvx-rot-270" />
+			</Button>
 		</nav>
 	);
 }
@@ -342,7 +417,15 @@ export function Pagination( { page, total, perPage, onChange } ) {
  * columns: [ { key, label, render?( row ) } ]
  * selectable + selected (Set of ids) + onSelect( Set ) enable the checkbox column.
  */
-export function DataTable( { columns, rows, rowKey = 'id', selectable = false, selected, onSelect, empty } ) {
+export function DataTable( {
+	columns,
+	rows,
+	rowKey = 'id',
+	selectable = false,
+	selected,
+	onSelect,
+	empty,
+} ) {
 	if ( ! rows || rows.length === 0 ) {
 		return empty || null;
 	}
@@ -367,11 +450,18 @@ export function DataTable( { columns, rows, rowKey = 'id', selectable = false, s
 					<tr>
 						{ selectable && (
 							<td className="check-column">
-								<input type="checkbox" checked={ allOn } onChange={ toggleAll } aria-label={ __( 'Select all', 'scanvexa-seo' ) } />
+								<input
+									type="checkbox"
+									checked={ allOn }
+									onChange={ toggleAll }
+									aria-label={ __( 'Select all', 'scanvexa-seo' ) }
+								/>
 							</td>
 						) }
 						{ columns.map( ( col ) => (
-							<th key={ col.key } scope="col">{ col.label }</th>
+							<th key={ col.key } scope="col">
+								{ col.label }
+							</th>
 						) ) }
 					</tr>
 				</thead>
@@ -389,7 +479,9 @@ export function DataTable( { columns, rows, rowKey = 'id', selectable = false, s
 								</th>
 							) }
 							{ columns.map( ( col ) => (
-								<td key={ col.key }>{ col.render ? col.render( row ) : row[ col.key ] }</td>
+								<td key={ col.key }>
+									{ col.render ? col.render( row ) : row[ col.key ] }
+								</td>
 							) ) }
 						</tr>
 					) ) }

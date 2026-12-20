@@ -115,6 +115,7 @@ final class ListColumns implements Registrable {
 		<?php
 	}
 
+	/** Include saved SEO values in the row data WordPress returns after Quick Edit. */
 	public function render_quick_edit_data( \WP_Post $post ): void {
 		if ( ! $this->can_edit_post_metadata( $post ) ) {
 			return;
@@ -129,13 +130,24 @@ final class ListColumns implements Registrable {
 		echo '<span data-scvx-quick-edit="' . esc_attr( (string) wp_json_encode( $data ) ) . '"></span>';
 	}
 
+	/** Persist SEO metadata during the native inline save, before WordPress rebuilds the row. */
 	public function save_quick_edit( int $post_id, \WP_Post $post ): void {
-		if ( ! wp_doing_ajax() || 'inline-save' !== ( $_POST['action'] ?? '' ) || ! isset( $_POST['post_ID'] ) || (string) $post_id !== $_POST['post_ID'] ) {
+		if (
+			! wp_doing_ajax() ||
+			'inline-save' !== ( $_POST['action'] ?? '' ) ||
+			! isset( $_POST['post_ID'] ) ||
+			(string) $post_id !== $_POST['post_ID']
+		) {
 			return;
 		}
 
-		if ( ! isset( $_POST['_scvx_quick_edit_nonce'], $_POST['scvx_quick_edit'] ) || ! is_string( $_POST['_scvx_quick_edit_nonce'] ) || ! is_array( $_POST['scvx_quick_edit'] ) ||
-			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_scvx_quick_edit_nonce'] ) ), self::QUICK_EDIT ) || ! $this->can_edit_post_metadata( $post ) ) {
+		if (
+			! isset( $_POST['_scvx_quick_edit_nonce'], $_POST['scvx_quick_edit'] ) ||
+			! is_string( $_POST['_scvx_quick_edit_nonce'] ) ||
+			! is_array( $_POST['scvx_quick_edit'] ) ||
+			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_scvx_quick_edit_nonce'] ) ), self::QUICK_EDIT ) ||
+			! $this->can_edit_post_metadata( $post )
+		) {
 			return;
 		}
 
@@ -146,6 +158,7 @@ final class ListColumns implements Registrable {
 			}
 		}
 
+		// The full editor owns the custom JSON-LD graph. Quick Edit only changes article types.
 		if ( isset( $changes['schema_type'] ) && (
 			( '' !== $changes['schema_type'] && ! isset( SchemaGenerator::ARTICLE_TYPES[ $changes['schema_type'] ] ) ) ||
 			'' !== (string) $this->repository->get( $post_id, 'schema_json' )
@@ -284,6 +297,7 @@ final class ListColumns implements Registrable {
 
 		global $wp_query, $wpdb;
 
+		// A Quick Edit response can render one row without a populated list query.
 		$ids = array( $post_id );
 		foreach ( isset( $wp_query->posts ) && is_array( $wp_query->posts ) ? $wp_query->posts : array() as $post ) {
 			$ids[] = (int) $post->ID;

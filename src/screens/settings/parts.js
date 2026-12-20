@@ -59,12 +59,30 @@ function CardHead( { title, description, icon, actions, chevron } ) {
 	);
 }
 
-export function SettingsCard( { title, description, icon, actions, children, className, collapsible = false, defaultOpen = true } ) {
+export function SettingsCard( {
+	title,
+	description,
+	icon,
+	actions,
+	children,
+	className,
+	collapsible = false,
+	defaultOpen = true,
+} ) {
 	if ( collapsible ) {
 		return (
-			<details className={ cx( 'scvx-card scvx-st-card scvx-st-card--collapsible', className ) } open={ defaultOpen }>
+			<details
+				className={ cx( 'scvx-card scvx-st-card scvx-st-card--collapsible', className ) }
+				open={ defaultOpen }
+			>
 				<summary className="scvx-st-card__head">
-					<CardHead title={ title } description={ description } icon={ icon } actions={ actions } chevron />
+					<CardHead
+						title={ title }
+						description={ description }
+						icon={ icon }
+						actions={ actions }
+						chevron
+					/>
 				</summary>
 				<div className="scvx-st-card__body">{ children }</div>
 			</details>
@@ -73,7 +91,12 @@ export function SettingsCard( { title, description, icon, actions, children, cla
 	return (
 		<section className={ cx( 'scvx-card scvx-st-card', className ) }>
 			<header className="scvx-st-card__head">
-				<CardHead title={ title } description={ description } icon={ icon } actions={ actions } />
+				<CardHead
+					title={ title }
+					description={ description }
+					icon={ icon }
+					actions={ actions }
+				/>
 			</header>
 			<div className="scvx-st-card__body">{ children }</div>
 		</section>
@@ -81,14 +104,20 @@ export function SettingsCard( { title, description, icon, actions, children, cla
 }
 
 export function FieldGrid( { cols = 2, children, className } ) {
-	return <div className={ cx( 'scvx-st-grid', `scvx-st-grid--${ cols }`, className ) }>{ children }</div>;
+	return (
+		<div className={ cx( 'scvx-st-grid', `scvx-st-grid--${ cols }`, className ) }>
+			{ children }
+		</div>
+	);
 }
 
 export function Hint( { tone, children } ) {
 	if ( ! children ) {
 		return null;
 	}
-	return <p className={ cx( 'scvx-st-hint', tone && `scvx-st-hint--${ tone }` ) }>{ children }</p>;
+	return (
+		<p className={ cx( 'scvx-st-hint', tone && `scvx-st-hint--${ tone }` ) }>{ children }</p>
+	);
 }
 
 export function FieldRow( { label, help, children, className } ) {
@@ -96,7 +125,9 @@ export function FieldRow( { label, help, children, className } ) {
 	return (
 		<div className={ cx( 'scvx-st-row', className ) } role="group" aria-labelledby={ id }>
 			<div className="scvx-st-row__text">
-				<span className="scvx-st-row__label" id={ id }>{ label }</span>
+				<span className="scvx-st-row__label" id={ id }>
+					{ label }
+				</span>
 				{ help && <span className="scvx-st-row__help">{ help }</span> }
 			</div>
 			<div className="scvx-st-row__control">{ children }</div>
@@ -109,8 +140,14 @@ export function ToggleRow( { label, help, checked, onChange, disabled = false } 
 	return (
 		<div className="scvx-st-row">
 			<div className="scvx-st-row__text">
-				<span className="scvx-st-row__label" id={ `${ id }-l` }>{ label }</span>
-				{ help && <span className="scvx-st-row__help" id={ `${ id }-h` }>{ help }</span> }
+				<span className="scvx-st-row__label" id={ `${ id }-l` }>
+					{ label }
+				</span>
+				{ help && (
+					<span className="scvx-st-row__help" id={ `${ id }-h` }>
+						{ help }
+					</span>
+				) }
 			</div>
 			<button
 				type="button"
@@ -185,7 +222,13 @@ export function SaveBar( { dirty, saving, onReset, saveLabel } ) {
 					{ __( 'Discard', 'scanvexa-seo' ) }
 				</Button>
 			) }
-			<Button primary type="submit" loading={ saving } disabled={ ! dirty || saving } accessibleWhenDisabled>
+			<Button
+				primary
+				type="submit"
+				loading={ saving }
+				disabled={ ! dirty || saving }
+				accessibleWhenDisabled
+			>
 				{ saveLabel || __( 'Save changes', 'scanvexa-seo' ) }
 			</Button>
 		</div>

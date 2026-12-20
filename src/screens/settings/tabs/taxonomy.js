@@ -28,26 +28,56 @@ export default function Taxonomy( { arg, meta } ) {
 			<Panel
 				lead
 				title={ label }
-				description={ sprintf( /* translators: %s: taxonomy name, lower case */ __( 'How the archive pages of %s look in search results.', 'scanvexa-seo' ), lower ) }
+				description={ sprintf(
+					/* translators: %s: taxonomy name, lower case */ __(
+						'How the archive pages of %s look in search results.',
+						'scanvexa-seo'
+					),
+					lower
+				) }
 				actions={
 					<HeadSwitch
-						label={ sprintf( /* translators: %s: taxonomy name, lower case */ __( 'Show %s in search results', 'scanvexa-seo' ), lower ) }
+						label={ sprintf(
+							/* translators: %s: taxonomy name, lower case */ __(
+								'Show %s in search results',
+								'scanvexa-seo'
+							),
+							lower
+						) }
 						checked={ shown }
 						onChange={ ( on ) => {
-							const rest = ( t.values?.noindex_taxonomies || [] ).filter( ( x ) => x !== arg );
+							const rest = ( t.values?.noindex_taxonomies || [] ).filter(
+								( x ) => x !== arg
+							);
 							t.setValue( 'noindex_taxonomies', on ? rest : [ ...rest, arg ] );
 						} }
 					/>
 				}
 			>
-				{ ! shown && <Hint tone="warn">{ __( 'Hidden: these archive pages get a noindex tag and are left out of the sitemap.', 'scanvexa-seo' ) }</Hint> }
+				{ ! shown && (
+					<Hint tone="warn">
+						{ __(
+							'Hidden: these archive pages get a noindex tag and are left out of the sitemap.',
+							'scanvexa-seo'
+						) }
+					</Hint>
+				) }
 				<Preview
 					url={ `${ window.location.host }/${ base }…/` }
 					title={ tpl.title || TERM_TITLE }
 					description={ tpl.description }
 					sep={ tools.sep }
-					sample={ { term: label, term_description: __( 'The description you wrote for this term.', 'scanvexa-seo' ) } }
-					fallback={ __( 'No description template: no meta description is added and search engines choose their own snippet. Tip: insert %term_description%.', 'scanvexa-seo' ) }
+					sample={ {
+						term: label,
+						term_description: __(
+							'The description you wrote for this term.',
+							'scanvexa-seo'
+						),
+					} }
+					fallback={ __(
+						'No description template: no meta description is added and search engines choose their own snippet. Tip: insert %term_description%.',
+						'scanvexa-seo'
+					) }
 				/>
 				<Templates
 					tools={ tools }
@@ -56,15 +86,26 @@ export default function Taxonomy( { arg, meta } ) {
 					placeholder={ TERM_TITLE }
 					descPlaceholder={ __( 'For example: %term_description%', 'scanvexa-seo' ) }
 					featured={ [ 'term', 'sep', 'sitename', 'term_description' ] }
-					onChange={ ( field, value ) => t.setValue( 'taxonomies', { ...asMap( t.values?.taxonomies ), [ arg ]: { title: '', description: '', ...tpl, [ field ]: value } } ) }
+					onChange={ ( field, value ) =>
+						t.setValue( 'taxonomies', {
+							...asMap( t.values?.taxonomies ),
+							[ arg ]: { title: '', description: '', ...tpl, [ field ]: value },
+						} )
+					}
 				/>
 			</Panel>
 			{ arg === 'category' && (
 				<Panel>
 					<Switches>
 						<Switch
-							label={ __( 'Show the categories prefix in the URL slug', 'scanvexa-seo' ) }
-							help={ __( 'Turn off to remove /category/ from category URLs.', 'scanvexa-seo' ) }
+							label={ __(
+								'Show the categories prefix in the URL slug',
+								'scanvexa-seo'
+							) }
+							help={ __(
+								'Turn off to remove /category/ from category URLs.',
+								'scanvexa-seo'
+							) }
 							checked={ ! seo.values?.strip_category_base }
 							onChange={ ( on ) => seo.setValue( 'strip_category_base', ! on ) }
 						/>

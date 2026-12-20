@@ -12,7 +12,10 @@ export default function AuthorArchives( { meta } ) {
 			noindexKey="noindex_author"
 			heading={ __( 'Author archives', 'scanvexa-seo' ) }
 			label={ __( 'Enable author archives', 'scanvexa-seo' ) }
-			intro={ __( 'Author archives list the posts of one author. On single-author sites they duplicate the blog page.', 'scanvexa-seo' ) }
+			intro={ __(
+				'Author archives list the posts of one author. On single-author sites they duplicate the blog page.',
+				'scanvexa-seo'
+			) }
 			url={ `${ window.location.host }/author/…` }
 			sample={ { title: name, author: name } }
 			featured={ [ 'title', 'author', 'sep', 'sitename', 'page' ] }

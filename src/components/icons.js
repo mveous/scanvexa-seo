@@ -10,7 +10,8 @@ const P = {
 	search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
 	link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 	refresh: 'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4',
-	sparkles: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+	sparkles:
+		'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
 	wand: 'M4 20L15 9M15 9l3-3 2 2-3 3zM7 4v3M5.5 5.5h3M19 14v3M17.5 15.5h3',
 	redirect: 'M15 4l5 5-5 5M20 9H9a5 5 0 0 0-5 5v6',
 	settings: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
@@ -52,15 +53,65 @@ const P = {
 
 /** Dashicon name (from PHP) -> icon name. Unknown names keep the dashicon font. */
 const DASH = {
-	'admin-generic': 'settings', 'admin-settings': 'settings', 'admin-tools': 'wand', 'admin-plugins': 'plug', 'plugins-checked': 'plug',
-	'admin-appearance': 'sparkles', 'admin-links': 'link', 'admin-site': 'globe', 'admin-site-alt3': 'globe', networking: 'share', share: 'share',
-	lightbulb: 'bulb', 'chart-area': 'chart', 'chart-bar': 'chart', 'chart-line': 'trend', search: 'search', 'welcome-write-blog': 'edit', edit: 'edit',
-	'arrow-right-alt': 'redirect', randomize: 'redirect', 'media-text': 'file', 'text-page': 'file', 'code-standards': 'code', shield: 'shield',
-	'shield-alt': 'shield', location: 'pin', translation: 'language', cart: 'cart', 'yes-alt': 'check', yes: 'check', warning: 'alert', update: 'refresh',
-	'list-view': 'list', clock: 'clock', 'arrow-down-alt2': 'chevron', superhero: 'bolt', 'superhero-alt': 'bolt', email: 'mail', 'email-alt': 'mail',
-	store: 'store', lock: 'lock', visibility: 'eye', download: 'download', upload: 'upload', trash: 'trash', plus: 'plus', 'plus-alt2': 'plus',
-	info: 'info', 'external': 'external', admin: 'key', 'admin-network': 'key', 'admin-home': 'dashboard', 'dashboard': 'dashboard', 'editor-help': 'help',
-	'media-code': 'code', 'format-aside': 'file', 'admin-page': 'file', megaphone: 'bolt', 'performance': 'bolt',
+	'admin-generic': 'settings',
+	'admin-settings': 'settings',
+	'admin-tools': 'wand',
+	'admin-plugins': 'plug',
+	'plugins-checked': 'plug',
+	'admin-appearance': 'sparkles',
+	'admin-links': 'link',
+	'admin-site': 'globe',
+	'admin-site-alt3': 'globe',
+	networking: 'share',
+	share: 'share',
+	lightbulb: 'bulb',
+	'chart-area': 'chart',
+	'chart-bar': 'chart',
+	'chart-line': 'trend',
+	search: 'search',
+	'welcome-write-blog': 'edit',
+	edit: 'edit',
+	'arrow-right-alt': 'redirect',
+	randomize: 'redirect',
+	'media-text': 'file',
+	'text-page': 'file',
+	'code-standards': 'code',
+	shield: 'shield',
+	'shield-alt': 'shield',
+	location: 'pin',
+	translation: 'language',
+	cart: 'cart',
+	'yes-alt': 'check',
+	yes: 'check',
+	warning: 'alert',
+	update: 'refresh',
+	'list-view': 'list',
+	clock: 'clock',
+	'arrow-down-alt2': 'chevron',
+	superhero: 'bolt',
+	'superhero-alt': 'bolt',
+	email: 'mail',
+	'email-alt': 'mail',
+	store: 'store',
+	lock: 'lock',
+	visibility: 'eye',
+	download: 'download',
+	upload: 'upload',
+	trash: 'trash',
+	plus: 'plus',
+	'plus-alt2': 'plus',
+	info: 'info',
+	'external': 'external',
+	admin: 'key',
+	'admin-network': 'key',
+	'admin-home': 'dashboard',
+	'dashboard': 'dashboard',
+	'editor-help': 'help',
+	'media-code': 'code',
+	'format-aside': 'file',
+	'admin-page': 'file',
+	megaphone: 'bolt',
+	'performance': 'bolt',
 };
 
 export function Icon( { name, size = 20, className, title, ...rest } ) {
@@ -95,13 +146,25 @@ export function DashIcon( { name, size = 20, className } ) {
 	if ( mapped ) {
 		return <Icon name={ mapped } size={ size } className={ className } />;
 	}
-	return <span className={ `dashicons dashicons-${ name || 'admin-generic' } ${ className || '' }` } aria-hidden="true" />;
+	return (
+		<span
+			className={ `dashicons dashicons-${ name || 'admin-generic' } ${ className || '' }` }
+			aria-hidden="true"
+		/>
+	);
 }
 
 /** The product mark: a solid tile with a scan-bolt. */
 export function BrandMark( { size = 32 } ) {
 	return (
-		<svg className="scvx-brandmark" width={ size } height={ size } viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+		<svg
+			className="scvx-brandmark"
+			width={ size }
+			height={ size }
+			viewBox="0 0 32 32"
+			aria-hidden="true"
+			focusable="false"
+		>
 			<rect width="32" height="32" rx="9" fill="var(--scvx-primary)" />
 			<path d="M17.5 6.5L10 17.5h5.5l-1 8L22 14.5h-5.5z" fill="#fff" />
 		</svg>

@@ -24,27 +24,65 @@ use Scvx\Tools\Importer;
 
 // --- Stubs (guarded; request context is driven by $GLOBALS['scvx_na']). ---
 foreach ( array(
-	'get_queried_object_id' => function () { return ( $GLOBALS['scvx_na']['object'] ?? null )->ID ?? 0; },
-	'is_home'               => function () { return 'home' === ( $GLOBALS['scvx_na']['kind'] ?? '' ); },
-	'is_author'             => function () { return 'author' === ( $GLOBALS['scvx_na']['kind'] ?? '' ); },
-	'is_date'               => function () { return 'date' === ( $GLOBALS['scvx_na']['kind'] ?? '' ); },
-	'is_attachment'         => function () { return 'attachment' === ( $GLOBALS['scvx_na']['kind'] ?? '' ); },
-	'is_paged'              => function () { return ! empty( $GLOBALS['scvx_na']['paged'] ); },
-	'get_query_var'         => function ( $v ) { return $GLOBALS['scvx_na']['query'][ $v ] ?? ''; },
-	'get_search_query'      => function () { return $GLOBALS['scvx_na']['search'] ?? ''; },
-	'get_the_date'          => function ( $f = '', $p = null ) { return 'January 1, 2026'; },
-	'get_the_modified_date' => function ( $f = '', $p = null ) { return 'January 2, 2026'; },
-	'term_description'      => function ( $id = 0 ) { return '<p>Term description here</p>'; },
-	'get_the_archive_title' => function () { return 'Archives: 2026'; },
-	'get_taxonomies'        => function ( $a = array(), $o = 'names' ) { return $GLOBALS['scvx_na']['taxes'] ?? array( 'category' => 'category', 'post_tag' => 'post_tag' ); },
-	'get_terms'             => function ( $args = array() ) { return $GLOBALS['scvx_na']['terms'][ $args['taxonomy'] ?? '' ] ?? array(); },
+	'get_queried_object_id' => function () {
+		return ( $GLOBALS['scvx_na']['object'] ?? null )->ID ?? 0;
+	},
+	'is_home'               => function () {
+		return 'home' === ( $GLOBALS['scvx_na']['kind'] ?? '' );
+	},
+	'is_author'             => function () {
+		return 'author' === ( $GLOBALS['scvx_na']['kind'] ?? '' );
+	},
+	'is_date'               => function () {
+		return 'date' === ( $GLOBALS['scvx_na']['kind'] ?? '' );
+	},
+	'is_attachment'         => function () {
+		return 'attachment' === ( $GLOBALS['scvx_na']['kind'] ?? '' );
+	},
+	'is_paged'              => function () {
+		return ! empty( $GLOBALS['scvx_na']['paged'] );
+	},
+	'get_query_var'         => function ( $v ) {
+		return $GLOBALS['scvx_na']['query'][ $v ] ?? '';
+	},
+	'get_search_query'      => function () {
+		return $GLOBALS['scvx_na']['search'] ?? '';
+	},
+	'get_the_date'          => function ( $f = '', $p = null ) {
+		return 'January 1, 2026';
+	},
+	'get_the_modified_date' => function ( $f = '', $p = null ) {
+		return 'January 2, 2026';
+	},
+	'term_description'      => function ( $id = 0 ) {
+		return '<p>Term description here</p>';
+	},
+	'get_the_archive_title' => function () {
+		return 'Archives: 2026';
+	},
+	'get_taxonomies'        => function ( $a = array(), $o = 'names' ) {
+		return $GLOBALS['scvx_na']['taxes'] ?? array( 'category' => 'category', 'post_tag' => 'post_tag' );
+	},
+	'get_terms'             => function ( $args = array() ) {
+		return $GLOBALS['scvx_na']['terms'][ $args['taxonomy'] ?? '' ] ?? array();
+	},
 	'remove_action'         => function ( $h, $cb, $p = 10 ) { $GLOBALS['scvx_removed'][] = array( $h, $cb ); return true; },
-	'wp_kses_post'          => function ( $t ) { return strip_tags( (string) $t, '<a><p><strong><em><br>' ); },
+	'wp_kses_post'          => function ( $t ) {
+		return strip_tags( (string) $t, '<a><p><strong><em><br>' );
+	},
 	'wp_remote_post'        => function ( $url, $args = array() ) { $GLOBALS['scvx_http'][] = array( $url, $args ); return $GLOBALS['scvx_http_response'] ?? array( 'response' => array( 'code' => 200 ) ); },
-	'wp_remote_retrieve_response_code' => function ( $r ) { return $r['response']['code'] ?? 0; },
-	'wp_get_attachment_image_src' => function () { return false; },
-	'get_the_post_thumbnail_url'  => function () { return $GLOBALS['scvx_na']['thumb'] ?? false; },
-	'has_post_thumbnail'    => function () { return false; },
+	'wp_remote_retrieve_response_code' => function ( $r ) {
+		return $r['response']['code'] ?? 0;
+	},
+	'wp_get_attachment_image_src' => function () {
+		return false;
+	},
+	'get_the_post_thumbnail_url'  => function () {
+		return $GLOBALS['scvx_na']['thumb'] ?? false;
+	},
+	'has_post_thumbnail'    => function () {
+		return false;
+	},
 ) as $name => $fn ) {
 	if ( ! function_exists( $name ) ) {
 		eval( 'function ' . $name . '(...$a) { return ( $GLOBALS["scvx_na_fn"]["' . $name . '"] )( ...$a ); }' );
@@ -52,13 +90,19 @@ foreach ( array(
 	$GLOBALS['scvx_na_fn'][ $name ] = $GLOBALS['scvx_na_fn'][ $name ] ?? $fn;
 }
 if ( ! function_exists( 'get_post_type_object' ) ) {
-	function get_post_type_object( $t ) { return (object) array( 'labels' => (object) array( 'name' => ucfirst( $t ) . 's', 'singular_name' => ucfirst( $t ) ) ); }
+	function get_post_type_object( $t ) {
+		return (object) array( 'labels' => (object) array( 'name' => ucfirst( $t ) . 's', 'singular_name' => ucfirst( $t ) ) );
+	}
 }
 if ( ! function_exists( 'strip_shortcodes' ) ) {
-	function strip_shortcodes( $c ) { return preg_replace( '/\[[a-z_]+[^\]]*\]/', '', (string) $c ); }
+	function strip_shortcodes( $c ) {
+		return preg_replace( '/\[[a-z_]+[^\]]*\]/', '', (string) $c );
+	}
 }
 if ( ! function_exists( 'absint' ) ) {
-	function absint( $v ) { return abs( (int) $v ); }
+	function absint( $v ) {
+		return abs( (int) $v );
+	}
 }
 
 /** Remember the Breadcrumbs test's conditional closures so we can restore them. */

@@ -10,7 +10,20 @@ import { api, useFetch } from '../../api';
 import { adminUrl, navigate, useParams } from '../../app/router';
 import { Icon } from '../../components/icons';
 import { useToast } from '../../components/toasts';
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Loading, Notice, Pagination, SelectField, TextField, selectedLabel } from '../../components/ui';
+import {
+	Badge,
+	Button,
+	Card,
+	Checkbox,
+	Empty,
+	ErrorBox,
+	Loading,
+	Notice,
+	Pagination,
+	SelectField,
+	TextField,
+	selectedLabel,
+} from '../../components/ui';
 import './style.css';
 
 const LIMITS = { title: 60, description: 160 };
@@ -39,7 +52,11 @@ export default function BulkAi( { config } ) {
 	const stop = useRef( false );
 
 	if ( config.can && config.can.use_ai_generation === false ) {
-		return <Notice status="error">{ __( 'You do not have permission to use Bulk AI.', 'scanvexa-seo' ) }</Notice>;
+		return (
+			<Notice status="error">
+				{ __( 'You do not have permission to use Bulk AI.', 'scanvexa-seo' ) }
+			</Notice>
+		);
 	}
 
 	const items = data ? data.items : [];
@@ -52,7 +69,13 @@ export default function BulkAi( { config } ) {
 	};
 
 	const setField = ( id, field, patch ) =>
-		setSugg( ( all ) => ( { ...all, [ id ]: { ...all[ id ], [ field ]: { ...( all[ id ] && all[ id ][ field ] ), ...patch } } } ) );
+		setSugg( ( all ) => ( {
+			...all,
+			[ id ]: {
+				...all[ id ],
+				[ field ]: { ...( all[ id ] && all[ id ][ field ] ), ...patch },
+			},
+		} ) );
 
 	const setFilter = ( patch ) => {
 		setSelected( new Set() );
@@ -62,7 +85,10 @@ export default function BulkAi( { config } ) {
 	const generate = async () => {
 		const rows = items.filter( ( row ) => selected.has( row.id ) );
 		if ( ! rows.length ) {
-			setMessage( { status: 'error', text: __( 'Select at least one post.', 'scanvexa-seo' ) } );
+			setMessage( {
+				status: 'error',
+				text: __( 'Select at least one post.', 'scanvexa-seo' ),
+			} );
 			return;
 		}
 		const queue = [];
@@ -77,7 +103,13 @@ export default function BulkAi( { config } ) {
 		} );
 		const total = queue.reduce( ( sum, job ) => sum + job.rows.length, 0 );
 		if ( ! total ) {
-			setMessage( { status: 'error', text: __( 'Nothing to generate. Tick a field, or choose to replace existing values.', 'scanvexa-seo' ) } );
+			setMessage( {
+				status: 'error',
+				text: __(
+					'Nothing to generate. Tick a field, or choose to replace existing values.',
+					'scanvexa-seo'
+				),
+			} );
 			return;
 		}
 
@@ -89,7 +121,10 @@ export default function BulkAi( { config } ) {
 
 		while ( queue.length ) {
 			if ( stop.current ) {
-				outcome = __( 'Stopped. Suggestions generated so far are ready to review.', 'scanvexa-seo' );
+				outcome = __(
+					'Stopped. Suggestions generated so far are ready to review.',
+					'scanvexa-seo'
+				);
 				status = 'info';
 				break;
 			}
@@ -99,27 +134,51 @@ export default function BulkAi( { config } ) {
 				done,
 				total,
 				/* translators: 1: current item, 2: total items */
-				text: sprintf( __( 'Generating %1$d of %2$d…', 'scanvexa-seo' ), Math.min( done + 1, total ), total ),
+				text: sprintf(
+					__( 'Generating %1$d of %2$d…', 'scanvexa-seo' ),
+					Math.min( done + 1, total ),
+					total
+				),
 			} );
 			try {
-				const res = await api.post( 'bulk-ai/generate', { post_ids: job.rows.map( ( row ) => row.id ), fields: [ job.field ] } );
+				const res = await api.post( 'bulk-ai/generate', {
+					post_ids: job.rows.map( ( row ) => row.id ),
+					fields: [ job.field ],
+				} );
 				( res.results || [] ).forEach( ( result ) => {
 					if ( result.error ) {
-						setField( result.post_id, job.field, { error: result.error, value: undefined, accept: false } );
+						setField( result.post_id, job.field, {
+							error: result.error,
+							value: undefined,
+							accept: false,
+						} );
 					} else if ( result[ job.field ] ) {
-						setField( result.post_id, job.field, { value: result[ job.field ], accept: true, error: '' } );
+						setField( result.post_id, job.field, {
+							value: result[ job.field ],
+							accept: true,
+							error: '',
+						} );
 					}
 				} );
 				done += job.rows.length;
 				if ( res.halted ) {
 					const failed = ( res.results || [] ).find( ( result ) => result.error );
 					/* translators: %s: reason, e.g. the usage limit message */
-					outcome = sprintf( __( 'Stopped because the AI usage limit was reached. %s', 'scanvexa-seo' ), failed ? failed.error : '' );
+					outcome = sprintf(
+						__( 'Stopped because the AI usage limit was reached. %s', 'scanvexa-seo' ),
+						failed ? failed.error : ''
+					);
 					status = 'error';
 					break;
 				}
 			} catch ( err ) {
-				job.rows.forEach( ( row ) => setField( row.id, job.field, { error: err.message, value: undefined, accept: false } ) );
+				job.rows.forEach( ( row ) =>
+					setField( row.id, job.field, {
+						error: err.message,
+						value: undefined,
+						accept: false,
+					} )
+				);
 				outcome = err.message;
 				status = 'error';
 				break;
@@ -173,7 +232,10 @@ export default function BulkAi( { config } ) {
 
 	const apply = async () => {
 		if ( ! accepted.length ) {
-			setMessage( { status: 'error', text: __( 'Nothing to apply. Tick at least one reviewed row.', 'scanvexa-seo' ) } );
+			setMessage( {
+				status: 'error',
+				text: __( 'Nothing to apply. Tick at least one reviewed row.', 'scanvexa-seo' ),
+			} );
 			return;
 		}
 		setApplying( true );
@@ -197,9 +259,9 @@ export default function BulkAi( { config } ) {
 		setApplying( false );
 	};
 
-
 	const allOn = items.length > 0 && items.every( ( row ) => selected.has( row.id ) );
-	const toggleAll = () => setSelected( allOn ? new Set() : new Set( items.map( ( row ) => row.id ) ) );
+	const toggleAll = () =>
+		setSelected( allOn ? new Set() : new Set( items.map( ( row ) => row.id ) ) );
 	const toggleOne = ( id ) => {
 		const next = new Set( selected );
 		if ( next.has( id ) ) {
@@ -214,12 +276,21 @@ export default function BulkAi( { config } ) {
 	const renderField = ( row, field ) => {
 		const s = sugg[ row.id ] && sugg[ row.id ][ field ];
 		const value = current( row, field );
-		const fieldName = field === 'title' ? __( 'title', 'scanvexa-seo' ) : __( 'description', 'scanvexa-seo' );
-		const heading = field === 'title' ? __( 'SEO title', 'scanvexa-seo' ) : __( 'Meta description', 'scanvexa-seo' );
+		const fieldName =
+			field === 'title' ? __( 'title', 'scanvexa-seo' ) : __( 'description', 'scanvexa-seo' );
+		const heading =
+			field === 'title'
+				? __( 'SEO title', 'scanvexa-seo' )
+				: __( 'Meta description', 'scanvexa-seo' );
 		const hasSuggestion = s && ! s.saved && ! s.error && s.value !== undefined;
 		const len = hasSuggestion ? s.value.length : 0;
 		return (
-			<div className={ `scvx-bulkai__field ${ hasSuggestion && s.accept ? 'is-accepted' : '' }` } key={ field }>
+			<div
+				className={ `scvx-bulkai__field ${
+					hasSuggestion && s.accept ? 'is-accepted' : ''
+				}` }
+				key={ field }
+			>
 				<div className="scvx-bulkai__field-head">
 					<span className="scvx-bulkai__field-name">{ heading }</span>
 					{ s && s.saved && (
@@ -231,25 +302,39 @@ export default function BulkAi( { config } ) {
 				</div>
 				<div className="scvx-bulkai__before">
 					<span className="scvx-bulkai__tag">{ __( 'Now', 'scanvexa-seo' ) }</span>
-					<span className="scvx-bulkai__current">{ value || <em>{ __( 'Not set', 'scanvexa-seo' ) }</em> }</span>
+					<span className="scvx-bulkai__current">
+						{ value || <em>{ __( 'Not set', 'scanvexa-seo' ) }</em> }
+					</span>
 				</div>
 				{ s && s.error && (
 					<p className="scvx-bulkai__err">
 						<Icon name="alert" size={ 14 } />
-						{ /* translators: %s: error message */ sprintf( __( 'Failed: %s', 'scanvexa-seo' ), s.error ) }
+						{
+							/* translators: %s: error message */ sprintf(
+								__( 'Failed: %s', 'scanvexa-seo' ),
+								s.error
+							)
+						}
 					</p>
 				) }
 				{ hasSuggestion && (
 					<div className="scvx-bulkai__after">
 						<div className="scvx-bulkai__after-head">
-							<span className="scvx-bulkai__tag scvx-bulkai__tag--new">{ __( 'Suggestion', 'scanvexa-seo' ) }</span>
+							<span className="scvx-bulkai__tag scvx-bulkai__tag--new">
+								{ __( 'Suggestion', 'scanvexa-seo' ) }
+							</span>
 							<label className="scvx-bulkai__accept">
 								<input
 									type="checkbox"
 									checked={ !! s.accept }
-									onChange={ ( event ) => setField( row.id, field, { accept: event.target.checked } ) }
+									onChange={ ( event ) =>
+										setField( row.id, field, { accept: event.target.checked } )
+									}
 									/* translators: %s: field name (title or description) */
-									aria-label={ sprintf( __( 'Accept suggested %s', 'scanvexa-seo' ), fieldName ) }
+									aria-label={ sprintf(
+										__( 'Accept suggested %s', 'scanvexa-seo' ),
+										fieldName
+									) }
 								/>
 								{ __( 'Accept', 'scanvexa-seo' ) }
 							</label>
@@ -258,11 +343,21 @@ export default function BulkAi( { config } ) {
 							className="scvx-bulkai__textarea"
 							value={ s.value }
 							rows={ field === 'title' ? 2 : 3 }
-							onChange={ ( event ) => setField( row.id, field, { value: event.target.value } ) }
+							onChange={ ( event ) =>
+								setField( row.id, field, { value: event.target.value } )
+							}
 							/* translators: 1: field name, 2: post title */
-							aria-label={ sprintf( __( 'Suggested %1$s for %2$s', 'scanvexa-seo' ), fieldName, row.title ) }
+							aria-label={ sprintf(
+								__( 'Suggested %1$s for %2$s', 'scanvexa-seo' ),
+								fieldName,
+								row.title
+							) }
 						/>
-						<span className={ `scvx-bulkai__len ${ len > LIMITS[ field ] ? 'is-over' : '' }` }>{ `${ len } / ${ LIMITS[ field ] }` }</span>
+						<span
+							className={ `scvx-bulkai__len ${
+								len > LIMITS[ field ] ? 'is-over' : ''
+							}` }
+						>{ `${ len } / ${ LIMITS[ field ] }` }</span>
 					</div>
 				) }
 			</div>
@@ -270,20 +365,31 @@ export default function BulkAi( { config } ) {
 	};
 
 	const showBar = selected.size > 0 || accepted.length > 0 || run.busy;
-	const pct = run.total > 0 ? Math.round( ( Math.min( run.done, run.total ) / run.total ) * 100 ) : 0;
+	const pct =
+		run.total > 0 ? Math.round( ( Math.min( run.done, run.total ) / run.total ) * 100 ) : 0;
 
 	return (
 		<div className="scvx-bulkai">
 			{ data && ! data.configured && (
 				<Notice status="info">
 					{ __( 'Connect an AI provider to generate suggestions.', 'scanvexa-seo' ) }{ ' ' }
-					<a className="scvx-link" href={ adminUrl( config.pages?.settings || 'scanvexa-seo-settings', { tab: 'ai' } ) }>{ __( 'Open AI settings', 'scanvexa-seo' ) }</a>
+					<a
+						className="scvx-link"
+						href={ adminUrl( config.pages?.settings || 'scanvexa-seo-settings', {
+							tab: 'ai',
+						} ) }
+					>
+						{ __( 'Open AI settings', 'scanvexa-seo' ) }
+					</a>
 				</Notice>
 			) }
 
 			<Card
 				title={ __( 'Bulk AI titles and descriptions', 'scanvexa-seo' ) }
-				description={ __( 'Select posts, generate suggestions, then review and apply the ones you want.', 'scanvexa-seo' ) }
+				description={ __(
+					'Select posts, generate suggestions, then review and apply the ones you want.',
+					'scanvexa-seo'
+				) }
 			>
 				<form
 					className="scvx-bulkai__filters"
@@ -295,7 +401,11 @@ export default function BulkAi( { config } ) {
 					<SelectField
 						label={ __( 'Post type', 'scanvexa-seo' ) }
 						value={ query.post_type }
-						options={ data ? data.types : [ { value: query.post_type, label: query.post_type } ] }
+						options={
+							data
+								? data.types
+								: [ { value: query.post_type, label: query.post_type } ]
+						}
 						onChange={ ( value ) => setFilter( { post_type: value } ) }
 					/>
 					<SelectField
@@ -303,13 +413,24 @@ export default function BulkAi( { config } ) {
 						value={ query.missing }
 						options={ [
 							{ value: 'any', label: __( 'All posts', 'scanvexa-seo' ) },
-							{ value: 'either', label: __( 'Missing title or description', 'scanvexa-seo' ) },
+							{
+								value: 'either',
+								label: __( 'Missing title or description', 'scanvexa-seo' ),
+							},
 							{ value: 'title', label: __( 'Missing SEO title', 'scanvexa-seo' ) },
-							{ value: 'description', label: __( 'Missing meta description', 'scanvexa-seo' ) },
+							{
+								value: 'description',
+								label: __( 'Missing meta description', 'scanvexa-seo' ),
+							},
 						] }
 						onChange={ ( value ) => setFilter( { missing: value } ) }
 					/>
-					<TextField type="search" label={ __( 'Search posts', 'scanvexa-seo' ) } value={ search } onChange={ setSearch } />
+					<TextField
+						type="search"
+						label={ __( 'Search posts', 'scanvexa-seo' ) }
+						value={ search }
+						onChange={ setSearch }
+					/>
 					<Button type="submit">{ __( 'Filter', 'scanvexa-seo' ) }</Button>
 				</form>
 			</Card>
@@ -322,7 +443,16 @@ export default function BulkAi( { config } ) {
 					<Empty
 						icon="search"
 						title={ __( 'No posts match these filters.', 'scanvexa-seo' ) }
-						action={ <Button onClick={ () => { setSearch( '' ); setFilter( { s: '', missing: 'any' } ); } }>{ __( 'Show all posts', 'scanvexa-seo' ) }</Button> }
+						action={
+							<Button
+								onClick={ () => {
+									setSearch( '' );
+									setFilter( { s: '', missing: 'any' } );
+								} }
+							>
+								{ __( 'Show all posts', 'scanvexa-seo' ) }
+							</Button>
+						}
 					>
 						{ __( 'Try a different post type or show all posts.', 'scanvexa-seo' ) }
 					</Empty>
@@ -332,10 +462,24 @@ export default function BulkAi( { config } ) {
 			{ data && items.length > 0 && (
 				<Card className="scvx-bulkai__workspace">
 					<div className="scvx-bulkai__options">
-						<span className="scvx-bulkai__options-label">{ __( 'Generate', 'scanvexa-seo' ) }</span>
-						<Checkbox label={ __( 'SEO titles', 'scanvexa-seo' ) } checked={ opts.title } onChange={ ( v ) => setOpts( { ...opts, title: v } ) } />
-						<Checkbox label={ __( 'Meta descriptions', 'scanvexa-seo' ) } checked={ opts.description } onChange={ ( v ) => setOpts( { ...opts, description: v } ) } />
-						<Checkbox label={ __( 'Replace existing values', 'scanvexa-seo' ) } checked={ opts.overwrite } onChange={ ( v ) => setOpts( { ...opts, overwrite: v } ) } />
+						<span className="scvx-bulkai__options-label">
+							{ __( 'Generate', 'scanvexa-seo' ) }
+						</span>
+						<Checkbox
+							label={ __( 'SEO titles', 'scanvexa-seo' ) }
+							checked={ opts.title }
+							onChange={ ( v ) => setOpts( { ...opts, title: v } ) }
+						/>
+						<Checkbox
+							label={ __( 'Meta descriptions', 'scanvexa-seo' ) }
+							checked={ opts.description }
+							onChange={ ( v ) => setOpts( { ...opts, description: v } ) }
+						/>
+						<Checkbox
+							label={ __( 'Replace existing values', 'scanvexa-seo' ) }
+							checked={ opts.overwrite }
+							onChange={ ( v ) => setOpts( { ...opts, overwrite: v } ) }
+						/>
 					</div>
 
 					{ ( run.busy || run.total > 0 ) && (
@@ -348,15 +492,32 @@ export default function BulkAi( { config } ) {
 								aria-valuenow={ run.done }
 								aria-label={ __( 'Generation progress', 'scanvexa-seo' ) }
 							>
-								<div className="scvx-progress__bar" style={ { inlineSize: `${ pct }%` } } />
+								<div
+									className="scvx-progress__bar"
+									style={ { inlineSize: `${ pct }%` } }
+								/>
 							</div>
 							<span role="status">{ run.text }</span>
-							{ run.busy && <Button onClick={ () => { stop.current = true; } }>{ __( 'Stop', 'scanvexa-seo' ) }</Button> }
+							{ run.busy && (
+								<Button
+									onClick={ () => {
+										stop.current = true;
+									} }
+								>
+									{ __( 'Stop', 'scanvexa-seo' ) }
+								</Button>
+							) }
 						</div>
 					) }
 					{ message && (
-						<div className={ `scvx-bulkai__message scvx-bulkai__message--${ message.status }` } role="status">
-							<Icon name={ message.status === 'success' ? 'check' : 'alert' } size={ 18 } />
+						<div
+							className={ `scvx-bulkai__message scvx-bulkai__message--${ message.status }` }
+							role="status"
+						>
+							<Icon
+								name={ message.status === 'success' ? 'check' : 'alert' }
+								size={ 18 }
+							/>
 							<span>{ message.text }</span>
 						</div>
 					) }
@@ -364,23 +525,46 @@ export default function BulkAi( { config } ) {
 					<div className="scvx-bulkai__list" role="list">
 						<div className="scvx-bulkai__listhead">
 							<label className="scvx-bulkai__selectall">
-								<input type="checkbox" checked={ allOn } onChange={ toggleAll } aria-label={ __( 'Select all', 'scanvexa-seo' ) } />
+								<input
+									type="checkbox"
+									checked={ allOn }
+									onChange={ toggleAll }
+									aria-label={ __( 'Select all', 'scanvexa-seo' ) }
+								/>
 								{ __( 'Select all on this page', 'scanvexa-seo' ) }
 							</label>
-							<span className="scvx-bulkai__count" aria-live="polite">{ selectedLabel( selected.size ) }</span>
+							<span className="scvx-bulkai__count" aria-live="polite">
+								{ selectedLabel( selected.size ) }
+							</span>
 						</div>
 						{ items.map( ( row ) => (
-							<div key={ row.id } role="listitem" className={ `scvx-bulkai__row ${ selected.has( row.id ) ? 'is-selected' : '' }` }>
+							<div
+								key={ row.id }
+								role="listitem"
+								className={ `scvx-bulkai__row ${
+									selected.has( row.id ) ? 'is-selected' : ''
+								}` }
+							>
 								<div className="scvx-bulkai__post">
 									<input
 										type="checkbox"
 										checked={ selected.has( row.id ) }
 										onChange={ () => toggleOne( row.id ) }
-										aria-label={ sprintf( /* translators: %s: post title */ __( 'Select %s', 'scanvexa-seo' ), row.title || __( '(no title)', 'scanvexa-seo' ) ) }
+										aria-label={ sprintf(
+											/* translators: %s: post title */ __(
+												'Select %s',
+												'scanvexa-seo'
+											),
+											row.title || __( '(no title)', 'scanvexa-seo' )
+										) }
 									/>
 									<div>
-										<strong className="scvx-bulkai__post-title">{ row.title || __( '(no title)', 'scanvexa-seo' ) }</strong>
-										<div><Badge>{ row.status }</Badge></div>
+										<strong className="scvx-bulkai__post-title">
+											{ row.title || __( '(no title)', 'scanvexa-seo' ) }
+										</strong>
+										<div>
+											<Badge>{ row.status }</Badge>
+										</div>
 									</div>
 								</div>
 								<div className="scvx-bulkai__fields">
@@ -400,26 +584,64 @@ export default function BulkAi( { config } ) {
 			) }
 
 			{ showBar && (
-				<div className="scvx-bulkai__bar-sticky" role="group" aria-label={ __( 'Bulk actions', 'scanvexa-seo' ) }>
+				<div
+					className="scvx-bulkai__bar-sticky"
+					role="group"
+					aria-label={ __( 'Bulk actions', 'scanvexa-seo' ) }
+				>
 					<span className="scvx-bulkai__bar-count" aria-live="polite">
 						{ selectedLabel( selected.size ) }
 						{ accepted.length > 0 && (
 							<span className="scvx-bulkai__bar-sub">
-								{ sprintf( /* translators: %d: number of posts with accepted suggestions */ _n( '%d post ready to apply', '%d posts ready to apply', accepted.length, 'scanvexa-seo' ), accepted.length ) }
+								{ sprintf(
+									/* translators: %d: number of posts with accepted suggestions */ _n(
+										'%d post ready to apply',
+										'%d posts ready to apply',
+										accepted.length,
+										'scanvexa-seo'
+									),
+									accepted.length
+								) }
 							</span>
 						) }
 					</span>
 					<span className="scvx-bulkai__actions">
-						<Button primary onClick={ generate } disabled={ run.busy || selected.size === 0 || ! data.configured || ! ( opts.title || opts.description ) }>
+						<Button
+							primary
+							onClick={ generate }
+							disabled={
+								run.busy ||
+								selected.size === 0 ||
+								! data.configured ||
+								! ( opts.title || opts.description )
+							}
+						>
 							<Icon name="sparkles" size={ 16 } />
 							{ selected.size > 0
-								? sprintf( /* translators: %d: number of selected posts */ __( 'Generate for %d selected', 'scanvexa-seo' ), selected.size )
+								? sprintf(
+										/* translators: %d: number of selected posts */ __(
+											'Generate for %d selected',
+											'scanvexa-seo'
+										),
+										selected.size
+								  )
 								: __( 'Generate for selected', 'scanvexa-seo' ) }
 						</Button>
 						{ accepted.length > 0 && (
-							<Button primary loading={ applying } disabled={ applying || run.busy } onClick={ apply }>
+							<Button
+								primary
+								loading={ applying }
+								disabled={ applying || run.busy }
+								onClick={ apply }
+							>
 								<Icon name="check" size={ 16 } />
-								{ sprintf( /* translators: %d: number of posts */ __( 'Apply to %d posts', 'scanvexa-seo' ), accepted.length ) }
+								{ sprintf(
+									/* translators: %d: number of posts */ __(
+										'Apply to %d posts',
+										'scanvexa-seo'
+									),
+									accepted.length
+								) }
 							</Button>
 						) }
 					</span>

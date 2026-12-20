@@ -53,10 +53,15 @@ function ImageAlt( { data, onSaved } ) {
 		<Section
 			icon="eye"
 			title={ __( 'Automatic image ALT text', 'scanvexa-seo' ) }
-			help={ __( 'Fills in ALT text on the public site for images that have none. Your media library is not changed, and ALT text you wrote yourself is never replaced.', 'scanvexa-seo' ) }
+			help={ __(
+				'Fills in ALT text on the public site for images that have none. Your media library is not changed, and ALT text you wrote yourself is never replaced.',
+				'scanvexa-seo'
+			) }
 			actions={
 				form.draft.enabled ? (
-					<Chip tone="ok" icon="check">{ __( 'On', 'scanvexa-seo' ) }</Chip>
+					<Chip tone="ok" icon="check">
+						{ __( 'On', 'scanvexa-seo' ) }
+					</Chip>
 				) : (
 					<Chip tone="off">{ __( 'Off', 'scanvexa-seo' ) }</Chip>
 				)
@@ -73,7 +78,10 @@ function ImageAlt( { data, onSaved } ) {
 				{ form.draft.enabled && (
 					<TextField
 						label={ __( 'ALT text template', 'scanvexa-seo' ) }
-						help={ __( 'Available: %title% (media title), %filename%, %post_title% (page the image is attached to), %site_name%. Descriptive ALT text written by hand is always better for accessibility.', 'scanvexa-seo' ) }
+						help={ __(
+							'Available: %title% (media title), %filename%, %post_title% (page the image is attached to), %site_name%. Descriptive ALT text written by hand is always better for accessibility.',
+							'scanvexa-seo'
+						) }
 						value={ form.draft.template }
 						onChange={ ( value ) => form.set( 'template', value ) }
 					/>
@@ -92,12 +100,24 @@ function HeaderFooterCode( { data, onSaved } ) {
 		<Section
 			icon="code"
 			title={ __( 'Header and footer code', 'scanvexa-seo' ) }
-			help={ __( 'Add tracking pixels or other snippets without editing your theme. The code is printed exactly as you write it, so only paste code you trust.', 'scanvexa-seo' ) }
-			actions={ ! allowed && <Chip tone="warn" icon="lock">{ __( 'Read-only', 'scanvexa-seo' ) }</Chip> }
+			help={ __(
+				'Add tracking pixels or other snippets without editing your theme. The code is printed exactly as you write it, so only paste code you trust.',
+				'scanvexa-seo'
+			) }
+			actions={
+				! allowed && (
+					<Chip tone="warn" icon="lock">
+						{ __( 'Read-only', 'scanvexa-seo' ) }
+					</Chip>
+				)
+			}
 		>
 			{ ! allowed && (
 				<Notice status="warning">
-					{ __( 'Your account is not allowed to add unfiltered HTML, so this section is read-only for you.', 'scanvexa-seo' ) }
+					{ __(
+						'Your account is not allowed to add unfiltered HTML, so this section is read-only for you.',
+						'scanvexa-seo'
+					) }
 				</Notice>
 			) }
 			<form onSubmit={ form.save } className="scvx-form">
@@ -123,12 +143,18 @@ function HeaderFooterCode( { data, onSaved } ) {
 						/>
 					</div>
 				</div>
-				<Advanced title={ __( 'More placement options', 'scanvexa-seo' ) } defaultOpen={ !! form.draft.body }>
+				<Advanced
+					title={ __( 'More placement options', 'scanvexa-seo' ) }
+					defaultOpen={ !! form.draft.body }
+				>
 					<div className="scvx-tk-mono">
 						<TextArea
 							rows={ 3 }
 							label={ __( 'After the opening <body> tag', 'scanvexa-seo' ) }
-							help={ __( 'Only works if your theme calls wp_body_open().', 'scanvexa-seo' ) }
+							help={ __(
+								'Only works if your theme calls wp_body_open().',
+								'scanvexa-seo'
+							) }
 							disabled={ ! allowed }
 							spellCheck={ false }
 							value={ form.draft.body }
@@ -138,8 +164,14 @@ function HeaderFooterCode( { data, onSaved } ) {
 				</Advanced>
 				<Rows>
 					<ToggleRow
-						label={ __( 'Do not print this code for logged-in administrators', 'scanvexa-seo' ) }
-						help={ __( 'Keeps your own visits out of analytics. Search-engine verification codes are in Site output.', 'scanvexa-seo' ) }
+						label={ __(
+							'Do not print this code for logged-in administrators',
+							'scanvexa-seo'
+						) }
+						help={ __(
+							'Keeps your own visits out of analytics. Search-engine verification codes are in Site output.',
+							'scanvexa-seo'
+						) }
 						disabled={ ! allowed }
 						checked={ !! form.draft.skip_admins }
 						onChange={ ( on ) => form.set( 'skip_admins', on ) }
@@ -157,20 +189,33 @@ function InfoCards() {
 			<Section
 				icon="list"
 				title={ __( 'HTML sitemap', 'scanvexa-seo' ) }
-				help={ __( 'A page of links for visitors, listing your pages and posts. Add this shortcode to any page:', 'scanvexa-seo' ) }
+				help={ __(
+					'A page of links for visitors, listing your pages and posts. Add this shortcode to any page:',
+					'scanvexa-seo'
+				) }
 			>
 				<p className="scvx-tk-hint">
 					<code>[scvx_sitemap]</code>
 				</p>
 				<p className="scvx-tk-hint">
-					{ __( 'Options: post_types="page,post" limit="500" dates="yes". Pages set to noindex and password-protected pages are left out. The list refreshes whenever you publish or change content.', 'scanvexa-seo' ) }
+					{ __(
+						'Options: post_types="page,post" limit="500" dates="yes". Pages set to noindex and password-protected pages are left out. The list refreshes whenever you publish or change content.',
+						'scanvexa-seo'
+					) }
 				</p>
 			</Section>
 			<Section
 				icon="pin"
 				title={ __( 'Primary category', 'scanvexa-seo' ) }
-				help={ __( 'When a post is in several categories, choose the main one in the post editor (Scanvexa SEO panel). It is used in breadcrumbs and in permalinks that contain the category. Nothing to configure here.', 'scanvexa-seo' ) }
-				actions={ <Chip tone="ok" icon="check">{ __( 'Always on', 'scanvexa-seo' ) }</Chip> }
+				help={ __(
+					'When a post is in several categories, choose the main one in the post editor (Scanvexa SEO panel). It is used in breadcrumbs and in permalinks that contain the category. Nothing to configure here.',
+					'scanvexa-seo'
+				) }
+				actions={
+					<Chip tone="ok" icon="check">
+						{ __( 'Always on', 'scanvexa-seo' ) }
+					</Chip>
+				}
 			/>
 		</div>
 	);
@@ -199,7 +244,10 @@ function Roles( { data, onSaved } ) {
 		<Section
 			icon="key"
 			title={ __( 'Who can use what', 'scanvexa-seo' ) }
-			help={ __( 'Choose the lowest role allowed for each part of the plugin. Administrators can always do everything. Actions that change your site or settings can only be given to administrators or editors.', 'scanvexa-seo' ) }
+			help={ __(
+				'Choose the lowest role allowed for each part of the plugin. Administrators can always do everything. Actions that change your site or settings can only be given to administrators or editors.',
+				'scanvexa-seo'
+			) }
 		>
 			<form onSubmit={ form.save } className="scvx-form">
 				<div className="scvx-table-wrap">
@@ -207,9 +255,13 @@ function Roles( { data, onSaved } ) {
 						<thead>
 							<tr>
 								<th scope="col">{ __( 'Action', 'scanvexa-seo' ) }</th>
-								<th scope="col" className="scvx-tk-matrix__col">{ __( 'Default', 'scanvexa-seo' ) }</th>
+								<th scope="col" className="scvx-tk-matrix__col">
+									{ __( 'Default', 'scanvexa-seo' ) }
+								</th>
 								{ data.role_slugs.map( ( slug ) => (
-									<th key={ slug } scope="col" className="scvx-tk-matrix__col">{ roleNames[ slug ] || slug }</th>
+									<th key={ slug } scope="col" className="scvx-tk-matrix__col">
+										{ roleNames[ slug ] || slug }
+									</th>
 								) ) }
 							</tr>
 						</thead>
@@ -218,9 +270,16 @@ function Roles( { data, onSaved } ) {
 								const sensitive = data.sensitive_actions.includes( action );
 								const current = form.draft[ action ] || '';
 								const cell = ( value, name ) => {
-									const blocked = value !== '' && sensitive && value !== 'administrator' && value !== 'editor';
+									const blocked =
+										value !== '' &&
+										sensitive &&
+										value !== 'administrator' &&
+										value !== 'editor';
 									return (
-										<td key={ value || 'default' } className="scvx-tk-matrix__col">
+										<td
+											key={ value || 'default' }
+											className="scvx-tk-matrix__col"
+										>
 											<input
 												type="radio"
 												className="scvx-tk-radio"
@@ -238,14 +297,21 @@ function Roles( { data, onSaved } ) {
 									<tr key={ action }>
 										<th scope="row">{ labels[ action ] }</th>
 										{ cell( '', __( 'Default', 'scanvexa-seo' ) ) }
-										{ data.role_slugs.map( ( slug ) => cell( slug, roleNames[ slug ] || slug ) ) }
+										{ data.role_slugs.map( ( slug ) =>
+											cell( slug, roleNames[ slug ] || slug )
+										) }
 									</tr>
 								);
 							} ) }
 						</tbody>
 					</table>
 				</div>
-				<p className="scvx-tk-hint">{ __( 'Pick one role per row: that role and every role above it can use the action.', 'scanvexa-seo' ) }</p>
+				<p className="scvx-tk-hint">
+					{ __(
+						'Pick one role per row: that role and every role above it can use the action.',
+						'scanvexa-seo'
+					) }
+				</p>
 				<SaveFoot dirty={ form.dirty } saving={ form.saving } />
 			</form>
 		</Section>

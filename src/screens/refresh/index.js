@@ -72,7 +72,11 @@ function SortHeader( { label, field, orderby, order } ) {
 }
 
 function RiskBadge( { row } ) {
-	const labels = { high: __( 'High', 'scanvexa-seo' ), medium: __( 'Medium', 'scanvexa-seo' ), low: __( 'Low', 'scanvexa-seo' ) };
+	const labels = {
+		high: __( 'High', 'scanvexa-seo' ),
+		medium: __( 'Medium', 'scanvexa-seo' ),
+		low: __( 'Low', 'scanvexa-seo' ),
+	};
 	const icons = { high: 'alert', medium: 'bolt', low: 'check' };
 	const score = Math.max( 0, Math.min( 100, Number( row.score ) || 0 ) );
 	return (
@@ -90,11 +94,27 @@ function RiskBadge( { row } ) {
 }
 
 export default function Refresh( { config } ) {
-	const { view: rawView = 'active', level = '', type = '', s = '', paged = '1', orderby = 'score', order = 'desc' } = useParams();
+	const {
+		view: rawView = 'active',
+		level = '',
+		type = '',
+		s = '',
+		paged = '1',
+		orderby = 'score',
+		order = 'desc',
+	} = useParams();
 	const view = rawView === 'hidden' ? 'hidden' : 'active';
 	const page = Math.max( 1, parseInt( paged, 10 ) || 1 );
 	const toast = useToast();
-	const { data, loading, error, reload } = useFetch( 'refresh', { view, level, type, s, orderby, order, page } );
+	const { data, loading, error, reload } = useFetch( 'refresh', {
+		view,
+		level,
+		type,
+		s,
+		orderby,
+		order,
+		page,
+	} );
 	const [ q, setQ ] = useState( s );
 	const [ progress, setProgress ] = useState( null );
 	const [ rowBusy, setRowBusy ] = useState( 0 );
@@ -103,9 +123,12 @@ export default function Refresh( { config } ) {
 	useEffect( () => {
 		setQ( s );
 	}, [ s ] );
-	useEffect( () => () => {
-		alive.current = false;
-	}, [] );
+	useEffect(
+		() => () => {
+			alive.current = false;
+		},
+		[]
+	);
 
 	/** Drive the batched recalculation from the browser so we can show progress. */
 	const drive = async ( restart ) => {
@@ -148,7 +171,11 @@ export default function Refresh( { config } ) {
 	}, [ resumable ] );
 
 	if ( config.can && config.can.view_dashboard === false ) {
-		return <Notice status="error">{ __( 'You do not have permission to view this page.', 'scanvexa-seo' ) }</Notice>;
+		return (
+			<Notice status="error">
+				{ __( 'You do not have permission to view this page.', 'scanvexa-seo' ) }
+			</Notice>
+		);
 	}
 
 	const act = async ( id, op, message ) => {
@@ -165,10 +192,20 @@ export default function Refresh( { config } ) {
 	};
 
 	const running = progress !== null;
-	let status = __( 'Not calculated yet. It runs weekly, or press the button to run it now.', 'scanvexa-seo' );
+	let status = __(
+		'Not calculated yet. It runs weekly, or press the button to run it now.',
+		'scanvexa-seo'
+	);
 	if ( running ) {
 		status = progress.total
-			? sprintf( /* translators: 1: items checked so far, 2: total items */ __( 'Checking… %1$s of %2$s items.', 'scanvexa-seo' ), num( progress.seen ), num( progress.total ) )
+			? sprintf(
+					/* translators: 1: items checked so far, 2: total items */ __(
+						'Checking… %1$s of %2$s items.',
+						'scanvexa-seo'
+					),
+					num( progress.seen ),
+					num( progress.total )
+			  )
 			: __( 'Checking…', 'scanvexa-seo' );
 	} else if ( data && data.generated ) {
 		status = sprintf(
@@ -183,24 +220,46 @@ export default function Refresh( { config } ) {
 	const columns = [
 		{
 			key: 'title',
-			label: <SortHeader label={ __( 'Title', 'scanvexa-seo' ) } field="title" { ...sortProps } />,
+			label: (
+				<SortHeader
+					label={ __( 'Title', 'scanvexa-seo' ) }
+					field="title"
+					{ ...sortProps }
+				/>
+			),
 			render: ( row ) => (
 				<>
-					{ row.edit_url ? <a className="row-title" href={ row.edit_url }>{ row.title || __( '(no title)', 'scanvexa-seo' ) }</a> : row.title }
-					{ row.declining && <Badge tone="warn">{ __( 'Declining', 'scanvexa-seo' ) }</Badge> }
+					{ row.edit_url ? (
+						<a className="row-title" href={ row.edit_url }>
+							{ row.title || __( '(no title)', 'scanvexa-seo' ) }
+						</a>
+					) : (
+						row.title
+					) }
+					{ row.declining && (
+						<Badge tone="warn">{ __( 'Declining', 'scanvexa-seo' ) }</Badge>
+					) }
 				</>
 			),
 		},
 		{ key: 'type', label: __( 'Type', 'scanvexa-seo' ), render: ( row ) => row.type_label },
 		{
 			key: 'modified',
-			label: <SortHeader label={ __( 'Last updated', 'scanvexa-seo' ) } field="updated" { ...sortProps } />,
+			label: (
+				<SortHeader
+					label={ __( 'Last updated', 'scanvexa-seo' ) }
+					field="updated"
+					{ ...sortProps }
+				/>
+			),
 			render: ( row ) => fmtDate( row.modified ),
 		},
 		{ key: 'age', label: __( 'Age', 'scanvexa-seo' ), render: ( row ) => ago( row.published ) },
 		{
 			key: 'score',
-			label: <SortHeader label={ __( 'Risk', 'scanvexa-seo' ) } field="score" { ...sortProps } />,
+			label: (
+				<SortHeader label={ __( 'Risk', 'scanvexa-seo' ) } field="score" { ...sortProps } />
+			),
 			render: ( row ) => <RiskBadge row={ row } />,
 		},
 		{
@@ -210,7 +269,16 @@ export default function Refresh( { config } ) {
 				<ul className="scvx-decay__reasons">
 					{ row.reasons.map( ( reason ) => (
 						<li key={ reason.key }>
-							<Chip tone="warn">{ sprintf( /* translators: 1: reason, 2: points */ __( '%1$s (+%2$d)', 'scanvexa-seo' ), reason.label, reason.weight ) }</Chip>
+							<Chip tone="warn">
+								{ sprintf(
+									/* translators: 1: reason, 2: points */ __(
+										'%1$s (+%2$d)',
+										'scanvexa-seo'
+									),
+									reason.label,
+									reason.weight
+								) }
+							</Chip>
 						</li>
 					) ) }
 				</ul>
@@ -218,13 +286,24 @@ export default function Refresh( { config } ) {
 		},
 		{
 			key: 'clicks',
-			label: <SortHeader label={ __( 'Clicks change', 'scanvexa-seo' ) } field="clicks" { ...sortProps } />,
+			label: (
+				<SortHeader
+					label={ __( 'Clicks change', 'scanvexa-seo' ) }
+					field="clicks"
+					{ ...sortProps }
+				/>
+			),
 			render: ( row ) =>
 				row.clicks_change === null ? (
 					'—'
 				) : (
-					<span className={ row.clicks_change < 0 ? 'scvx-decay__down' : 'scvx-decay__up' }>
-						{ `${ row.clicks_change > 0 ? '+' : '' }${ row.clicks_change.toLocaleString( undefined, { maximumFractionDigits: 1 } ) }%` }
+					<span
+						className={ row.clicks_change < 0 ? 'scvx-decay__down' : 'scvx-decay__up' }
+					>
+						{ `${ row.clicks_change > 0 ? '+' : '' }${ row.clicks_change.toLocaleString(
+							undefined,
+							{ maximumFractionDigits: 1 }
+						) }%` }
 					</span>
 				),
 		},
@@ -239,30 +318,52 @@ export default function Refresh( { config } ) {
 							{ __( 'Edit post', 'scanvexa-seo' ) }
 						</a>
 					) }
-					{ row.can_edit && ( row.hidden ? (
-						<Button ghost disabled={ rowBusy === row.id } onClick={ () => act( row.id, 'restore', __( 'Restored to the list.', 'scanvexa-seo' ) ) }>
-							{ __( 'Restore', 'scanvexa-seo' ) }
-						</Button>
-					) : (
-						<>
+					{ row.can_edit &&
+						( row.hidden ? (
 							<Button
 								ghost
 								disabled={ rowBusy === row.id }
-								title={ __( 'Hide for 90 days', 'scanvexa-seo' ) }
-								onClick={ () => act( row.id, 'review', __( 'Marked as reviewed. It is hidden for 90 days.', 'scanvexa-seo' ) ) }
+								onClick={ () =>
+									act(
+										row.id,
+										'restore',
+										__( 'Restored to the list.', 'scanvexa-seo' )
+									)
+								}
 							>
-								{ __( 'Mark reviewed', 'scanvexa-seo' ) }
+								{ __( 'Restore', 'scanvexa-seo' ) }
 							</Button>
-							<Button
-								ghost
-								disabled={ rowBusy === row.id }
-								title={ __( 'Never show again', 'scanvexa-seo' ) }
-								onClick={ () => act( row.id, 'dismiss', __( 'Dismissed.', 'scanvexa-seo' ) ) }
-							>
-								{ __( 'Dismiss', 'scanvexa-seo' ) }
-							</Button>
-						</>
-					) ) }
+						) : (
+							<>
+								<Button
+									ghost
+									disabled={ rowBusy === row.id }
+									title={ __( 'Hide for 90 days', 'scanvexa-seo' ) }
+									onClick={ () =>
+										act(
+											row.id,
+											'review',
+											__(
+												'Marked as reviewed. It is hidden for 90 days.',
+												'scanvexa-seo'
+											)
+										)
+									}
+								>
+									{ __( 'Mark reviewed', 'scanvexa-seo' ) }
+								</Button>
+								<Button
+									ghost
+									disabled={ rowBusy === row.id }
+									title={ __( 'Never show again', 'scanvexa-seo' ) }
+									onClick={ () =>
+										act( row.id, 'dismiss', __( 'Dismissed.', 'scanvexa-seo' ) )
+									}
+								>
+									{ __( 'Dismiss', 'scanvexa-seo' ) }
+								</Button>
+							</>
+						) ) }
 				</div>
 			),
 		},
@@ -275,7 +376,13 @@ export default function Refresh( { config } ) {
 			aria-current={ view === key ? 'true' : undefined }
 			onClick={ ( event ) => {
 				event.preventDefault();
-				navigate( { view: key === 'active' ? '' : key, level: '', type: '', s: '', paged: '' } );
+				navigate( {
+					view: key === 'active' ? '' : key,
+					level: '',
+					type: '',
+					s: '',
+					paged: '',
+				} );
 			} }
 		>
 			{ label }
@@ -296,11 +403,20 @@ export default function Refresh( { config } ) {
 				description={ __( 'Find older content that may need an update.', 'scanvexa-seo' ) }
 			>
 				<div className="scvx-decay__recalc">
-					<Button primary loading={ running } disabled={ running } onClick={ () => drive( true ) }>
+					<Button
+						primary
+						loading={ running }
+						disabled={ running }
+						onClick={ () => drive( true ) }
+					>
 						<Icon name="refresh" size={ 16 } />
-						{ running ? __( 'Recalculating…', 'scanvexa-seo' ) : __( 'Recalculate now', 'scanvexa-seo' ) }
+						{ running
+							? __( 'Recalculating…', 'scanvexa-seo' )
+							: __( 'Recalculate now', 'scanvexa-seo' ) }
 					</Button>
-					<span className="scvx-decay__status" role="status">{ status }</span>
+					<span className="scvx-decay__status" role="status">
+						{ status }
+					</span>
 					{ running && progress.total > 0 && (
 						<div
 							className="scvx-progress scvx-decay__progress"
@@ -310,7 +426,16 @@ export default function Refresh( { config } ) {
 							aria-valuenow={ Math.min( progress.seen, progress.total ) }
 							aria-label={ __( 'Recalculation progress', 'scanvexa-seo' ) }
 						>
-							<div className="scvx-progress__bar" style={ { inlineSize: `${ Math.round( ( Math.min( progress.seen, progress.total ) / progress.total ) * 100 ) }%` } } />
+							<div
+								className="scvx-progress__bar"
+								style={ {
+									inlineSize: `${ Math.round(
+										( Math.min( progress.seen, progress.total ) /
+											progress.total ) *
+											100
+									) }%`,
+								} }
+							/>
 						</div>
 					) }
 				</div>
@@ -322,10 +447,13 @@ export default function Refresh( { config } ) {
 
 			{ data && (
 				<>
-
 					<Card>
 						<div className="scvx-decay__toolbar">
-							<div className="scvx-decay__segs" role="group" aria-label={ __( 'List view', 'scanvexa-seo' ) }>
+							<div
+								className="scvx-decay__segs"
+								role="group"
+								aria-label={ __( 'List view', 'scanvexa-seo' ) }
+							>
 								{ pill( 'active', __( 'To refresh', 'scanvexa-seo' ) ) }
 								{ pill( 'hidden', __( 'Snoozed / dismissed', 'scanvexa-seo' ) ) }
 							</div>
@@ -342,21 +470,39 @@ export default function Refresh( { config } ) {
 									hideLabelFromVision
 									value={ level }
 									options={ [
-										{ value: '', label: __( 'All risk levels', 'scanvexa-seo' ) },
+										{
+											value: '',
+											label: __( 'All risk levels', 'scanvexa-seo' ),
+										},
 										{ value: 'high', label: __( 'High', 'scanvexa-seo' ) },
 										{ value: 'medium', label: __( 'Medium', 'scanvexa-seo' ) },
 										{ value: 'low', label: __( 'Low', 'scanvexa-seo' ) },
 									] }
-									onChange={ ( value ) => navigate( { level: value, paged: '' } ) }
+									onChange={ ( value ) =>
+										navigate( { level: value, paged: '' } )
+									}
 								/>
 								<SelectField
 									label={ __( 'Content type', 'scanvexa-seo' ) }
 									hideLabelFromVision
 									value={ type }
-									options={ [ { value: '', label: __( 'All types', 'scanvexa-seo' ) }, ...data.types.map( ( t ) => ( { value: t.value, label: t.label } ) ) ] }
+									options={ [
+										{ value: '', label: __( 'All types', 'scanvexa-seo' ) },
+										...data.types.map( ( t ) => ( {
+											value: t.value,
+											label: t.label,
+										} ) ),
+									] }
 									onChange={ ( value ) => navigate( { type: value, paged: '' } ) }
 								/>
-								<TextField label={ __( 'Search titles', 'scanvexa-seo' ) } hideLabelFromVision type="search" value={ q } placeholder={ __( 'Search title', 'scanvexa-seo' ) } onChange={ setQ } />
+								<TextField
+									label={ __( 'Search titles', 'scanvexa-seo' ) }
+									hideLabelFromVision
+									type="search"
+									value={ q }
+									placeholder={ __( 'Search title', 'scanvexa-seo' ) }
+									onChange={ setQ }
+								/>
 								<Button type="submit">{ __( 'Filter', 'scanvexa-seo' ) }</Button>
 							</form>
 						</div>
@@ -367,20 +513,61 @@ export default function Refresh( { config } ) {
 								<Empty
 									icon={ view === 'hidden' ? 'eye' : 'check' }
 									title={ emptyTitle }
-									action={ ! data.generated ? <Button primary disabled={ running } onClick={ () => drive( true ) }>{ __( 'Recalculate now', 'scanvexa-seo' ) }</Button> : undefined }
+									action={
+										! data.generated ? (
+											<Button
+												primary
+												disabled={ running }
+												onClick={ () => drive( true ) }
+											>
+												{ __( 'Recalculate now', 'scanvexa-seo' ) }
+											</Button>
+										) : undefined
+									}
 								>
-									{ __( 'Pages that look stale or are losing search traffic will appear here after the next check.', 'scanvexa-seo' ) }
+									{ __(
+										'Pages that look stale or are losing search traffic will appear here after the next check.',
+										'scanvexa-seo'
+									) }
 								</Empty>
 							}
 						/>
-						<Pagination page={ page } total={ data.total } perPage={ data.per_page } onChange={ ( p ) => navigate( { paged: p } ) } />
+						<Pagination
+							page={ page }
+							total={ data.total }
+							perPage={ data.per_page }
+							onChange={ ( p ) => navigate( { paged: p } ) }
+						/>
 					</Card>
 					<Disclosure title={ __( 'Refresh summary', 'scanvexa-seo' ) }>
 						<Grid>
-							<Stat icon="alert" label={ __( 'High risk', 'scanvexa-seo' ) } value={ num( data.counts.high ) } hint={ __( 'Score 60 or more', 'scanvexa-seo' ) } tone={ data.counts.high ? 'poor' : 'good' } />
-							<Stat icon="bolt" label={ __( 'Medium risk', 'scanvexa-seo' ) } value={ num( data.counts.medium ) } hint={ __( 'Score 35 to 59', 'scanvexa-seo' ) } tone={ data.counts.medium ? 'ok' : 'good' } />
-							<Stat icon="trend" label={ __( 'Declining in search', 'scanvexa-seo' ) } value={ num( data.declining ) } hint={ __( 'Clicks or impressions are down', 'scanvexa-seo' ) } tone={ data.declining ? 'poor' : undefined } />
-							<Stat icon="eye" label={ __( 'Snoozed or dismissed', 'scanvexa-seo' ) } value={ num( data.hidden ) } hint={ __( 'Hidden from the main list', 'scanvexa-seo' ) } />
+							<Stat
+								icon="alert"
+								label={ __( 'High risk', 'scanvexa-seo' ) }
+								value={ num( data.counts.high ) }
+								hint={ __( 'Score 60 or more', 'scanvexa-seo' ) }
+								tone={ data.counts.high ? 'poor' : 'good' }
+							/>
+							<Stat
+								icon="bolt"
+								label={ __( 'Medium risk', 'scanvexa-seo' ) }
+								value={ num( data.counts.medium ) }
+								hint={ __( 'Score 35 to 59', 'scanvexa-seo' ) }
+								tone={ data.counts.medium ? 'ok' : 'good' }
+							/>
+							<Stat
+								icon="trend"
+								label={ __( 'Declining in search', 'scanvexa-seo' ) }
+								value={ num( data.declining ) }
+								hint={ __( 'Clicks or impressions are down', 'scanvexa-seo' ) }
+								tone={ data.declining ? 'poor' : undefined }
+							/>
+							<Stat
+								icon="eye"
+								label={ __( 'Snoozed or dismissed', 'scanvexa-seo' ) }
+								value={ num( data.hidden ) }
+								hint={ __( 'Hidden from the main list', 'scanvexa-seo' ) }
+							/>
 						</Grid>
 					</Disclosure>
 				</>

@@ -16,27 +16,69 @@ if ( ! class_exists( 'WP_Term' ) ) {
 	}
 }
 foreach ( array(
-	'esc_attr__'             => function ( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES ); },
-	'is_front_page'          => function () { return ! empty( $GLOBALS['scvx_bc']['front'] ); },
-	'is_singular'            => function () { return isset( $GLOBALS['scvx_bc']['post'] ); },
-	'is_category'            => function () { return false; },
-	'is_tag'                 => function () { return false; },
-	'is_tax'                 => function () { return false; },
-	'is_post_type_archive'   => function () { return false; },
-	'is_search'              => function () { return false; },
-	'is_404'                 => function () { return false; },
-	'get_queried_object'     => function () { return $GLOBALS['scvx_bc']['post'] ?? null; },
-	'get_the_category'       => function ( $id ) { return $GLOBALS['scvx_bc']['terms']['category'] ?? array(); },
-	'get_category_link'      => function ( $t ) { return 'http://example.test/category/' . $t->term_id . '/'; },
-	'get_the_terms'          => function ( $id, $tax ) { return $GLOBALS['scvx_bc']['terms'][ $tax ] ?? false; },
-	'get_term_link'          => function ( $t ) { return 'http://example.test/term/' . $t->term_id . '/'; },
-	'get_post_type_archive_link' => function ( $pt ) { return in_array( $pt, $GLOBALS['scvx_bc']['archives'] ?? array(), true ) ? 'http://example.test/' . $pt . '/' : false; },
-	'taxonomy_exists'        => function ( $t ) { return isset( $GLOBALS['scvx_bc']['taxonomies'][ $t ] ); },
-	'object_in_taxonomy'     => function ( $pt, $t ) { return in_array( $pt, $GLOBALS['scvx_bc']['taxonomies'][ $t ] ?? array(), true ); },
-	'post_type_exists'       => function ( $pt ) { return in_array( $pt, array( 'post', 'page', 'book' ), true ); },
-	'get_post_ancestors'     => function () { return array(); },
-	'absint'                 => function ( $v ) { return abs( (int) $v ); },
-	'shortcode_atts'         => function ( $pairs, $atts, $tag = '' ) { return array_merge( $pairs, array_intersect_key( (array) $atts, $pairs ) ); },
+	'esc_attr__'             => function ( $t ) {
+		return htmlspecialchars( (string) $t, ENT_QUOTES );
+	},
+	'is_front_page'          => function () {
+		return ! empty( $GLOBALS['scvx_bc']['front'] );
+	},
+	'is_singular'            => function () {
+		return isset( $GLOBALS['scvx_bc']['post'] );
+	},
+	'is_category'            => function () {
+		return false;
+	},
+	'is_tag'                 => function () {
+		return false;
+	},
+	'is_tax'                 => function () {
+		return false;
+	},
+	'is_post_type_archive'   => function () {
+		return false;
+	},
+	'is_search'              => function () {
+		return false;
+	},
+	'is_404'                 => function () {
+		return false;
+	},
+	'get_queried_object'     => function () {
+		return $GLOBALS['scvx_bc']['post'] ?? null;
+	},
+	'get_the_category'       => function ( $id ) {
+		return $GLOBALS['scvx_bc']['terms']['category'] ?? array();
+	},
+	'get_category_link'      => function ( $t ) {
+		return 'http://example.test/category/' . $t->term_id . '/';
+	},
+	'get_the_terms'          => function ( $id, $tax ) {
+		return $GLOBALS['scvx_bc']['terms'][ $tax ] ?? false;
+	},
+	'get_term_link'          => function ( $t ) {
+		return 'http://example.test/term/' . $t->term_id . '/';
+	},
+	'get_post_type_archive_link' => function ( $pt ) {
+		return in_array( $pt, $GLOBALS['scvx_bc']['archives'] ?? array(), true ) ? 'http://example.test/' . $pt . '/' : false;
+	},
+	'taxonomy_exists'        => function ( $t ) {
+		return isset( $GLOBALS['scvx_bc']['taxonomies'][ $t ] );
+	},
+	'object_in_taxonomy'     => function ( $pt, $t ) {
+		return in_array( $pt, $GLOBALS['scvx_bc']['taxonomies'][ $t ] ?? array(), true );
+	},
+	'post_type_exists'       => function ( $pt ) {
+		return in_array( $pt, array( 'post', 'page', 'book' ), true );
+	},
+	'get_post_ancestors'     => function () {
+		return array();
+	},
+	'absint'                 => function ( $v ) {
+		return abs( (int) $v );
+	},
+	'shortcode_atts'         => function ( $pairs, $atts, $tag = '' ) {
+		return array_merge( $pairs, array_intersect_key( (array) $atts, $pairs ) );
+	},
 ) as $name => $fn ) {
 	if ( ! function_exists( $name ) ) {
 		eval( 'function ' . $name . '(...$a) { return ( $GLOBALS["scvx_bc_fn"]["' . $name . '"] )( ...$a ); }' );

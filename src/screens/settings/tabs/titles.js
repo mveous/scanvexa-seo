@@ -33,7 +33,9 @@ export function fill( template, sep, overrides = {} ) {
 		...overrides,
 	};
 	return template
-		.replace( /%([a-z_]+)%/gi, ( all, name ) => ( name.toLowerCase() in sample ? sample[ name.toLowerCase() ] : name.replace( /_/g, ' ' ) ) )
+		.replace( /%([a-z_]+)%/gi, ( all, name ) =>
+			name.toLowerCase() in sample ? sample[ name.toLowerCase() ] : name.replace( /_/g, ' ' )
+		)
 		.replace( /\s+/g, ' ' )
 		.trim();
 }
@@ -46,10 +48,19 @@ export function TemplateInput( { label, value, onChange, placeholder, multiline,
 	return (
 		<div className="scvx-st-field scvx-st-field--wide">
 			<div className="scvx-st-field__top">
-				<label className="scvx-st-field__label" htmlFor={ id }>{ label }</label>
+				<label className="scvx-st-field__label" htmlFor={ id }>
+					{ label }
+				</label>
 				{ max > 0 && value.length > 0 && (
 					<span className={ `scvx-st-tag ${ over ? 'scvx-st-tag--warn' : '' }` }>
-						{ sprintf( /* translators: 1: characters in the template, 2: recommended maximum */ __( '%1$d / %2$d', 'scanvexa-seo' ), value.length, max ) }
+						{ sprintf(
+							/* translators: 1: characters in the template, 2: recommended maximum */ __(
+								'%1$d / %2$d',
+								'scanvexa-seo'
+							),
+							value.length,
+							max
+						) }
 					</span>
 				) }
 			</div>
@@ -75,18 +86,50 @@ export function Serp( { title, description, sep } ) {
 		<div className="scvx-st-serp" aria-label={ __( 'Search result preview', 'scanvexa-seo' ) }>
 			<p className="scvx-st-serp__url">{ `${ window.location.hostname } › …` }</p>
 			<p className="scvx-st-serp__title">{ fill( title || DEFAULT_TITLE, sep ) }</p>
-			<p className="scvx-st-serp__desc">{ description ? fill( description, sep ) : __( 'No description template: the post excerpt or an automatic summary is used.', 'scanvexa-seo' ) }</p>
+			<p className="scvx-st-serp__desc">
+				{ description
+					? fill( description, sep )
+					: __(
+							'No description template: the post excerpt or an automatic summary is used.',
+							'scanvexa-seo'
+					  ) }
+			</p>
 		</div>
 	);
 }
 
-function TemplatePair( { label, icon, title, description, placeholder, onChange, active, sep, defaultOpen = false, children } ) {
+function TemplatePair( {
+	label,
+	icon,
+	title,
+	description,
+	placeholder,
+	onChange,
+	active,
+	sep,
+	defaultOpen = false,
+	children,
+} ) {
 	return (
 		<SettingsCard collapsible defaultOpen={ defaultOpen } icon={ icon } title={ label }>
 			<Serp title={ title || placeholder || '' } description={ description } sep={ sep } />
 			<FieldGrid cols={ 1 }>
-				<TemplateInput label={ __( 'Title template', 'scanvexa-seo' ) } value={ title } placeholder={ placeholder } max={ 0 } onChange={ ( value ) => onChange( 'title', value ) } active={ active } />
-				<TemplateInput label={ __( 'Description template', 'scanvexa-seo' ) } value={ description } multiline max={ DESC_MAX } onChange={ ( value ) => onChange( 'description', value ) } active={ active } />
+				<TemplateInput
+					label={ __( 'Title template', 'scanvexa-seo' ) }
+					value={ title }
+					placeholder={ placeholder }
+					max={ 0 }
+					onChange={ ( value ) => onChange( 'title', value ) }
+					active={ active }
+				/>
+				<TemplateInput
+					label={ __( 'Description template', 'scanvexa-seo' ) }
+					value={ description }
+					multiline
+					max={ DESC_MAX }
+					onChange={ ( value ) => onChange( 'description', value ) }
+					active={ active }
+				/>
 			</FieldGrid>
 			{ children }
 		</SettingsCard>
@@ -113,7 +156,10 @@ export default function TitlesTab() {
 
 	const setNested = ( group, name, field, value ) => {
 		const map = asMap( v[ group ] );
-		s.setValue( group, { ...map, [ name ]: { title: '', description: '', ...map[ name ], [ field ]: value } } );
+		s.setValue( group, {
+			...map,
+			[ name ]: { title: '', description: '', ...map[ name ], [ field ]: value },
+		} );
 	};
 	const toggleIn = ( key, name, on ) => {
 		const list = ( v[ key ] || [] ).filter( ( item ) => item !== name );
@@ -160,9 +206,15 @@ export default function TitlesTab() {
 						className="scvx-st-vars"
 						icon="code"
 						title={ __( 'Template variables', 'scanvexa-seo' ) }
-						description={ __( 'Select a field below, then click a variable to insert it. Leave a template empty to keep the current behavior. A title or description set on an individual post always wins.', 'scanvexa-seo' ) }
+						description={ __(
+							'Select a field below, then click a variable to insert it. Leave a template empty to keep the current behavior. A title or description set on an individual post always wins.',
+							'scanvexa-seo'
+						) }
 					>
-						<ul className="scvx-st-varlist" aria-label={ __( 'Template variables', 'scanvexa-seo' ) }>
+						<ul
+							className="scvx-st-varlist"
+							aria-label={ __( 'Template variables', 'scanvexa-seo' ) }
+						>
 							{ variables.map( ( variable ) => (
 								<li key={ variable.name }>
 									<button
@@ -173,15 +225,27 @@ export default function TitlesTab() {
 										onClick={ () => insert( variable.name ) }
 									>
 										{ `%${ variable.name }%` }
-										<span className="screen-reader-text"> { variable.description }</span>
+										<span className="screen-reader-text">
+											{ ' ' }
+											{ variable.description }
+										</span>
 									</button>
 								</li>
 							) ) }
 						</ul>
-						{ noTarget && <Hint tone="warn">{ __( 'Click into a title or description field first, then choose a variable.', 'scanvexa-seo' ) }</Hint> }
+						{ noTarget && (
+							<Hint tone="warn">
+								{ __(
+									'Click into a title or description field first, then choose a variable.',
+									'scanvexa-seo'
+								) }
+							</Hint>
+						) }
 					</SettingsCard>
 
-					<p className="scvx-st-section-label">{ __( 'Content types', 'scanvexa-seo' ) }</p>
+					<p className="scvx-st-section-label">
+						{ __( 'Content types', 'scanvexa-seo' ) }
+					</p>
 					{ postTypes.map( ( type, index ) => {
 						const t = asMap( v.post_types )[ type.name ] || {};
 						return (
@@ -195,19 +259,33 @@ export default function TitlesTab() {
 								placeholder={ DEFAULT_TITLE }
 								sep={ sep }
 								active={ active }
-								onChange={ ( field, value ) => setNested( 'post_types', type.name, field, value ) }
+								onChange={ ( field, value ) =>
+									setNested( 'post_types', type.name, field, value )
+								}
 							>
 								<ToggleRow
-									label={ sprintf( /* translators: %s: post type name */ __( 'Noindex all %s', 'scanvexa-seo' ), type.label ) }
+									label={ sprintf(
+										/* translators: %s: post type name */ __(
+											'Noindex all %s',
+											'scanvexa-seo'
+										),
+										type.label
+									) }
 									help={ __( 'Also left out of the sitemap.', 'scanvexa-seo' ) }
 									checked={ ( v.noindex_post_types || [] ).includes( type.name ) }
-									onChange={ ( on ) => toggleIn( 'noindex_post_types', type.name, on ) }
+									onChange={ ( on ) =>
+										toggleIn( 'noindex_post_types', type.name, on )
+									}
 								/>
 							</TemplatePair>
 						);
 					} ) }
 
-					{ taxonomies.length > 0 && <p className="scvx-st-section-label">{ __( 'Taxonomies', 'scanvexa-seo' ) }</p> }
+					{ taxonomies.length > 0 && (
+						<p className="scvx-st-section-label">
+							{ __( 'Taxonomies', 'scanvexa-seo' ) }
+						</p>
+					) }
 					{ taxonomies.map( ( tax ) => {
 						const t = asMap( v.taxonomies )[ tax.name ] || {};
 						return (
@@ -219,12 +297,22 @@ export default function TitlesTab() {
 								description={ t.description || '' }
 								sep={ sep }
 								active={ active }
-								onChange={ ( field, value ) => setNested( 'taxonomies', tax.name, field, value ) }
+								onChange={ ( field, value ) =>
+									setNested( 'taxonomies', tax.name, field, value )
+								}
 							>
 								<ToggleRow
-									label={ sprintf( /* translators: %s: taxonomy name */ __( 'Noindex %s archives', 'scanvexa-seo' ), tax.label ) }
+									label={ sprintf(
+										/* translators: %s: taxonomy name */ __(
+											'Noindex %s archives',
+											'scanvexa-seo'
+										),
+										tax.label
+									) }
 									checked={ ( v.noindex_taxonomies || [] ).includes( tax.name ) }
-									onChange={ ( on ) => toggleIn( 'noindex_taxonomies', tax.name, on ) }
+									onChange={ ( on ) =>
+										toggleIn( 'noindex_taxonomies', tax.name, on )
+									}
 								/>
 							</TemplatePair>
 						);
@@ -232,14 +320,49 @@ export default function TitlesTab() {
 
 					<p className="scvx-st-section-label">{ __( 'Other pages', 'scanvexa-seo' ) }</p>
 					{ others.map( ( [ kind, label, icon ] ) => (
-						<TemplatePair key={ kind } icon={ icon } label={ label } sep={ sep } active={ active } { ...flat( kind ) } />
+						<TemplatePair
+							key={ kind }
+							icon={ icon }
+							label={ label }
+							sep={ sep }
+							active={ active }
+							{ ...flat( kind ) }
+						/>
 					) ) }
 
-					<p className="scvx-st-section-label">{ __( 'Archive clean-up', 'scanvexa-seo' ) }</p>
-					<SettingsCard icon="redirect" title={ __( 'Redirect thin archives', 'scanvexa-seo' ) } description={ __( 'Permanent (301) redirects for pages most sites do not need.', 'scanvexa-seo' ) }>
-						<ToggleRow label={ __( 'Redirect date archives to the home page', 'scanvexa-seo' ) } { ...s.bindToggle( 'disable_date_archives' ) } />
-						<ToggleRow label={ __( 'Redirect author archives to the home page', 'scanvexa-seo' ) } help={ __( 'Useful on single-author sites.', 'scanvexa-seo' ) } { ...s.bindToggle( 'disable_author_archives' ) } />
-						<ToggleRow label={ __( 'Redirect attachment pages to their parent post', 'scanvexa-seo' ) } { ...s.bindToggle( 'redirect_attachments' ) } />
+					<p className="scvx-st-section-label">
+						{ __( 'Archive clean-up', 'scanvexa-seo' ) }
+					</p>
+					<SettingsCard
+						icon="redirect"
+						title={ __( 'Redirect thin archives', 'scanvexa-seo' ) }
+						description={ __(
+							'Permanent (301) redirects for pages most sites do not need.',
+							'scanvexa-seo'
+						) }
+					>
+						<ToggleRow
+							label={ __(
+								'Redirect date archives to the home page',
+								'scanvexa-seo'
+							) }
+							{ ...s.bindToggle( 'disable_date_archives' ) }
+						/>
+						<ToggleRow
+							label={ __(
+								'Redirect author archives to the home page',
+								'scanvexa-seo'
+							) }
+							help={ __( 'Useful on single-author sites.', 'scanvexa-seo' ) }
+							{ ...s.bindToggle( 'disable_author_archives' ) }
+						/>
+						<ToggleRow
+							label={ __(
+								'Redirect attachment pages to their parent post',
+								'scanvexa-seo'
+							) }
+							{ ...s.bindToggle( 'redirect_attachments' ) }
+						/>
 					</SettingsCard>
 				</>
 			) }

@@ -25,22 +25,42 @@ export default function SiteConnections() {
 			<Panel
 				lead
 				title={ __( 'Site connections', 'scanvexa-seo' ) }
-				description={ __( 'Paste the verification code, or the whole <meta> tag, that each service gives you. Scanvexa adds it to your home page only.', 'scanvexa-seo' ) }
+				description={ __(
+					'Paste the verification code, or the whole <meta> tag, that each service gives you. Scanvexa adds it to your home page only.',
+					'scanvexa-seo'
+				) }
 			>
 				<Grid>
 					{ MAIN.map( ( [ key, label ] ) => (
 						<Tile key={ key } className="scvx-gp-verify">
-							<span className="scvx-gp-verify__tag">{ __( 'Recommended', 'scanvexa-seo' ) }</span>
-							<TextField label={ label } placeholder={ placeholder } { ...s.bind( key ) } />
+							<span className="scvx-gp-verify__tag">
+								{ __( 'Recommended', 'scanvexa-seo' ) }
+							</span>
+							<TextField
+								label={ label }
+								placeholder={ placeholder }
+								{ ...s.bind( key ) }
+							/>
 						</Tile>
 					) ) }
 				</Grid>
 			</Panel>
 
-			<Panel title={ __( 'Other webmaster & social verifications', 'scanvexa-seo' ) } description={ __( 'Optional codes for other search engines and tools.', 'scanvexa-seo' ) }>
+			<Panel
+				title={ __( 'Other webmaster & social verifications', 'scanvexa-seo' ) }
+				description={ __(
+					'Optional codes for other search engines and tools.',
+					'scanvexa-seo'
+				) }
+			>
 				<Grid>
 					{ OTHER.map( ( [ key, label ] ) => (
-						<TextField key={ key } label={ label } placeholder={ placeholder } { ...s.bind( key ) } />
+						<TextField
+							key={ key }
+							label={ label }
+							placeholder={ placeholder }
+							{ ...s.bind( key ) }
+						/>
 					) ) }
 				</Grid>
 			</Panel>

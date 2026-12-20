@@ -20,11 +20,21 @@ if ( ! class_exists( 'WP_Error' ) ) {
 require_once SCVX_DIR . 'docs/google-auth-broker/scanvexa-google-broker.php';
 
 foreach ( array(
-	'wp_remote_retrieve_response_code' => function ( $r ) { return $r['response']['code'] ?? 0; },
-	'wp_remote_retrieve_body'          => function ( $r ) { return $r['body'] ?? ''; },
-	'add_query_arg'                    => function ( $args, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args ); },
-	'wp_nonce_url'                     => function ( $url, $action ) { return $url . '&_wpnonce=nonce123'; },
-	'admin_url'                        => function ( $p = '' ) { return 'http://example.test/wp-admin/' . $p; },
+	'wp_remote_retrieve_response_code' => function ( $r ) {
+		return $r['response']['code'] ?? 0;
+	},
+	'wp_remote_retrieve_body'          => function ( $r ) {
+		return $r['body'] ?? '';
+	},
+	'add_query_arg'                    => function ( $args, $url = '' ) {
+		return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args );
+	},
+	'wp_nonce_url'                     => function ( $url, $action ) {
+		return $url . '&_wpnonce=nonce123';
+	},
+	'admin_url'                        => function ( $p = '' ) {
+		return 'http://example.test/wp-admin/' . $p;
+	},
 ) as $name => $fn ) {
 	if ( ! function_exists( $name ) ) {
 		eval( 'function ' . $name . '(...$a) { return ( $GLOBALS["scvx_gb_fn"]["' . $name . '"] )( ...$a ); }' );

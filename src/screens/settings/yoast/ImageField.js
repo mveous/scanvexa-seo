@@ -9,7 +9,11 @@ export default function ImageField( { label, value, onChange, help } ) {
 	const canPick = !! ( window.wp && window.wp.media );
 
 	const pick = () => {
-		const frame = window.wp.media( { title: label, multiple: false, library: { type: 'image' } } );
+		const frame = window.wp.media( {
+			title: label,
+			multiple: false,
+			library: { type: 'image' },
+		} );
 		frame.on( 'select', () => {
 			const file = frame.state().get( 'selection' ).first().toJSON();
 			setBroken( false );
@@ -20,11 +24,38 @@ export default function ImageField( { label, value, onChange, help } ) {
 
 	return (
 		<div className="scvx-yo-image">
-			<TextField type="url" label={ label } placeholder="https://" value={ value || '' } help={ help } onChange={ ( v ) => { setBroken( false ); onChange( v ); } } />
-			{ value && /^https?:\/\//i.test( value ) && ! broken && <img className="scvx-st-thumb" src={ value } alt="" onError={ () => setBroken( true ) } /> }
+			<TextField
+				type="url"
+				label={ label }
+				placeholder="https://"
+				value={ value || '' }
+				help={ help }
+				onChange={ ( v ) => {
+					setBroken( false );
+					onChange( v );
+				} }
+			/>
+			{ value && /^https?:\/\//i.test( value ) && ! broken && (
+				<img
+					className="scvx-st-thumb"
+					src={ value }
+					alt=""
+					onError={ () => setBroken( true ) }
+				/>
+			) }
 			<div className="scvx-yo-image__actions">
-				{ canPick && <Button onClick={ pick }>{ value ? __( 'Replace image', 'scanvexa-seo' ) : __( 'Select image', 'scanvexa-seo' ) }</Button> }
-				{ value && <Button ghost onClick={ () => onChange( '' ) }>{ __( 'Remove image', 'scanvexa-seo' ) }</Button> }
+				{ canPick && (
+					<Button onClick={ pick }>
+						{ value
+							? __( 'Replace image', 'scanvexa-seo' )
+							: __( 'Select image', 'scanvexa-seo' ) }
+					</Button>
+				) }
+				{ value && (
+					<Button ghost onClick={ () => onChange( '' ) }>
+						{ __( 'Remove image', 'scanvexa-seo' ) }
+					</Button>
+				) }
 			</div>
 		</div>
 	);

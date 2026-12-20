@@ -52,9 +52,12 @@ export function useSection( section, seed ) {
 	const [ tick, setTick ] = useState( 0 );
 	const alive = useRef( true );
 
-	useEffect( () => () => {
-		alive.current = false;
-	}, [] );
+	useEffect(
+		() => () => {
+			alive.current = false;
+		},
+		[]
+	);
 
 	useEffect( () => {
 		let current = true;
@@ -104,8 +107,14 @@ export function useSection( section, seed ) {
 		return () => window.removeEventListener( 'beforeunload', warn );
 	}, [ dirty ] );
 
-	const setValues = useCallback( ( patch ) => setValuesState( ( prev ) => ( { ...( prev || {} ), ...patch } ) ), [] );
-	const setValue = useCallback( ( key, value ) => setValues( { [ key ]: value } ), [ setValues ] );
+	const setValues = useCallback(
+		( patch ) => setValuesState( ( prev ) => ( { ...( prev || {} ), ...patch } ) ),
+		[]
+	);
+	const setValue = useCallback(
+		( key, value ) => setValues( { [ key ]: value } ),
+		[ setValues ]
+	);
 
 	const save = useCallback( async () => {
 		setSaving( true );
@@ -131,10 +140,29 @@ export function useSection( section, seed ) {
 	const reset = useCallback( () => setValuesState( saved ), [ saved ] );
 	const reload = useCallback( () => setTick( ( n ) => n + 1 ), [] );
 
-	const bind = useCallback( ( key ) => ( { value: values?.[ key ] ?? '', onChange: ( v ) => setValue( key, v ) } ), [ values, setValue ] );
-	const bindToggle = useCallback( ( key ) => ( { checked: !! values?.[ key ], onChange: ( v ) => setValue( key, !! v ) } ), [ values, setValue ] );
+	const bind = useCallback(
+		( key ) => ( { value: values?.[ key ] ?? '', onChange: ( v ) => setValue( key, v ) } ),
+		[ values, setValue ]
+	);
+	const bindToggle = useCallback(
+		( key ) => ( { checked: !! values?.[ key ], onChange: ( v ) => setValue( key, !! v ) } ),
+		[ values, setValue ]
+	);
 
-	return { values, setValue, setValues, bind, bindToggle, save, saving, loading, error, dirty, reset, reload };
+	return {
+		values,
+		setValue,
+		setValues,
+		bind,
+		bindToggle,
+		save,
+		saving,
+		loading,
+		error,
+		dirty,
+		reset,
+		reload,
+	};
 }
 
 /**
@@ -154,6 +182,7 @@ export function prefetchBatch( names ) {
 	}
 }
 
+/** Load the sections used by one tab together. Save only sections with changes. */
 export function useMulti( names ) {
 	const [ batch, setBatch ] = useState( null ); // null: loading, false: failed (fall back to one request each)
 	const [ tick, setTick ] = useState( 0 );
@@ -173,7 +202,9 @@ export function useMulti( names ) {
 	}, [ key, tick ] );
 
 	// eslint-disable-next-line react-hooks/rules-of-hooks
-	const states = names.map( ( name ) => useSection( name, batch === false ? undefined : batch ? batch[ name ] : null ) );
+	const states = names.map( ( name ) =>
+		useSection( name, batch === false ? undefined : batch ? batch[ name ] : null )
+	);
 	const loaded = states.every( ( st ) => st.values );
 	const dirty = states.some( ( st ) => st.dirty );
 	const saving = states.some( ( st ) => st.saving );
@@ -228,7 +259,12 @@ export function SettingsForm( { state, onSubmit, onReset, dirty, saving, saveLab
 			} }
 		>
 			<div className="scvx-st-stack">{ children }</div>
-			<SaveBar dirty={ isDirty } saving={ isSaving } onReset={ discard } saveLabel={ saveLabel } />
+			<SaveBar
+				dirty={ isDirty }
+				saving={ isSaving }
+				onReset={ discard }
+				saveLabel={ saveLabel }
+			/>
 		</form>
 	);
 }

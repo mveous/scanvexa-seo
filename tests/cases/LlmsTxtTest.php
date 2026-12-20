@@ -23,16 +23,24 @@ if ( ! class_exists( 'WP_Query' ) ) {
 	}
 }
 if ( ! function_exists( 'absint' ) ) {
-	function absint( $v ) { return abs( (int) $v ); }
+	function absint( $v ) {
+		return abs( (int) $v );
+	}
 }
 if ( ! function_exists( 'get_post_type_object' ) ) {
-	function get_post_type_object( $t ) { return (object) array( 'labels' => (object) array( 'name' => ucfirst( $t ) . 's' ) ); }
+	function get_post_type_object( $t ) {
+		return (object) array( 'labels' => (object) array( 'name' => ucfirst( $t ) . 's' ) );
+	}
 }
 if ( ! function_exists( 'strip_shortcodes' ) ) {
-	function strip_shortcodes( $c ) { return preg_replace( '/\[[a-z_]+[^\]]*\]/', '', (string) $c ); }
+	function strip_shortcodes( $c ) {
+		return preg_replace( '/\[[a-z_]+[^\]]*\]/', '', (string) $c );
+	}
 }
 if ( ! function_exists( 'add_rewrite_rule' ) ) {
-	function add_rewrite_rule( $regex, $query, $after = 'bottom' ) { $GLOBALS['scvx_rewrites'][ $regex ] = $query; }
+	function add_rewrite_rule( $regex, $query, $after = 'bottom' ) {
+		$GLOBALS['scvx_rewrites'][ $regex ] = $query;
+	}
 }
 
 function scvx_llms_reset( array $llms = array(), array $post_types = array( 'post', 'page', 'book', 'attachment' ) ): LlmsTxtGenerator {

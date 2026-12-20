@@ -239,6 +239,7 @@ final class SchemaGenerator implements Registrable {
 
 		$graph = array( $organization, $website, $webpage );
 
+		// Quick Edit saves a per-post choice. Empty or unknown values inherit the post type setting.
 		$override       = (string) $this->repository->get( $post_id, 'schema_type' );
 		$article_choice = self::ARTICLE_TYPES[ $override ] ?? (string) ( $settings['features']['article_types'][ $post->post_type ] ?? '' );
 		if ( 'None' !== $article_choice && ( 'post' === $post->post_type || post_type_supports( $post->post_type, 'excerpt' ) || '' !== $article_choice ) ) {

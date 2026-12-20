@@ -10,7 +10,8 @@
 
 	function Rows( { items, onChange, titleLabel, textLabel, addLabel } ) {
 		const rows = items.length ? items : [ { title: '', text: '' } ];
-		const set = ( i, key, value ) => onChange( rows.map( ( r, n ) => ( n === i ? { ...r, [ key ]: value } : r ) ) );
+		const set = ( i, key, value ) =>
+			onChange( rows.map( ( r, n ) => ( n === i ? { ...r, [ key ]: value } : r ) ) );
 		const move = ( i, by ) => {
 			const next = [ ...rows ];
 			[ next[ i ], next[ i + by ] ] = [ next[ i + by ], next[ i ] ];
@@ -22,15 +23,60 @@
 			rows.map( ( row, i ) =>
 				el(
 					'div',
-					{ key: i, style: { borderBottom: '1px solid #dcdcde', paddingBottom: 12, marginBottom: 12 } },
-					el( TextControl, { label: sprintf( titleLabel, i + 1 ), value: row.title || '', onChange: ( v ) => set( i, 'title', v ) } ),
-					el( RichText, { tagName: 'div', multiline: false, value: row.text || '', placeholder: textLabel, 'aria-label': textLabel, onChange: ( v ) => set( i, 'text', v ) } ),
-					el( Button, { variant: 'tertiary', disabled: i === 0, onClick: () => move( i, -1 ) }, __( 'Move up', D ) ),
-					el( Button, { variant: 'tertiary', disabled: i === rows.length - 1, onClick: () => move( i, 1 ) }, __( 'Move down', D ) ),
-					el( Button, { variant: 'tertiary', isDestructive: true, onClick: () => onChange( rows.filter( ( r, n ) => n !== i ) ) }, __( 'Remove', D ) )
+					{
+						key: i,
+						style: {
+							borderBottom: '1px solid #dcdcde',
+							paddingBottom: 12,
+							marginBottom: 12,
+						},
+					},
+					el( TextControl, {
+						label: sprintf( titleLabel, i + 1 ),
+						value: row.title || '',
+						onChange: ( v ) => set( i, 'title', v ),
+					} ),
+					el( RichText, {
+						tagName: 'div',
+						multiline: false,
+						value: row.text || '',
+						placeholder: textLabel,
+						'aria-label': textLabel,
+						onChange: ( v ) => set( i, 'text', v ),
+					} ),
+					el(
+						Button,
+						{ variant: 'tertiary', disabled: i === 0, onClick: () => move( i, -1 ) },
+						__( 'Move up', D )
+					),
+					el(
+						Button,
+						{
+							variant: 'tertiary',
+							disabled: i === rows.length - 1,
+							onClick: () => move( i, 1 ),
+						},
+						__( 'Move down', D )
+					),
+					el(
+						Button,
+						{
+							variant: 'tertiary',
+							isDestructive: true,
+							onClick: () => onChange( rows.filter( ( r, n ) => n !== i ) ),
+						},
+						__( 'Remove', D )
+					)
 				)
 			),
-			el( Button, { variant: 'secondary', onClick: () => onChange( [ ...rows, { title: '', text: '' } ] ) }, addLabel )
+			el(
+				Button,
+				{
+					variant: 'secondary',
+					onClick: () => onChange( [ ...rows, { title: '', text: '' } ] ),
+				},
+				addLabel
+			)
 		);
 	}
 
@@ -63,13 +109,21 @@
 		description: __( 'Numbered steps with How-to structured data.', D ),
 		category: 'widgets',
 		icon: 'editor-ol',
-		attributes: { name: { type: 'string', default: '' }, items: { type: 'array', default: [] } },
+		attributes: {
+			name: { type: 'string', default: '' },
+			items: { type: 'array', default: [] },
+		},
 		edit: ( { attributes, setAttributes } ) =>
 			el(
 				'div',
 				useBlockProps(),
 				el( 'strong', null, __( 'How-to', D ) ),
-				el( TextControl, { label: __( 'Title of the how-to', D ), help: __( 'Empty uses the post title.', D ), value: attributes.name, onChange: ( name ) => setAttributes( { name } ) } ),
+				el( TextControl, {
+					label: __( 'Title of the how-to', D ),
+					help: __( 'Empty uses the post title.', D ),
+					value: attributes.name,
+					onChange: ( name ) => setAttributes( { name } ),
+				} ),
 				el( Rows, {
 					items: attributes.items,
 					onChange: ( items ) => setAttributes( { items } ),

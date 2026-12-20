@@ -6,6 +6,7 @@
 		return;
 	}
 
+	// WordPress clones the Quick Edit template before Scanvexa fills its fields.
 	const edit = editor.edit;
 	editor.edit = function ( item ) {
 		const postId = typeof item === 'object' ? this.getId( item ) : item;
@@ -21,6 +22,7 @@
 			field.value = values[ field.dataset.scvxField ];
 		}
 
+		// Custom JSON-LD takes precedence over the article type selector.
 		const schema = seo.querySelector( '[data-scvx-field="schema_type"]' );
 		if ( values.custom_schema ) {
 			schema.querySelector( 'option[value="custom"]' ).hidden = false;
@@ -31,6 +33,7 @@
 			schema.value = '';
 		}
 
+		// Keep Enter available for newlines in the description. WordPress normally submits on Enter.
 		seo.querySelector( 'textarea' ).addEventListener( 'keydown', ( event ) => {
 			if ( event.key === 'Enter' ) {
 				event.stopPropagation();

@@ -27,7 +27,12 @@ export default function useReturnStatus() {
 		if ( status === 'error' ) {
 			toast.error( text || __( 'Something went wrong.', 'scanvexa-seo' ) );
 		} else {
-			toast.success( text || ( status === 'connected' ? __( 'Google connected.', 'scanvexa-seo' ) : __( 'Google disconnected.', 'scanvexa-seo' ) ) );
+			toast.success(
+				text ||
+					( status === 'connected'
+						? __( 'Google connected.', 'scanvexa-seo' )
+						: __( 'Google disconnected.', 'scanvexa-seo' ) )
+			);
 		}
 		navigate( { status: null, message: null }, { replace: true } );
 		// eslint-disable-next-line react-hooks/exhaustive-deps
