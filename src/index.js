@@ -7,7 +7,7 @@ import { createRoot } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';
 
 import App from './app/App';
-import { registerScreen } from './app/registry';
+import { registerScreen, registerSettingsTab } from './app/registry';
 import { adminUrl, navigate, useParams } from './app/router';
 import { api, useAction, useFetch } from './api';
 import { Icon } from './components/icons';
@@ -25,6 +25,7 @@ apiFetch.use( apiFetch.createRootURLMiddleware( config.restRoot ) );
 window.scvxAdmin = {
 	...ui,
 	registerScreen,
+	registerSettingsTab,
 	adminUrl,
 	navigate,
 	useParams,

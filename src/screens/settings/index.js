@@ -13,12 +13,22 @@ import { useToast } from '../../components/toasts';
 import { CloseIcon, SearchIcon } from '../../components/icons';
 import { Loading, Notice } from '../../components/ui';
 import { useFetch } from '../../api';
-import { prefetchBatch } from './useSection';
+import { hasSettingsTab, loadSettingsTab } from '../../app/registry';
+import * as tabkit from './tabkit';
+import { SettingsForm, prefetchBatch } from './useSection';
 import './style.css';
 import './yoast.css';
 
+/* Building blocks for add-on tabs, there by the time such a tab renders. */
+window.scvxAdmin.settings = { ...tabkit, SettingsForm };
+
+/* Our own tabs are lazy chunks; add-on tabs are registered by the add-on's script. */
 const importTab = ( key ) =>
-	import( /* webpackChunkName: "settings-tab-[request]" */ `./tabs/${ key }` );
+	hasSettingsTab( key )
+		? loadSettingsTab( key )
+		: import( /* webpackChunkName: "settings-tab-[request]" */ `./tabs/${ key }` ).catch( () =>
+				loadSettingsTab( key )
+		  );
 /* Sections each multi-section page reads, so its data can load alongside its code. */
 const PAGE_SECTIONS = {
 	taxonomy: [ 'titles', 'seo' ],

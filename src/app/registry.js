@@ -5,6 +5,13 @@
 const screens = {};
 const waiting = {};
 
+/** A settings tab shares the screen registry under its own prefix. */
+const tabId = ( key ) => `settings/${ key }`;
+
+export const registerSettingsTab = ( key, component ) => registerScreen( tabId( key ), component );
+export const hasSettingsTab = ( key ) => !! screens[ tabId( key ) ];
+export const loadSettingsTab = ( key ) => loadRegistered( tabId( key ) );
+
 export function registerScreen( id, component ) {
 	screens[ id ] = component;
 	if ( waiting[ id ] ) {

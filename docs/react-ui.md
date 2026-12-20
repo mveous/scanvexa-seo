@@ -11,6 +11,7 @@ Every admin screen of Scanvexa SEO is a React screen. The goals are **lightweigh
 - Screen ids come from `ReactApp::current_screen()`: `dashboard`, `issues`, `settings`, `setup`. A module can map its own page slug with the `scvx/react_screens` filter, and its PHP page callback must call `\Scvx\Admin\ReactApp::render( '<id>' )` first and fall back to its PHP view if that returns false.
 
 - **An add-on supplies its own screens** from its own script: map the page slug with `scvx/react_screens`, return the script handle from `scvx/react_screen_scripts` (the script must depend on `ReactApp::HANDLE`), and call `window.scvxAdmin.registerScreen( '<id>', Component )`. `window.scvxAdmin` also holds the helpers listed below. Scanvexa SEO Pro does this for Link Health and Bulk AI.
+- **An add-on supplies a settings tab** in two parts: the PHP filter `scvx/settings_tabs` adds the tab (and its classic PHP form), and a script that depends on `ReactApp::HANDLE`, enqueued on the settings page, calls `window.scvxAdmin.registerSettingsTab( '<tab key>', Component )`. `window.scvxAdmin.settings` holds the tab building blocks (`useModuleSection`, `SettingsForm`, `TabPage`, `Section`, ...); it is filled when the settings screen loads, so read it while rendering, not at the top of the script. Without the script the tab shows a link to the PHP form.
 
 ## Building
 
