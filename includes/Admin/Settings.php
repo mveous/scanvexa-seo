@@ -24,6 +24,33 @@ final class Settings implements Registrable {
 
 	public const OPTION = 'scvx_settings';
 
+	/**
+	 * Fields the classic (&classic=1) forms have no input for. A save that does
+	 * not send one keeps its stored value; without this, a missing field would
+	 * look like an emptied text box or an unticked checkbox.
+	 */
+	private const NOT_ON_CLASSIC_FORMS = array(
+		'seo'         => array( 'site_name', 'alt_site_name', 'site_image', 'restrict_advanced' ),
+		'social'      => array( 'mastodon_url' ),
+		'breadcrumbs' => array( 'prefix', 'archive_prefix', 'search_prefix', 'not_found_label' ),
+		'titles'      => array( 'noindex_author', 'noindex_date', 'disable_format_archives' ),
+		'output'      => array(
+			'verify_ahrefs',
+			'clean_oembed',
+			'clean_pingback',
+			'clean_powered_by',
+			'disable_feeds',
+			'disable_comment_feeds',
+			'disable_feed_global',
+			'disable_feed_author',
+			'disable_feed_post_types',
+			'disable_feed_categories',
+			'disable_feed_tags',
+			'disable_feed_custom_tax',
+			'disable_feed_search',
+		),
+	);
+
 	public function register(): void {
 		add_action( 'admin_post_scvx_save_settings', array( $this, 'handle_save_settings' ) );
 		add_action( 'admin_post_scvx_save_ai_providers', array( $this, 'handle_save_ai_providers' ) );
@@ -279,11 +306,7 @@ final class Settings implements Registrable {
 			$this->redirect_back( $return_tab, 'saved' );
 		}
 
-		$clean   = call_user_func( $sanitizers[ $tab ], $raw );
-		$all     = $this->get_all();
-		$all[ $tab ] = array_replace( $all[ $tab ] ?? array(), $clean );
-
-		update_option( self::OPTION, $all );
+		$this->save_section( $tab, $raw );
 
 		$this->redirect_back( $tab, 'saved' );
 	}
@@ -412,7 +435,7 @@ final class Settings implements Registrable {
 				continue;
 			}
 
-			$all[ $section ] = array_replace( $all[ $section ] ?? array(), call_user_func( $sanitizers[ $section ], $values ) );
+			$all[ $section ] = array_replace( $all[ $section ] ?? array(), call_user_func( $sanitizers[ $section ], $this->keep_unposted( $section, $values ) ) );
 			$imported[]      = $section;
 		}
 
@@ -590,13 +613,23 @@ final class Settings implements Registrable {
 			return null;
 		}
 
-		$clean             = call_user_func( $sanitizers[ $section ], $raw );
+		$clean             = call_user_func( $sanitizers[ $section ], $this->keep_unposted( $section, $raw ) );
 		$all               = $this->get_all();
 		$all[ $section ]   = array_replace( $all[ $section ] ?? array(), $clean );
 
 		update_option( self::OPTION, $all );
 
 		return $all[ $section ];
+	}
+
+	/**
+	 * @param array<string,mixed> $raw Unsanitised field values.
+	 * @return array<string,mixed>
+	 */
+	private function keep_unposted( string $section, array $raw ): array {
+		$keys = array_flip( self::NOT_ON_CLASSIC_FORMS[ $section ] ?? array() );
+
+		return $raw + array_intersect_key( $this->get_all()[ $section ] ?? array(), $keys );
 	}
 
 	public function handle_clear_sharing_log(): void {
@@ -660,7 +693,7 @@ final class Settings implements Registrable {
 			'site_name'           => isset( $raw['site_name'] ) ? mb_substr( sanitize_text_field( $raw['site_name'] ), 0, 100 ) : '',
 			'alt_site_name'       => isset( $raw['alt_site_name'] ) ? mb_substr( sanitize_text_field( $raw['alt_site_name'] ), 0, 100 ) : '',
 			'site_image'          => isset( $raw['site_image'] ) ? esc_url_raw( $raw['site_image'] ) : '',
-			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ?? $this->get( 'seo', 'restrict_advanced' ) ),
+			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ),
 			'noindex_paginated'   => ! empty( $raw['noindex_paginated'] ),
 			'noindex_archives'    => ! empty( $raw['noindex_archives'] ),
 			'strip_category_base' => ! empty( $raw['strip_category_base'] ),

@@ -22,15 +22,15 @@ final class TitlesTab implements View {
 	 */
 	public function __construct( private array $values ) {}
 
-	private function pair( string $name_prefix, string $label, string $title, string $description, string $placeholder_title = '' ): void {
+	private function pair( string $title_name, string $description_name, string $label, string $title, string $description, string $placeholder_title = '' ): void {
 		?>
 		<div class="scvx-field">
 			<strong><?php echo esc_html( $label ); ?></strong><br />
 			<label><?php esc_html_e( 'Title template', 'scanvexa-seo' ); ?>
-				<input type="text" class="large-text" name="<?php echo esc_attr( $name_prefix ); ?>[title]" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php echo esc_attr( $placeholder_title ); ?>" />
+				<input type="text" class="large-text" name="<?php echo esc_attr( $title_name ); ?>" value="<?php echo esc_attr( $title ); ?>" placeholder="<?php echo esc_attr( $placeholder_title ); ?>" />
 			</label><br />
 			<label><?php esc_html_e( 'Description template', 'scanvexa-seo' ); ?>
-				<input type="text" class="large-text" name="<?php echo esc_attr( $name_prefix ); ?>[description]" value="<?php echo esc_attr( $description ); ?>" />
+				<input type="text" class="large-text" name="<?php echo esc_attr( $description_name ); ?>" value="<?php echo esc_attr( $description ); ?>" />
 			</label>
 		</div>
 		<?php
@@ -56,7 +56,7 @@ final class TitlesTab implements View {
 
 			<h3><?php esc_html_e( 'Content types', 'scanvexa-seo' ); ?></h3>
 			<?php foreach ( $post_types as $type ) : ?>
-				<?php $this->pair( 'settings[post_types][' . $type->name . ']', $type->labels->name, (string) ( $t['post_types'][ $type->name ]['title'] ?? '' ), (string) ( $t['post_types'][ $type->name ]['description'] ?? '' ), '%title% %sep% %sitename%' ); ?>
+				<?php $this->pair( 'settings[post_types][' . $type->name . '][title]', 'settings[post_types][' . $type->name . '][description]', $type->labels->name, (string) ( $t['post_types'][ $type->name ]['title'] ?? '' ), (string) ( $t['post_types'][ $type->name ]['description'] ?? '' ), '%title% %sep% %sitename%' ); ?>
 				<label class="scvx-checkbox-inline">
 					<input type="checkbox" name="settings[noindex_post_types][]" value="<?php echo esc_attr( $type->name ); ?>" <?php checked( in_array( $type->name, (array) $t['noindex_post_types'], true ) ); ?> />
 					<?php
@@ -68,7 +68,7 @@ final class TitlesTab implements View {
 
 			<h3><?php esc_html_e( 'Taxonomies', 'scanvexa-seo' ); ?></h3>
 			<?php foreach ( $taxonomies as $taxonomy ) : ?>
-				<?php $this->pair( 'settings[taxonomies][' . $taxonomy->name . ']', $taxonomy->labels->name, (string) ( $t['taxonomies'][ $taxonomy->name ]['title'] ?? '' ), (string) ( $t['taxonomies'][ $taxonomy->name ]['description'] ?? '' ) ); ?>
+				<?php $this->pair( 'settings[taxonomies][' . $taxonomy->name . '][title]', 'settings[taxonomies][' . $taxonomy->name . '][description]', $taxonomy->labels->name, (string) ( $t['taxonomies'][ $taxonomy->name ]['title'] ?? '' ), (string) ( $t['taxonomies'][ $taxonomy->name ]['description'] ?? '' ) ); ?>
 				<label class="scvx-checkbox-inline">
 					<input type="checkbox" name="settings[noindex_taxonomies][]" value="<?php echo esc_attr( $taxonomy->name ); ?>" <?php checked( in_array( $taxonomy->name, (array) $t['noindex_taxonomies'], true ) ); ?> />
 					<?php
@@ -80,12 +80,12 @@ final class TitlesTab implements View {
 
 			<h3><?php esc_html_e( 'Other pages', 'scanvexa-seo' ); ?></h3>
 			<?php
-			$this->pair( 'settings[home]', __( 'Blog home / front page (posts)', 'scanvexa-seo' ), (string) $t['home_title'], (string) $t['home_description'] );
-			$this->pair( 'settings[author]', __( 'Author archives', 'scanvexa-seo' ), (string) $t['author_title'], (string) $t['author_description'] );
-			$this->pair( 'settings[date]', __( 'Date archives', 'scanvexa-seo' ), (string) $t['date_title'], (string) $t['date_description'] );
-			$this->pair( 'settings[search]', __( 'Search results', 'scanvexa-seo' ), (string) $t['search_title'], (string) $t['search_description'] );
-			$this->pair( 'settings[not_found]', __( '404 page', 'scanvexa-seo' ), (string) $t['not_found_title'], (string) $t['not_found_description'] );
-			$this->pair( 'settings[pt_archive]', __( 'Post type archives', 'scanvexa-seo' ), (string) $t['pt_archive_title'], (string) $t['pt_archive_description'] );
+			$this->pair( 'settings[home_title]', 'settings[home_description]', __( 'Blog home / front page (posts)', 'scanvexa-seo' ), (string) $t['home_title'], (string) $t['home_description'] );
+			$this->pair( 'settings[author_title]', 'settings[author_description]', __( 'Author archives', 'scanvexa-seo' ), (string) $t['author_title'], (string) $t['author_description'] );
+			$this->pair( 'settings[date_title]', 'settings[date_description]', __( 'Date archives', 'scanvexa-seo' ), (string) $t['date_title'], (string) $t['date_description'] );
+			$this->pair( 'settings[search_title]', 'settings[search_description]', __( 'Search results', 'scanvexa-seo' ), (string) $t['search_title'], (string) $t['search_description'] );
+			$this->pair( 'settings[not_found_title]', 'settings[not_found_description]', __( '404 page', 'scanvexa-seo' ), (string) $t['not_found_title'], (string) $t['not_found_description'] );
+			$this->pair( 'settings[pt_archive_title]', 'settings[pt_archive_description]', __( 'Post type archives', 'scanvexa-seo' ), (string) $t['pt_archive_title'], (string) $t['pt_archive_description'] );
 			?>
 
 			<h3><?php esc_html_e( 'Archive clean-up', 'scanvexa-seo' ); ?></h3>

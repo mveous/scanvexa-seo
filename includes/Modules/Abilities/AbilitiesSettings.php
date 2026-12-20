@@ -131,6 +131,9 @@ final class AbilitiesSettings {
 
 		$raw = isset( $_POST['abilities'] ) && is_array( $_POST['abilities'] ) ? wp_unslash( $_POST['abilities'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only checkbox presence is read.
 
+		// This form has no input for the MCP endpoint: keep its current state.
+		$raw['mcp_enabled'] = AbilitiesModule::options()['mcp_enabled'];
+
 		AbilitiesModule::save( $raw );
 
 		wp_safe_redirect(

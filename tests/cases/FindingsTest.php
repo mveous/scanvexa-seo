@@ -208,6 +208,64 @@ scvx_test(
 );
 
 scvx_test(
+	'Settings: the classic SEO form keeps site details it has no inputs for',
+	function () {
+		scvx_reset_options();
+		$details = array( 'site_name' => 'Keep', 'alt_site_name' => 'Alt', 'site_image' => 'http://example.test/i.png', 'restrict_advanced' => false );
+		update_option( Settings::OPTION, array( 'seo' => $details ) );
+		$settings = new Settings();
+
+		$saved = $settings->save_section( 'seo', array( 'title_separator' => '|' ) );
+		assert_same( $details, array_intersect_key( $saved, $details ) );
+		assert_same( '|', $saved['title_separator'] );
+		assert_same( false, $saved['noindex_paginated'], 'an unchecked box on the form still saves as off' );
+
+		assert_same( '', $settings->save_section( 'seo', array( 'site_name' => '' ) )['site_name'], 'can still be cleared on purpose' );
+	}
+);
+
+scvx_test(
+	'Settings: every stored field is on its classic form or kept when that form is saved',
+	function () {
+		$kept = ( new ReflectionClass( Settings::class ) )->getConstant( 'NOT_ON_CLASSIC_FORMS' );
+		$tabs = array( 'general' => 'General', 'seo' => 'Seo', 'social' => 'Social', 'breadcrumbs' => 'Breadcrumbs', 'titles' => 'Titles', 'output' => 'Output', 'sitemap' => 'Sitemap', 'llms' => 'Llms', 'privacy' => 'Privacy', 'google' => 'Google' );
+		foreach ( $tabs as $section => $file ) {
+			$form = file_get_contents( dirname( __DIR__, 2 ) . "/includes/Admin/Views/SettingsTabs/{$file}Tab.php" );
+			foreach ( array_keys( Settings::defaults()[ $section ] ) as $key ) {
+				if ( 'auto_alt' === $key || 'alt_pattern' === $key ) {
+					continue; // Legacy ALT settings: the sanitizer only touches them when sent.
+				}
+				// Inputs are either named literally or built from a quoted key in a loop or helper.
+				$on_form = false !== strpos( $form, "settings[{$key}]" ) || ( 'output' === $section || 'social' === $section ) && false !== strpos( $form, "'{$key}'" );
+				assert_true( $on_form || in_array( $key, $kept[ $section ] ?? array(), true ), "{$section}.{$key} would be reset by a classic save" );
+			}
+		}
+	}
+);
+
+scvx_test(
+	'Settings: classic saves keep fields they do not send, and a sent blank still clears',
+	function () {
+		scvx_reset_options();
+		$stored = array(
+			'social'      => array( 'mastodon_url' => 'https://example.test/@me' ),
+			'breadcrumbs' => array( 'prefix' => 'You are here', 'not_found_label' => 'Lost' ),
+			'output'      => array( 'verify_ahrefs' => 'abc123', 'disable_feed_author' => true, 'clean_generator' => true ),
+		);
+		update_option( Settings::OPTION, $stored );
+		$settings = new Settings();
+
+		assert_same( 'https://example.test/@me', $settings->save_section( 'social', array() )['mastodon_url'] );
+		assert_same( '', $settings->save_section( 'social', array( 'mastodon_url' => '' ) )['mastodon_url'] );
+		$bc = $settings->save_section( 'breadcrumbs', array( 'separator' => '>' ) );
+		assert_same( array( '>', 'You are here', 'Lost' ), array( $bc['separator'], $bc['prefix'], $bc['not_found_label'] ) );
+		$out = $settings->save_section( 'output', array() );
+		assert_same( array( 'abc123', true, false ), array( $out['verify_ahrefs'], $out['disable_feed_author'], $out['clean_generator'] ) );
+		assert_same( false, $settings->save_section( 'output', array( 'disable_feed_author' => false ) )['disable_feed_author'] );
+	}
+);
+
+scvx_test(
 	'Existing findings get current fix guidance without rescanning',
 	function () {
 		$auditor = new SiteAuditor( new MetaRepository() );
