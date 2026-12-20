@@ -18,23 +18,23 @@ Legend: ✅ has it · ➕ added in this change · 🅿️ already in Scanvexa SE
 | Sitemaps | XML sitemap for post types, noindex excluded | ✅ | ✅ | ✅ | ✅ | ✅ |
 | | **Taxonomy sitemaps** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **Image entries in sitemap** | ✅ | ✅ | ✅ | ✅ | ➕ |
-| | News / video sitemaps | — / — | ✅ | ✅ (paid) | ✅ (paid) | ⛔ niche, needs per-post data model |
+| | News / video sitemaps | — / — | ✅ | ✅ (paid) | ✅ (paid) | 🅿️ |
 | Crawl control | **Virtual robots.txt editor** | ✅ (premium file editor) | ✅ | ✅ | ✅ | ➕ (warns when a physical file overrides it) |
 | | .htaccess editor | ✅ | ✅ | ✅ | ✅ | ⛔ can take a site offline; too risky without a recovery path |
 | | **Webmaster verification codes** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **IndexNow** | ✅ | ✅ | ✅ | ✅ | 🅿️ |
-| | Google Indexing API | — | ✅ | ✅ (paid) | ✅ (paid) | ⛔ needs a Google service account; Pro-tier |
+| | Google Indexing API | — | ✅ | ✅ (paid) | ✅ (paid) | 🅿️ (job posts and live videos only, as Google requires) |
 | Site hygiene | **Redirect attachment pages / disable date & author archives** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **`<head>` clean-up (generator, RSD, WLW, shortlink, feeds, REST link)** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **RSS header/footer text** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **Auto image ALT pattern** | — | ✅ | ✅ (paid) | ✅ | ➕ |
 | | **External links nofollow / new tab** | — | ✅ | ✅ | ✅ | ➕ |
-| | 301/302 redirect manager, 404 monitor | premium | ✅ | ✅ | ✅ | 🅿️ (already built in Pro) |
+| | 301/302 redirect manager, 404 monitor | premium | ✅ | ✅ | ✅ | 🅿️ |
 | Content analysis | Focus keyword, readability, SEO score | ✅ | ✅ | ✅ | ✅ | ✅ |
 | | Site-wide scan with issue list | — | ✅ (Site Audit, limited) | ✅ (Site Audit, paid) | — | ✅ (stronger than most) |
 | | **SEO score / noindex flags in the post list** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | Internal-link suggestions | premium | ✅ | paid | ✅ | 🅿️ |
-| | Multiple focus keywords | premium | ✅ | paid | paid | ⛔ single keyword by design |
+| | Multiple focus keywords | premium | ✅ | paid | paid | 🅿️ (Free has one) |
 | Breadcrumbs | Breadcrumb shortcode/block with settings | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Migration | **Import from other SEO plugins** | ✅ | ✅ | ✅ | ✅ | ➕ (Yoast, Rank Math, SEOPress; AIOSEO stores data in its own table and is not covered) |
 | | **Export / import settings** | ✅ | ✅ | ✅ | ✅ | ➕ (never includes API keys) |
@@ -42,9 +42,11 @@ Legend: ✅ has it · ➕ added in this change · 🅿️ already in Scanvexa SE
 | | llms.txt | ✅ | — | — | — | ✅ |
 | | Data-sharing transparency panel | — | — | — | — | ✅ |
 | Other | Local SEO, WooCommerce, Search Console, rank tracking, multilingual | premium | partly free | paid | paid | 🅿️ |
-| | Setup wizard, role manager, WP-CLI | ✅ | ✅ | ✅ | ✅ | ⛔ not built this round: capability filter already exists; wizard/CLI are UX polish |
-| | Primary category picker in the editor | ✅ | ✅ | ✅ | ✅ | ⛔ needs block-editor JS that could not be tested here; breadcrumbs already honor Yoast / Rank Math primary terms |
-| | Cornerstone content flag | ✅ | ✅ | — | — | ⛔ needs editor UI; low value without internal-link tools |
+| | Setup wizard | ✅ | ✅ | ✅ | ✅ | ✅ |
+| | WP-CLI commands | ✅ | ✅ | ✅ | ✅ | ✅ scan, score and issues; 🅿️ redirects, rank tracking and license |
+| | Role manager | ✅ | ✅ | ✅ | ✅ | ⛔ no screen; developers can use the capability filter |
+| | Primary category picker in the editor | ✅ | ✅ | ✅ | ✅ | ✅ |
+| | Cornerstone content flag | ✅ | ✅ | — | — | ✅; 🅿️ warns when cornerstone content gets old |
 
 ## What changed and where
 
@@ -57,7 +59,7 @@ Everything new is off or empty by default, so a site that does not touch the new
 
 | Source | Scanvexa Free | Scanvexa Pro |
 |---|---|---|
-| Search Console (queries, pages, clicks, impressions, CTR, position; striking-distance and low-CTR hints) | ✅ own OAuth client, property picker, daily refresh, dashboard card | ✅ existing; now reuses Free's login and chosen property when it has none of its own |
-| Google Analytics 4 (page views, sessions, engagement; low-engagement hints) | ✅ | not used yet |
-| PageSpeed Insights / Core Web Vitals (lab score, LCP/CLS/TBT, real-user LCP/INP/CLS) | ✅ on-demand, own-site URLs only, cached 24 h | not used yet |
+| Search Console (queries, pages, clicks, impressions, CTR, position; striking-distance and low-CTR hints) | ✅ own OAuth client, property picker, daily refresh, dashboard card | ✅ uses Free's connection, or its own; adds opportunities, rank tracking and traffic-loss checks |
+| Google Analytics 4 (page views, sessions, engagement; low-engagement hints) | ✅ | ✅ in client reports |
+| PageSpeed Insights / Core Web Vitals (lab score, LCP/CLS/TBT, real-user LCP/INP/CLS) | ✅ on-demand, own-site URLs only, cached 24 h | ✅ in client reports |
 | Google Business Profile / Maps / Places | ⛔ Business Profile API needs Google's approval of your project; Places needs a billing account | ⛔ same |
