@@ -133,14 +133,14 @@ function PathCell( { value, extra } ) {
 function BulkBar( { count, children } ) {
 	return (
 		<div
-			className="scvx-rd-bulkbar"
+			className="scvx-tool-bulkbar"
 			role="group"
 			aria-label={ __( 'Bulk actions', 'scanvexa-seo' ) }
 		>
-			<span className="scvx-rd-bulkbar__count" aria-live="polite">
+			<span className="scvx-tool-bulkbar__count" aria-live="polite">
 				{ selectedLabel( count ) }
 			</span>
-			<span className="scvx-rd-bulkbar__actions">{ children }</span>
+			<span className="scvx-tool-bulkbar__actions">{ children }</span>
 		</div>
 	);
 }
@@ -154,7 +154,7 @@ function SearchBox( { label, placeholder } ) {
 	}, [ s ] );
 	return (
 		<form
-			className="scvx-rd-search"
+			className="scvx-tool-search"
 			role="search"
 			onSubmit={ ( event ) => {
 				event.preventDefault();
@@ -691,17 +691,14 @@ function LogTab( { onChange } ) {
 	];
 
 	const seg = ( key, label ) => (
-		<a
-			href="#scvx-log"
-			className={ `scvx-rd-seg ${ view === key ? 'is-active' : '' }` }
-			aria-current={ view === key ? 'true' : undefined }
-			onClick={ ( event ) => {
-				event.preventDefault();
-				navigate( { view: key, paged: '', s: '' } );
-			} }
+		<button
+			type="button"
+			className="scvx-rd-seg"
+			aria-pressed={ view === key }
+			onClick={ () => navigate( { view: key, paged: '', s: '' } ) }
 		>
 			{ label }
-		</a>
+		</button>
 	);
 
 	return (
@@ -952,7 +949,7 @@ export default function Redirects( { config } ) {
 	];
 
 	return (
-		<div className="scvx-redirects">
+		<div className="scvx-redirects scvx-tool-page">
 			{ overview.error && (
 				<ErrorBox message={ overview.error } onRetry={ overview.reload } />
 			) }

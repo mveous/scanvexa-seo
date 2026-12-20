@@ -5,11 +5,14 @@
 	gap: var(--scvx-sp-4);
 	min-width: 0;
 }
+.scvx-tkpage :is(.scvx-form, .scvx-st-form) {
+	min-inline-size: 0;
+	max-inline-size: none;
+}
 .scvx-tkpage .scvx-form {
 	display: flex;
 	flex-direction: column;
 	gap: var(--scvx-sp-4);
-	max-width: none;
 }
 .scvx-tkpage .scvx-form > .components-button.is-primary {
 	align-self: flex-start;
@@ -29,14 +32,6 @@
 }
 .scvx-tkpage .scvx-card__header {
 	margin-block-end: 0;
-}
-.scvx-tkpage .scvx-settings-lead, .scvx-tkpage .scvx-lead {
-	margin: 0;
-	color: var(--scvx-muted);
-	max-width: 70ch;
-}
-.scvx-tkpage .scvx-form > .scvx-lead {
-	margin: 0;
 }
 
 .scvx-tk-hint {
@@ -607,15 +602,6 @@ input.scvx-tk-switch[type="checkbox"]:hover:not(:disabled) {
 	gap: var(--scvx-sp-1);
 }
 
-.scvx-tk-status {
-	display: flex;
-	flex-direction: column;
-	gap: var(--scvx-sp-3);
-	padding: var(--scvx-sp-4);
-	border: 1px solid var(--scvx-border);
-	border-radius: var(--scvx-radius-sm);
-	background: var(--scvx-surface);
-}
 .scvx-tkpage .scvx-tk-danger {
 	border-color: var(--scvx-danger-soft);
 }
@@ -647,10 +633,4 @@ input.scvx-tk-switch[type="checkbox"]:hover:not(:disabled) {
 .scvx-tk-radio:focus-visible {
 	outline: 2px solid var(--scvx-primary);
 	outline-offset: 2px;
-}
-.scvx-tkpage .scvx-card form.scvx-form {
-	max-width: none;
-	display: flex;
-	flex-direction: column;
-	gap: var(--scvx-sp-4);
 }

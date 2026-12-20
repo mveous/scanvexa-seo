@@ -61,11 +61,6 @@
 .scvx-editor-panel .scvx-section .components-base-control + .components-base-control {
 	margin-top: 12px;
 }
-.scvx-editor-panel .components-base-control__label,
-.scvx-editor-panel .components-base-control .components-input-control__label {
-	font-weight: 600;
-	color: var(--scvx-ink);
-}
 .scvx-editor-panel .components-base-control__help {
 	color: var(--scvx-muted);
 	font-size: 12px;
@@ -158,6 +153,8 @@
 .scvx-score-head__sub, .scvx-score-head__warn {
 	font-size: 12px;
 	line-height: 1.5;
+}
+.scvx-score-head__sub {
 	color: var(--scvx-muted);
 }
 .scvx-score-head__warn {
@@ -459,16 +456,16 @@
 }
 .scvx-fix-item__done, .scvx-fix-item__failed {
 	display: inline-flex;
-	align-items: flex-start;
 	gap: 6px;
-	font-weight: 600;
 }
 .scvx-fix-item__done {
 	color: var(--scvx-success-ink);
 	align-items: center;
+	font-weight: 600;
 }
 .scvx-fix-item__failed {
 	color: var(--scvx-warning-ink);
+	align-items: flex-start;
 	font-weight: 500;
 }
 .scvx-fix-item__failed .scvx-icon {
@@ -676,8 +673,9 @@
 	}
 }
 
-/* WP sidebar labels are uppercase 11px; use a calm sentence-case label like the admin screens */
+/* Keep WordPress text and select labels consistent inside the SEO and readability panels. */
 .scvx-editor-panel .components-base-control__label,
+.scvx-editor-panel .components-base-control .components-input-control__label,
 .scvx-editor-panel label.components-input-control__label,
 .scvx-readability .components-base-control__label {
 	text-transform: none;

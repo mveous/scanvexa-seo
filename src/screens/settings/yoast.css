@@ -349,56 +349,6 @@
 	}
 }
 
-/* Task list */
-.scvx-yo-tasks {
-	margin: 0;
-	padding: 0;
-	list-style: none;
-	display: flex;
-	flex-direction: column;
-}
-.scvx-yo-task {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--scvx-sp-4);
-	padding: var(--scvx-sp-3) 0;
-	border-block-end: 1px solid var(--scvx-border);
-}
-.scvx-yo-task:last-child {
-	border-block-end: 0;
-}
-.scvx-yo-task__main {
-	display: flex;
-	flex-direction: column;
-	gap: var(--scvx-sp-1);
-	min-inline-size: 0;
-}
-.scvx-yo-task__main span {
-	color: var(--scvx-muted);
-	font-size: var(--scvx-fs-sm);
-}
-.scvx-yo-task__side {
-	display: flex;
-	align-items: center;
-	gap: var(--scvx-sp-3);
-	flex-shrink: 0;
-}
-.scvx-yo-task__time {
-	color: var(--scvx-muted);
-	font-size: var(--scvx-fs-sm);
-}
-.scvx-yo-task__progress {
-	margin: 0 0 var(--scvx-sp-2);
-	font-weight: 600;
-}
-@media (max-width: 600px) {
-	.scvx-yo-task {
-		flex-direction: column;
-		align-items: flex-start;
-	}
-}
-
 /* =========================================================================
  * General pages (Overview, Task list, Site features, Site basics, Site
  * representation, Site connections): a page header, then separate cards.
@@ -761,8 +711,6 @@
 	font-weight: 650;
 	padding-inline-end: 110px;
 }
-
-/* Task list */
 .scvx-gp-task__pct {
 	color: var(--scvx-primary-ink);
 	font-size: var(--scvx-fs-lg);
@@ -1267,9 +1215,7 @@
 	padding-block-start: 0;
 	border-block-start: 0;
 }
-.scvx-yo-card--sheet .scvx-yo-card__body :is(.scvx-st-card, .scvx-tk-card) > :nth-child(n):nth-child(n) {
-	grid-column: auto;
-	grid-row: auto;
+.scvx-yo-card--sheet .scvx-yo-card__body :is(.scvx-st-card, .scvx-tk-card) > * {
 	margin-block: 0;
 }
 .scvx-yo-card--sheet .scvx-yo-card__body .scvx-tk-card > .scvx-card__header + .scvx-field__help {

@@ -453,3 +453,56 @@
 :is(.scvx-st-grid, .scvx-tk-grid, .scvx-lh-settings__fields, .scvx-rd-options__fields, .scvx-bulkai__fields, .scvx-local__logo-fields, .scvx-rd-composer__form) > .components-base-control.components-base-control {
 	margin-block-start: 0;
 }
+
+/* Shared Tools layouts keep wide tables inside their own scroll containers. */
+.scvx-tool-page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--scvx-sp-4);
+}
+.scvx-tool-page > * {
+	margin: 0;
+}
+.scvx-tool-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--scvx-sp-2);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+}
+.scvx-tool-search > .components-base-control {
+	min-inline-size: 0;
+}
+.scvx-tool-bulkbar {
+	position: sticky;
+	inset-block-end: var(--scvx-sp-4);
+	z-index: 20;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--scvx-sp-3);
+	padding: var(--scvx-sp-2) var(--scvx-sp-4);
+	border: 1px solid var(--scvx-border);
+	border-radius: var(--scvx-radius);
+	background: var(--scvx-card);
+	box-shadow: var(--scvx-shadow-lg);
+}
+.scvx-tool-bulkbar__count {
+	font-weight: 650;
+}
+.scvx-tool-bulkbar__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--scvx-sp-2);
+}
+@media (max-width: 782px) {
+	.scvx-tool-search {
+		inline-size: 100%;
+	}
+	.scvx-tool-search > .components-base-control {
+		flex: 1 1 9rem;
+	}
+}

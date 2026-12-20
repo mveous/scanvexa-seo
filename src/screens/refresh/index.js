@@ -370,12 +370,11 @@ export default function Refresh( { config } ) {
 	];
 
 	const pill = ( key, label ) => (
-		<a
-			href="#scvx-refresh"
-			className={ `scvx-decay__seg ${ view === key ? 'is-active' : '' }` }
-			aria-current={ view === key ? 'true' : undefined }
-			onClick={ ( event ) => {
-				event.preventDefault();
+		<button
+			type="button"
+			className="scvx-decay__seg"
+			aria-pressed={ view === key }
+			onClick={ () => {
 				navigate( {
 					view: key === 'active' ? '' : key,
 					level: '',
@@ -386,7 +385,7 @@ export default function Refresh( { config } ) {
 			} }
 		>
 			{ label }
-		</a>
+		</button>
 	);
 
 	let emptyTitle = __( 'No content needs a refresh right now.', 'scanvexa-seo' );
@@ -397,7 +396,7 @@ export default function Refresh( { config } ) {
 	}
 
 	return (
-		<div className="scvx-decay">
+		<div className="scvx-decay scvx-tool-page">
 			<Card
 				title={ __( 'Content Refresh', 'scanvexa-seo' ) }
 				description={ __( 'Find older content that may need an update.', 'scanvexa-seo' ) }
@@ -458,7 +457,7 @@ export default function Refresh( { config } ) {
 								{ pill( 'hidden', __( 'Snoozed / dismissed', 'scanvexa-seo' ) ) }
 							</div>
 							<form
-								className="scvx-decay__search"
+								className="scvx-tool-search"
 								role="search"
 								onSubmit={ ( event ) => {
 									event.preventDefault();

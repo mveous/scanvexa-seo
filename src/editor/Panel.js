@@ -262,8 +262,8 @@ export default function Panel() {
 
 	return (
 		<>
-			<PluginSidebar name="seo-sidebar" title={ panelTitle } className="scvx-editor-panel scvx-editor-sidebar">
-				{ fields }
+			<PluginSidebar name="seo-sidebar" title={ panelTitle }>
+				<div className="scvx-editor-panel scvx-editor-sidebar">{ fields }</div>
 			</PluginSidebar>
 			<PluginDocumentSettingPanel name="scanvexa-seo-panel" title={ panelTitle } className="scvx-editor-panel">
 				{ fields }

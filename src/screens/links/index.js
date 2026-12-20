@@ -486,7 +486,7 @@ export default function Links( { config } ) {
 	};
 
 	return (
-		<div className="scvx-linkhealth">
+		<div className="scvx-linkhealth scvx-tool-page">
 			{ data && ! data.enabled && (
 				<Card cta className="scvx-lh-turnon">
 					<div className="scvx-lh-turnon__body">
@@ -523,13 +523,12 @@ export default function Links( { config } ) {
 						aria-label={ __( 'Filter by status', 'scanvexa-seo' ) }
 					>
 						{ STATUSES.map( ( key ) => (
-							<a
+							<button
 								key={ key }
-								href="#scvx-links"
-								className={ `scvx-lh-seg ${ status === key ? 'is-active' : '' }` }
-								aria-current={ status === key ? 'true' : undefined }
-								onClick={ ( event ) => {
-									event.preventDefault();
+								type="button"
+								className="scvx-lh-seg"
+								aria-pressed={ status === key }
+								onClick={ () => {
 									navigate( { status: key === 'all' ? '' : key, paged: '' } );
 								} }
 							>
@@ -539,11 +538,11 @@ export default function Links( { config } ) {
 										{ num( key === 'all' ? stats.total : by[ key ] ) }
 									</span>
 								) }
-							</a>
+							</button>
 						) ) }
 					</div>
 					<form
-						className="scvx-lh-search"
+						className="scvx-tool-search"
 						role="search"
 						onSubmit={ ( event ) => {
 							event.preventDefault();
@@ -642,14 +641,14 @@ export default function Links( { config } ) {
 
 			{ selected.size > 0 && (
 				<div
-					className="scvx-lh-bulkbar"
+					className="scvx-tool-bulkbar"
 					role="group"
 					aria-label={ __( 'Bulk actions', 'scanvexa-seo' ) }
 				>
-					<span className="scvx-lh-bulkbar__count" aria-live="polite">
+					<span className="scvx-tool-bulkbar__count" aria-live="polite">
 						{ selectedLabel( selected.size ) }
 					</span>
-					<span className="scvx-lh-bulkbar__actions">
+					<span className="scvx-tool-bulkbar__actions">
 						<Button disabled={ busy } onClick={ () => bulk( 'recheck' ) }>
 							{ __( 'Recheck', 'scanvexa-seo' ) }
 						</Button>

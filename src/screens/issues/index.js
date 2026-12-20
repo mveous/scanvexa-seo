@@ -606,7 +606,6 @@ export default function Issues( { config } ) {
 
 				<div className="scvx-audit__toolbar">
 					<form
-						className="scvx-audit__filters"
 						role="search"
 						onSubmit={ ( event ) => {
 							event.preventDefault();
