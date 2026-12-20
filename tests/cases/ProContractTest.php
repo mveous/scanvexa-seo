@@ -3,8 +3,45 @@
  * Free↔Pro contract: APIs the Pro add-on requires from Free.
  */
 
+use Scvx\Admin\Menu;
 use Scvx\Admin\Views\HeaderPartial;
 use Scvx\Security\Encryption;
+
+// --- Stubs for the header (an administrator; the open screen comes from $_GET). ---
+if ( ! function_exists( 'current_user_can' ) ) {
+	function current_user_can( $capability, ...$args ) {
+		return true;
+	}
+}
+if ( ! function_exists( 'wp_unslash' ) ) {
+	function wp_unslash( $value ) {
+		return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value );
+	}
+}
+if ( ! function_exists( 'esc_attr_e' ) ) {
+	function esc_attr_e( $text, $domain = '' ) {
+		echo esc_attr( $text );
+	}
+}
+if ( ! function_exists( 'add_query_arg' ) ) {
+	function add_query_arg( $args, $url ) {
+		return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $args );
+	}
+}
+
+/** Render with the given admin screen open, as the header reads it from the URL. */
+function scvx_header_html( string $page, callable $render ): string {
+	$before = $_GET;
+	$_GET   = array( 'page' => $page );
+	ob_start();
+	try {
+		$render();
+	} finally {
+		$html = (string) ob_get_clean();
+		$_GET = $before;
+	}
+	return $html;
+}
 
 scvx_test(
 	'Encryption: encrypt/decrypt round trip',
@@ -64,36 +101,33 @@ scvx_test(
 scvx_test(
 	'HeaderPartial: default render is balanced (closes its wrapper)',
 	function () {
-		ob_start();
-		( new HeaderPartial( 'dashboard' ) )->render();
-		$html = (string) ob_get_clean();
+		$html = scvx_header_html( Menu::DASHBOARD_SLUG, static fn() => ( new HeaderPartial( 'dashboard' ) )->render() );
 		assert_same( substr_count( $html, '<div' ), substr_count( $html, '</div>' ) );
-		assert_contains( 'is-active', $html );
+		assert_true( 1 === preg_match( '/scvx-topbar__link is-active[^>]*>.*?Dashboard/s', $html ), 'dashboard tab active' );
 	}
 );
 
 scvx_test(
 	'HeaderPartial: keep_open leaves exactly one div open for the include shim consumer',
 	function () {
-		ob_start();
-		( new HeaderPartial( 'upgrade', true ) )->render();
-		$html = (string) ob_get_clean();
+		$html = scvx_header_html( 'scanvexa-seo-upgrade', static fn() => ( new HeaderPartial( 'upgrade', true ) )->render() );
 		assert_same( substr_count( $html, '<div' ) - 1, substr_count( $html, '</div>' ) );
 	}
 );
 
 scvx_test(
-	'header.php include shim: honours $active_tab and leaves the wrapper open',
+	'header.php include shim: accepts $active_tab, marks the open screen active and leaves the wrapper open',
 	function () {
-		$render = static function ( string $active_tab ): string {
-			ob_start();
-			require SCVX_DIR . 'admin/views/partials/header.php';
-			return (string) ob_get_clean();
-		};
-
-		$html = $render( 'settings' );
+		$html = scvx_header_html(
+			Menu::SETTINGS_SLUG,
+			static function () {
+				$active_tab = 'settings'; // The shim reads this from the including scope.
+				require SCVX_DIR . 'admin/views/partials/header.php';
+			}
+		);
 		assert_same( substr_count( $html, '<div' ) - 1, substr_count( $html, '</div>' ) );
-		assert_true( 1 === preg_match( '/scvx-topbar__link is-active[^>]*>\s*Settings/', $html ), 'settings tab active' );
+		assert_same( 1, substr_count( $html, 'is-active' ), 'only one tab is active' );
+		assert_true( 1 === preg_match( '#is-active[^>]*><svg[^>]*><path[^>]*/></svg>Settings</a>#', $html ), 'settings tab active' );
 	}
 );
 

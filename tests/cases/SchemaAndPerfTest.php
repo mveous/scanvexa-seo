@@ -22,6 +22,7 @@ function scvx_released_columns(): array {
 		'keywords'  => array( 'id', 'object_type', 'object_id', 'keyword', 'source', 'search_volume', 'position', 'created_at' ),
 		'redirects' => array( 'id', 'source_path', 'target_path', 'redirect_type', 'status', 'hits', 'created_by', 'created_at', 'last_hit_at' ),
 		'ai_usage'  => array( 'id', 'provider', 'model', 'feature', 'object_type', 'object_id', 'prompt_tokens', 'completion_tokens', 'total_tokens', 'estimated_cost', 'status', 'user_id', 'created_at' ),
+		'log_404'   => array( 'id', 'path_hash', 'path', 'hits', 'first_seen', 'last_seen', 'referer', 'ignored' ),
 	);
 }
 
@@ -32,13 +33,13 @@ function scvx_schemas(): array {
 }
 
 scvx_test(
-	'Migrations: all 8 tables are defined in dbDelta format and none is destructive',
+	'Migrations: all 9 tables are defined in dbDelta format and none is destructive',
 	function () {
 		$schemas = scvx_schemas();
-		assert_same( 8, count( $schemas ) );
+		assert_same( 9, count( $schemas ) );
 
 		foreach ( $schemas as $sql ) {
-			assert_true( 1 === preg_match( '/^CREATE TABLE wp_scvx_[a-z_]+ \(/', $sql ), 'prefixed CREATE TABLE' );
+			assert_true( 1 === preg_match( '/^CREATE TABLE wp_scvx_[a-z0-9_]+ \(/', $sql ), 'prefixed CREATE TABLE' );
 			assert_contains( 'PRIMARY KEY  (id)', $sql, 'dbDelta requires two spaces after PRIMARY KEY' );
 			assert_true( 1 !== preg_match( '/\b(DROP|TRUNCATE|DELETE)\b/i', $sql ), 'no destructive statements' );
 		}
@@ -50,8 +51,8 @@ scvx_test(
 	function () {
 		$by_table = array();
 		foreach ( scvx_schemas() as $sql ) {
-			preg_match( '/CREATE TABLE wp_scvx_([a-z_]+) \(/', $sql, $m );
-			preg_match_all( '/^\s+([a-z_]+)\s+(?:BIGINT|INT|SMALLINT|TINYINT|VARCHAR|LONGTEXT|TEXT|DATETIME|DECIMAL)/mi', $sql, $cols );
+			preg_match( '/CREATE TABLE wp_scvx_([a-z0-9_]+) \(/', $sql, $m );
+			preg_match_all( '/^\s+([a-z_]+)\s+(?:BIGINT|INT|SMALLINT|TINYINT|VARCHAR|CHAR|LONGTEXT|TEXT|DATETIME|DECIMAL)/mi', $sql, $cols );
 			$by_table[ $m[1] ] = $cols[1];
 		}
 
