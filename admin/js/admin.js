@@ -8,7 +8,7 @@
 	var config = window.scvx || {};
 
 	function setScoreRings() {
-		document.querySelectorAll( '.scvx-score-ring' ).forEach( function ( el ) {
+		document.querySelectorAll( '.scvx-score-ring[data-score]' ).forEach( function ( el ) {
 			var score = parseInt( el.getAttribute( 'data-score' ), 10 ) || 0;
 			el.style.setProperty( '--score', Math.max( 0, Math.min( 100, score ) ) );
 		} );
@@ -34,7 +34,8 @@
 	}
 
 	function initRunScan() {
-		var button = document.getElementById( 'scvx-run-scan' );
+		// The React dashboard owns its scan button and confirmation flow.
+		var button = document.querySelector( '[data-scvx-run-scan]' );
 		if ( ! button ) {
 			return;
 		}

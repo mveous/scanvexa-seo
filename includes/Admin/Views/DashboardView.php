@@ -140,7 +140,7 @@ final class DashboardView implements View {
 					</div>
 				</div>
 				<div class="scvx-hero__actions">
-					<button type="button" class="scvx-button scvx-button--primary" id="scvx-run-scan">
+					<button type="button" class="scvx-button scvx-button--primary" id="scvx-run-scan" data-scvx-run-scan>
 						<span class="dashicons dashicons-search" aria-hidden="true"></span>
 						<?php esc_html_e( 'Run SEO Scan', 'scanvexa-seo' ); ?>
 					</button>

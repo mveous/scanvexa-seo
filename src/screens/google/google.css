@@ -40,11 +40,6 @@
 	flex: none;
 	display: block;
 }
-.scvx-gsi__note {
-	margin: 10px 0 0;
-	color: var(--scvx-muted);
-	font-size: 13px;
-}
 
 .scvx-gsetup {
 	border: 1px dashed var(--scvx-border);
@@ -91,10 +86,6 @@
 	margin: 0;
 	color: var(--scvx-muted);
 	font-size: 13px;
-}
-.scvx-gconn__ok {
-	color: var(--scvx-success);
-	font-weight: 600;
 }
 .scvx-gconn__actions {
 	display: flex;

@@ -148,9 +148,10 @@
 /* Quiet row actions */
 .scvx-decay__actions {
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: var(--scvx-sp-1);
+	white-space: nowrap;
 }
 .scvx-decay__edit {
 	display: inline-flex;
@@ -185,10 +186,6 @@
 	}
 }
 
-.scvx-decay__actions {
-	flex-wrap: nowrap;
-	white-space: nowrap;
-}
 .scvx-decay__actions .components-button {
 	min-block-size: 32px;
 	padding-inline: var(--scvx-sp-2);
