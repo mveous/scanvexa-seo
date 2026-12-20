@@ -252,6 +252,34 @@ scvx_test(
 );
 
 scvx_test(
+	'Analytics 4: whole-site totals use one request without dimensions; no data gives an empty list',
+	function () {
+		$rows = array( array( 'metricValues' => array( array( 'value' => '1234' ), array( 'value' => '800' ), array( 'value' => '640' ), array( 'value' => '0.61' ), array( 'value' => '500' ) ) ) );
+		scvx_g_setup( array(), true, static fn( $m, $url ) => false !== strpos( $url, ':runReport' ) ? array( 'response' => array( 'code' => 200 ), 'body' => json_encode( array( 'rows' => $rows ) ) ) : array( 'response' => array( 'code' => 200 ), 'body' => '{"access_token":"t","expires_in":3600}' ) );
+		$totals = ( new Analytics( new Connection() ) )->totals( '2026-01-01', '2026-01-28' );
+		assert_same( 640.0, $totals['totalUsers'] );
+		assert_same( 0.61, $totals['engagementRate'] );
+		assert_true( ! array_key_exists( 'dimensions', json_decode( end( $GLOBALS['scvx_g_calls'] )[2]['body'], true ) ) );
+
+		$rows = array();
+		scvx_g_setup( array(), true, static fn() => array( 'response' => array( 'code' => 200 ), 'body' => '{"access_token":"t","expires_in":3600}' ) );
+		assert_same( array(), ( new Analytics( new Connection() ) )->totals( '2026-01-01', '2026-01-28' ) );
+	}
+);
+
+scvx_test(
+	'Search Console: an add-on can filter the search terms',
+	function () {
+		scvx_g_setup();
+		$filters = array( array( 'filters' => array( array( 'dimension' => 'query', 'operator' => 'includingRegex', 'expression' => '^(tea)$' ) ) ) );
+		( new SearchConsole( new Connection() ) )->query( '2026-01-01', '2026-01-28', array( 'query' ), 10, $filters );
+		assert_same( $filters, json_decode( end( $GLOBALS['scvx_g_calls'] )[2]['body'], true )['dimensionFilterGroups'] );
+		( new SearchConsole( new Connection() ) )->query( '2026-01-01', '2026-01-28', array( 'query' ), 10 );
+		assert_true( ! array_key_exists( 'dimensionFilterGroups', json_decode( end( $GLOBALS['scvx_g_calls'] )[2]['body'], true ) ) );
+	}
+);
+
+scvx_test(
 	'Analytics 4: lists properties, parses the page report, rejects a malformed property, logs no property id',
 	function () {
 		scvx_g_setup( array(), true, 'scvx_g_api' );

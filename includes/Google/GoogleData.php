@@ -123,7 +123,8 @@ final class GoogleData implements Registrable {
 		}
 
 		if ( '' !== $s['ga4_property'] ) {
-			$rows = ( new Analytics( $this->connection ) )->top_pages( $range['start'], $range['end'], 100 );
+			$ga4  = new Analytics( $this->connection );
+			$rows = $ga4->top_pages( $range['start'], $range['end'], 100 );
 			if ( is_wp_error( $rows ) ) {
 				$data['errors']['analytics'] = $rows->get_error_code();
 			} else {
@@ -135,6 +136,11 @@ final class GoogleData implements Registrable {
 
 				if ( SiteKit::active() ) {
 					$data['analytics'] += $this->ga4_extras( $range );
+				} else {
+					$totals = $ga4->totals( $range['start'], $range['end'] );
+					if ( ! is_wp_error( $totals ) && $totals ) {
+						$data['analytics']['totals'] = $totals;
+					}
 				}
 			}
 		}

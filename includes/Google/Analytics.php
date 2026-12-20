@@ -106,6 +106,45 @@ final class Analytics {
 	}
 
 	/**
+	 * Whole-site totals for a date range.
+	 *
+	 * @return array<string,float>|\WP_Error Empty when Google has no data for the range.
+	 */
+	public function totals( string $start, string $end ) {
+		$property = Credentials::settings()['ga4_property'];
+		if ( 1 !== preg_match( '#^properties/\d+$#', $property ) ) {
+			return new \WP_Error( 'scvx_google_no_ga4', __( 'Choose a Google Analytics 4 property in Settings → Google.', 'scanvexa-seo' ) );
+		}
+
+		$metrics = array( 'screenPageViews', 'sessions', 'totalUsers', 'engagementRate', 'newUsers' );
+		$result  = $this->call(
+			'page_report',
+			'POST',
+			self::DATA . $property . ':runReport',
+			array(
+				'dateRanges' => array(
+					array(
+						'startDate' => $start,
+						'endDate'   => $end,
+					),
+				),
+				'metrics'    => array_map( static fn( $name ) => array( 'name' => $name ), $metrics ),
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$values = $result['rows'][0]['metricValues'] ?? array();
+		$out    = array();
+		foreach ( $values ? $metrics : array() as $i => $name ) {
+			$out[ $name ] = (float) ( $values[ $i ]['value'] ?? 0 );
+		}
+
+		return $out;
+	}
+
+	/**
 	 * @param array<string,mixed>|null $json_body
 	 *
 	 * @return array<string,mixed>|\WP_Error
