@@ -613,7 +613,7 @@
 	}
 
 	/* ------------------------------------------------------------------
-	 * Smart fixes: excerpt, spelling/grammar and internal links.
+	 * Smart fixes: excerpt and spelling/grammar.
 	 * Every suggestion is shown first; nothing changes until "Apply".
 	 * ------------------------------------------------------------------ */
 
@@ -904,47 +904,6 @@
 						el( 'del', {}, fix.find ),
 						' → ',
 						el( 'ins', {}, fix.replace )
-					);
-				},
-			} ),
-
-			el( FixSection, {
-				feature: 'internal_links',
-				postId: postId,
-				title: __( 'Internal links', 'scanvexa-seo' ),
-				help: __(
-					'Suggests links to related pages on your own site, using words that are already in your text.',
-					'scanvexa-seo'
-				),
-				button: __( 'Suggest links', 'scanvexa-seo' ),
-				emptyText: __( 'No good link opportunities found.', 'scanvexa-seo' ),
-				renderItem: function ( link, index ) {
-					return el(
-						SuggestionRow,
-						{
-							key: index,
-							onApply: function () {
-								return applyToBlocks(
-									link.anchor,
-									function ( matched ) {
-										return (
-											'<a href="' +
-											escapeHtml( link.url ) +
-											'">' +
-											matched +
-											'</a>'
-										);
-									},
-									true
-								);
-							},
-						},
-						el(
-							'span',
-							{},
-							__( 'Link', 'scanvexa-seo' ) + ' “' + link.anchor + '” → '
-						),
-						el( 'strong', {}, link.title )
 					);
 				},
 			} )

@@ -13,7 +13,6 @@ namespace Scvx\REST\Controllers;
 use Scvx\AI\Generators\AltTextGenerator;
 use Scvx\AI\Generators\ExcerptGenerator;
 use Scvx\AI\Generators\GrammarChecker;
-use Scvx\AI\Generators\InternalLinkSuggester;
 use Scvx\AI\Generators\KeywordSuggester;
 use Scvx\AI\Generators\MetaDescriptionGenerator;
 use Scvx\AI\Generators\SchemaAIGenerator;
@@ -26,7 +25,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class AIController extends AbstractController {
 
-	private const ALLOWED_FEATURES = array( 'title', 'meta_description', 'alt_text', 'keywords', 'schema', 'excerpt', 'grammar', 'internal_links' );
+	private const ALLOWED_FEATURES = array( 'title', 'meta_description', 'alt_text', 'keywords', 'schema', 'excerpt', 'grammar' );
 
 	private Plugin $plugin;
 
@@ -71,7 +70,7 @@ final class AIController extends AbstractController {
 			return $this->error( new \WP_Error( 'forbidden', __( 'You cannot edit this content.', 'scanvexa-seo' ) ), 403 );
 		}
 
-		if ( ! $post_id && in_array( $feature, array( 'title', 'meta_description', 'keywords', 'schema', 'excerpt', 'grammar', 'internal_links' ), true ) ) {
+		if ( ! $post_id && in_array( $feature, array( 'title', 'meta_description', 'keywords', 'schema', 'excerpt', 'grammar' ), true ) ) {
 			return $this->error( new \WP_Error( 'scvx_no_post', __( 'Save the post once, then try again.', 'scanvexa-seo' ) ), 422 );
 		}
 
@@ -90,7 +89,6 @@ final class AIController extends AbstractController {
 			'schema'           => ( new SchemaAIGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'schema_type' ) ),
 			'excerpt'          => ( new ExcerptGenerator( $providers, $prompts, $usage ) )->generate_for_post( $post_id, (string) $request->get_param( 'content' ) ),
 			'grammar'          => ( new GrammarChecker( $providers, $prompts, $usage ) )->check_post( $post_id, (string) $request->get_param( 'content' ) ),
-			'internal_links'   => \Scvx\Core\Plugin::premium() ? ( new InternalLinkSuggester( $providers, $prompts, $usage ) )->suggest_for_post( $post_id, (string) $request->get_param( 'content' ) ) : new \WP_Error( 'scvx_premium', __( 'Link suggestions are part of Scanvexa SEO Pro.', 'scanvexa-seo' ), array( 'status' => 403 ) ),
 			'alt_text'         => $this->generate_alt_text( $request, $providers, $prompts, $usage ),
 			default            => new \WP_Error( 'scvx_unknown_feature', __( 'Unknown AI feature.', 'scanvexa-seo' ) ),
 		};

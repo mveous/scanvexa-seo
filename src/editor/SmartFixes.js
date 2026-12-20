@@ -186,7 +186,7 @@ function FixSection( { feature, postId, title, help, button, emptyText, renderIt
 }
 
 /**
- * Smart fixes: excerpt, spelling/grammar and internal links. Every suggestion
+ * Smart fixes: excerpt and spelling/grammar. Every suggestion
  * is shown first; nothing changes until "Apply".
  *
  * @param {Object} props
@@ -268,46 +268,6 @@ export default function SmartFixes( { postId } ) {
 									{ __( 'After', 'scanvexa-seo' ) }
 								</span>
 								<ins>{ fix.replace }</ins>
-							</span>
-						</span>
-					</SuggestionRow>
-				) }
-			/>
-
-			<FixSection
-				feature="internal_links"
-				postId={ postId }
-				title={ __( 'Internal links', 'scanvexa-seo' ) }
-				help={ __(
-					'Suggests links to related pages on your own site, using words that are already in your text.',
-					'scanvexa-seo'
-				) }
-				button={ __( 'Suggest links', 'scanvexa-seo' ) }
-				emptyText={ __( 'No good link opportunities found.', 'scanvexa-seo' ) }
-				renderItem={ ( link, index ) => (
-					<SuggestionRow
-						key={ index }
-						onApply={ () =>
-							applyToBlocks(
-								link.anchor,
-								( matched ) =>
-									'<a href="' + escapeHtml( link.url ) + '">' + matched + '</a>',
-								true
-							)
-						}
-					>
-						<span className="scvx-diff">
-							<span className="scvx-diff__row">
-								<span className="scvx-diff__tag">
-									{ __( 'Text', 'scanvexa-seo' ) }
-								</span>
-								<span>{ '“' + link.anchor + '”' }</span>
-							</span>
-							<span className="scvx-diff__row">
-								<span className="scvx-diff__tag">
-									{ __( 'Link to', 'scanvexa-seo' ) }
-								</span>
-								<strong>{ link.title }</strong>
 							</span>
 						</span>
 					</SuggestionRow>

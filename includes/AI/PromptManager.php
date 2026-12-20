@@ -237,28 +237,6 @@ final class PromptManager {
 		);
 	}
 
-	/**
-	 * @return array{system:string,user:string,options:array<string,mixed>}
-	 */
-	public function for_internal_links( array $context ): array {
-		$system = $this->base_system_prompt() . "\n"
-			. __( 'You suggest internal links. From the list of candidate pages, choose only those that are clearly useful to a reader of this page, and for each give an anchor phrase of 2-6 words that already appears word-for-word in the text. Never invent pages, URLs or anchor text.', 'scanvexa-seo' );
-
-		$user = $this->render_context( $context, array( 'content_title', 'body', 'link_candidates' ) )
-			. "\n\n" . __( 'Return strict JSON: {"links": [{"candidate_id": number, "anchor": string}]}. Choose at most 3 links, each with a different candidate, or {"links": []} if none fit.', 'scanvexa-seo' );
-
-		return array(
-			'system'  => $system,
-			'user'    => $user,
-			'payload' => $this->payload( $system, $user ),
-			'options' => array(
-				'temperature' => 0.2,
-				'max_tokens'  => 4096,
-				'json'        => true,
-			),
-		);
-	}
-
 	private function base_system_prompt(): string {
 		if ( Policy::is_excluded( 'site_identity' ) ) {
 			// Opted out: no site name or language leaves the site.
@@ -303,9 +281,8 @@ final class PromptManager {
 	 */
 	private function render_context( array $context, array $keys ): string {
 		$limits = array(
-			'body'            => 4000,
-			'excerpt'         => 800,
-			'link_candidates' => 2500,
+			'body'    => 4000,
+			'excerpt' => 800,
 		);
 
 		$lines = array();
