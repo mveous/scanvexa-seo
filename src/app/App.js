@@ -79,18 +79,6 @@ function navIcon( item ) {
 	}
 	const page = item.page || '';
 	const params = item.params || {};
-	if ( page.includes( 'refresh' ) ) {
-		return 'refresh';
-	}
-	if ( page.includes( 'links' ) ) {
-		return 'link';
-	}
-	if ( page.includes( 'bulk-ai' ) ) {
-		return 'sparkles';
-	}
-	if ( page.includes( 'redirects' ) ) {
-		return params.tab === 'log' ? 'alert' : 'redirect';
-	}
 	if ( page.includes( 'setup' ) ) {
 		return 'wand';
 	}

@@ -288,7 +288,7 @@
 	}
 
 	/**
-	 * Redirects screen: "select all" checkbox and confirm-before-submit buttons.
+	 * Tables (also used by add-ons): "select all" checkbox and confirm-before-submit buttons.
 	 */
 	function initRedirectsTables() {
 		document.querySelectorAll( '.scvx-check-all' ).forEach( function ( master ) {

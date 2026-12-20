@@ -1144,10 +1144,6 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 	margin-block-start: 12px;
 }
 
-/* Redirects & 404s */
-.scvx-redirects > .scvx-grid {
-	margin-block-end: 16px;
-}
 .scvx-subtabs {
 	display: flex;
 	gap: 4px;
@@ -1294,12 +1290,6 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 	.scvx-form__actions {
 		flex-wrap: wrap;
 	}
-}
-.scvx-redirects .scvx-card__header + .scvx-field__help + .scvx-toolbar {
-	margin-block-start: 12px;
-}
-.scvx-redirects .scvx-pill {
-	margin-block-start: 0;
 }
 
 /* Settings nav: keep labels readable next to status badges */

@@ -47,10 +47,6 @@ final class ReactApp implements Registrable {
 		$map = array(
 			Menu::DASHBOARD_SLUG       => 'issues' === $view ? 'issues' : 'dashboard',
 			Menu::SETTINGS_SLUG        => self::SETTINGS,
-			Menu::REDIRECTS_SLUG       => 'redirects',
-			'scanvexa-seo-bulk-ai'     => 'bulk-ai',
-			'scanvexa-seo-links'       => 'links',
-			'scanvexa-seo-refresh'     => 'refresh',
 			'scanvexa-seo-setup'       => 'setup',
 		);
 
@@ -254,27 +250,13 @@ final class ReactApp implements Registrable {
 		};
 
 		// Keep the scan workflow visible and collect editing and maintenance tools together.
-		$premium = \Scvx\Core\Plugin::premium();
-		$nav     = array(
+		$nav   = array(
 			array_merge( $link( __( 'Dashboard', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG ), array( 'exact' => true, 'icon' => 'dashboard' ) ),
 			array_merge( $link( __( 'SEO issues', 'scanvexa-seo' ), Menu::DASHBOARD_SLUG, array( 'view' => 'issues' ) ), array( 'icon' => 'audit' ) ),
 		);
 		$tools = array();
 		if ( $can( 'edit_seo_meta' ) ) {
 			$tools[] = array_merge( $link( __( 'Bulk editor', 'scanvexa-seo' ), 'scanvexa-seo-bulk-editor' ), array( 'icon' => 'edit', 'match' => 'page' ) );
-		}
-		if ( $premium && $can( 'manage_redirects' ) ) {
-			$tools[] = array_merge( $link( __( 'Redirects', 'scanvexa-seo' ), Menu::REDIRECTS_SLUG ), array( 'icon' => 'redirect', 'match' => 'page' ) );
-		}
-
-		if ( $premium && $can( 'view_dashboard' ) ) {
-			$tools[] = $link( __( 'Content refresh', 'scanvexa-seo' ), 'scanvexa-seo-refresh' );
-		}
-		if ( $premium && $can( 'manage_redirects' ) ) {
-			$tools[] = $link( __( 'Link health', 'scanvexa-seo' ), 'scanvexa-seo-links' );
-		}
-		if ( $premium && $can( 'use_ai_generation' ) ) {
-			$tools[] = $link( __( 'Bulk AI titles & descriptions', 'scanvexa-seo' ), 'scanvexa-seo-bulk-ai' );
 		}
 		if ( $tools ) {
 			$nav[] = array( 'label' => __( 'Tools', 'scanvexa-seo' ), 'icon' => 'admin-tools', 'children' => $tools );

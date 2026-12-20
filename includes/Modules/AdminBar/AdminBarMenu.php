@@ -79,12 +79,8 @@ final class AdminBarMenu {
 		$children = array(
 			'scvx-seo-dashboard' => array( __( 'Dashboard', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::DASHBOARD_SLUG ) ),
 			'scvx-seo-audit'     => array( __( 'Site Audit', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::DASHBOARD_SLUG . '&view=issues' ) ),
-			'scvx-seo-redirects' => array( __( 'Redirects', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::REDIRECTS_SLUG ) ),
 			'scvx-seo-settings'  => array( __( 'Settings', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) ),
 		);
-		if ( ! Plugin::premium() ) {
-			unset( $children['scvx-seo-redirects'] );
-		}
 		foreach ( $children as $id => $child ) {
 			$bar->add_node(
 				array(

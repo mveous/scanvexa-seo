@@ -10,7 +10,6 @@ namespace Scvx\Admin;
 
 use Scvx\Admin\Views\DashboardView;
 use Scvx\Admin\Views\IssuesView;
-use Scvx\Admin\Views\RedirectsView;
 use Scvx\Admin\Views\SettingsView;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
@@ -24,7 +23,6 @@ final class Menu implements Registrable {
 
 	public const DASHBOARD_SLUG = 'scanvexa-seo';
 	public const SETTINGS_SLUG  = 'scanvexa-seo-settings';
-	public const REDIRECTS_SLUG = 'scanvexa-seo-redirects';
 	/** Submenu link to the Site audit view (a URL, not a page of its own). */
 	public const AUDIT_URL = 'admin.php?page=scanvexa-seo&view=issues';
 
@@ -33,22 +31,6 @@ final class Menu implements Registrable {
 		add_action( 'admin_menu', array( $this, 'order_submenu' ), 999 );
 		add_filter( 'parent_file', array( $this, 'keep_menu_active' ) );
 		add_filter( 'submenu_file', array( $this, 'keep_submenu_active' ) );
-	}
-
-	public function render_redirects(): void {
-		if ( ! \Scvx\Core\Plugin::premium() ) {
-			return;
-		}
-
-		if ( ! current_user_can( $this->capability( 'manage_redirects' ) ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'scanvexa-seo' ) );
-		}
-
-		if ( ReactApp::render( 'redirects' ) ) {
-			return;
-		}
-
-		( new RedirectsView() )->render();
 	}
 
 	public function add_menu(): void {
@@ -159,7 +141,6 @@ final class Menu implements Registrable {
 	 */
 	private function submenu_items(): array {
 		$s = self::SETTINGS_SLUG;
-		$r = self::REDIRECTS_SLUG;
 		$d = self::DASHBOARD_SLUG;
 
 		$items = array(
@@ -174,11 +155,6 @@ final class Menu implements Registrable {
 			array( 'label' => __( 'Tools', 'scanvexa-seo' ), 'slug' => $s . '&tab=tools', 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 			array( 'label' => __( 'Settings', 'scanvexa-seo' ), 'slug' => $s, 'cap' => 'manage_settings', 'render' => 'render_settings' ),
 		);
-
-		if ( \Scvx\Core\Plugin::premium() ) {
-			$items[] = array( 'label' => __( 'Redirects', 'scanvexa-seo' ), 'slug' => $r, 'cap' => 'manage_redirects', 'render' => 'render_redirects' );
-			$items[] = array( 'label' => __( '404 Monitor', 'scanvexa-seo' ), 'slug' => $r . '&tab=log', 'cap' => 'manage_redirects', 'render' => 'render_redirects' );
-		}
 
 		/**
 		 * Lets feature modules add their own submenu entries. Each item needs
@@ -209,9 +185,6 @@ final class Menu implements Registrable {
 
 		if ( self::DASHBOARD_SLUG === $page && 'issues' === $view ) {
 			return self::DASHBOARD_SLUG . '&view=issues';
-		}
-		if ( self::REDIRECTS_SLUG === $page && 'log' === $tab ) {
-			return self::REDIRECTS_SLUG . '&tab=log';
 		}
 		if ( self::SETTINGS_SLUG === $page ) {
 			$deep = array(
