@@ -10,7 +10,6 @@
 namespace Scvx\Modules\Abilities;
 
 use Scvx\Core\Plugin;
-use Scvx\Redirects\RedirectManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -98,48 +97,6 @@ final class AbilityDefinitions {
 				'permission_callback' => array( self::class, 'can_edit_post_seo' ),
 				'readonly'            => true,
 			),
-			'scanvexa/list-redirects'   => array(
-				'label'               => __( 'List redirects', 'scanvexa-seo' ),
-				'description'         => __( 'Lists redirect rules with their targets, type and hit counts.', 'scanvexa-seo' ),
-				'input_schema'        => self::schema_object(
-					array(
-						'status'   => array( 'type' => 'string', 'enum' => array( 'active', 'inactive' ) ),
-						'search'   => array( 'type' => 'string', 'maxLength' => 200 ),
-						'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ),
-						'page'     => array( 'type' => 'integer', 'minimum' => 1, 'default' => 1 ),
-					)
-				),
-				'output_schema'       => self::schema_object(
-					array(
-						'total' => array( 'type' => 'integer' ),
-						'items' => array( 'type' => 'array', 'items' => array( 'type' => 'object' ) ),
-					)
-				),
-				'execute_callback'    => array( self::class, 'list_redirects' ),
-				'permission_callback' => self::can( 'manage_redirects' ),
-				'readonly'            => true,
-			),
-			'scanvexa/list-404s'        => array(
-				'label'               => __( 'List 404 errors', 'scanvexa-seo' ),
-				'description'         => __( 'Lists missing URLs that visitors or crawlers requested, most requested first.', 'scanvexa-seo' ),
-				'input_schema'        => self::schema_object(
-					array(
-						'view'     => array( 'type' => 'string', 'enum' => array( 'open', 'ignored' ), 'default' => 'open' ),
-						'search'   => array( 'type' => 'string', 'maxLength' => 200 ),
-						'per_page' => array( 'type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'default' => 20 ),
-						'page'     => array( 'type' => 'integer', 'minimum' => 1, 'default' => 1 ),
-					)
-				),
-				'output_schema'       => self::schema_object(
-					array(
-						'total' => array( 'type' => 'integer' ),
-						'items' => array( 'type' => 'array', 'items' => array( 'type' => 'object' ) ),
-					)
-				),
-				'execute_callback'    => array( self::class, 'list_404s' ),
-				'permission_callback' => self::can( 'manage_redirects' ),
-				'readonly'            => true,
-			),
 		);
 
 		if ( $with_writes ) {
@@ -180,27 +137,6 @@ final class AbilityDefinitions {
 				'permission_callback' => array( self::class, 'can_write_issues' ),
 				'readonly'            => false,
 			);
-			$defs['scanvexa/create-redirect'] = array(
-				'label'               => __( 'Create a redirect', 'scanvexa-seo' ),
-				'description'         => __( 'Adds an exact-match redirect from an old path to a new path or URL (for example to fix a 404). Types: 301, 302, 307, 308 or 410 (gone, no target).', 'scanvexa-seo' ),
-				'input_schema'        => self::schema_object(
-					array(
-						'source'        => array( 'type' => 'string', 'maxLength' => 500, 'description' => 'Old path, for example /old-page/' ),
-						'target'        => array( 'type' => 'string', 'maxLength' => 500, 'description' => 'New path starting with / or a full https:// URL. Ignored for 410.' ),
-						'redirect_type' => array( 'type' => 'integer', 'enum' => array( 301, 302, 307, 308, 410 ), 'default' => 301 ),
-					),
-					array( 'source' )
-				),
-				'output_schema'       => self::schema_object( array( 'id' => array( 'type' => 'integer' ), 'source' => array( 'type' => 'string' ) ) ),
-				'execute_callback'    => array( self::class, 'create_redirect' ),
-				'permission_callback' => array( self::class, 'can_write_redirects' ),
-				'readonly'            => false,
-			);
-		}
-
-		// Redirects and the 404 log are Pro features.
-		if ( ! Plugin::premium() ) {
-			unset( $defs['scanvexa/list-redirects'], $defs['scanvexa/list-404s'], $defs['scanvexa/create-redirect'] );
 		}
 
 		foreach ( $defs as $name => $def ) {
@@ -309,16 +245,6 @@ final class AbilityDefinitions {
 		return AbilitiesModule::options()['allow_writes'] && $caps && $caps->current_user_can( 'edit_seo_meta' );
 	}
 
-	/**
-	 * @param mixed $input
-	 */
-	public static function can_write_redirects( $input = null ) {
-		unset( $input );
-		$caps = Plugin::instance()->get( 'capabilities' );
-
-		return AbilitiesModule::options()['allow_writes'] && $caps && $caps->current_user_can( 'manage_redirects' );
-	}
-
 	// -----------------------------------------------------------------
 	// Callbacks.
 	// -----------------------------------------------------------------
@@ -375,36 +301,6 @@ final class AbilityDefinitions {
 		}
 
 		return array( 'issue_id' => $issue_id, 'status' => $status );
-	}
-
-	/**
-	 * @param mixed $input
-	 * @return array<string,mixed>|\WP_Error
-	 */
-	public static function create_redirect( $input = null ) {
-		$input   = is_array( $input ) ? $input : array();
-		$manager = RedirectManager::instance();
-
-		if ( ! self::can_write_redirects( $input ) ) {
-			return new \WP_Error( 'scvx_forbidden', __( 'Creating redirects through AI assistants is not allowed for this user or is switched off.', 'scanvexa-seo' ), array( 'status' => 403 ) );
-		}
-		if ( ! $manager ) {
-			return new \WP_Error( 'scvx_unavailable', __( 'Redirects are not available.', 'scanvexa-seo' ), array( 'status' => 503 ) );
-		}
-
-		$result = $manager->save_rule(
-			array(
-				'source_path'   => sanitize_text_field( (string) ( $input['source'] ?? '' ) ),
-				'target_path'   => sanitize_text_field( (string) ( $input['target'] ?? '' ) ),
-				'redirect_type' => (int) ( $input['redirect_type'] ?? 301 ),
-				'match_type'    => 'exact',
-			)
-		);
-		if ( is_wp_error( $result ) ) {
-			return $result;
-		}
-
-		return array( 'id' => (int) $result, 'source' => sanitize_text_field( (string) ( $input['source'] ?? '' ) ) );
 	}
 
 	/**
@@ -559,83 +455,6 @@ final class AbilityDefinitions {
 			'focus_keyword'   => (string) $repository->get( $post_id, 'focus_keyword' ),
 			'noindex'         => (bool) $repository->get( $post_id, 'robots_noindex' ),
 			'canonical'       => (string) $repository->get( $post_id, 'canonical' ),
-		);
-	}
-
-	/**
-	 * @param mixed $input
-	 * @return array<string,mixed>
-	 */
-	public static function list_redirects( $input = null ): array {
-		$input   = is_array( $input ) ? $input : array();
-		$manager = RedirectManager::instance();
-		if ( ! $manager ) {
-			return array( 'total' => 0, 'items' => array() );
-		}
-
-		$result = $manager->list_rules(
-			array(
-				'status'   => sanitize_key( (string) ( $input['status'] ?? '' ) ),
-				'search'   => sanitize_text_field( (string) ( $input['search'] ?? '' ) ),
-				'per_page' => (int) ( $input['per_page'] ?? 20 ),
-				'page'     => (int) ( $input['page'] ?? 1 ),
-			)
-		);
-
-		$items = array();
-		foreach ( $result['items'] as $row ) {
-			$items[] = array(
-				'id'          => (int) $row['id'],
-				'source'      => (string) $row['source_path'],
-				'target'      => (string) $row['target_path'],
-				'type'        => (int) $row['redirect_type'],
-				'match_type'  => (string) $row['match_type'],
-				'status'      => (string) $row['status'],
-				'hits'        => (int) $row['hits'],
-				'last_hit_at' => isset( $row['last_hit_at'] ) ? (string) $row['last_hit_at'] : null,
-			);
-		}
-
-		return array(
-			'total' => (int) $result['total'],
-			'items' => $items,
-		);
-	}
-
-	/**
-	 * @param mixed $input
-	 * @return array<string,mixed>
-	 */
-	public static function list_404s( $input = null ): array {
-		$input   = is_array( $input ) ? $input : array();
-		$manager = RedirectManager::instance();
-		if ( ! $manager ) {
-			return array( 'total' => 0, 'items' => array() );
-		}
-
-		$result = $manager->list_404(
-			array(
-				'view'     => 'ignored' === ( $input['view'] ?? '' ) ? 'ignored' : 'open',
-				'search'   => sanitize_text_field( (string) ( $input['search'] ?? '' ) ),
-				'per_page' => (int) ( $input['per_page'] ?? 20 ),
-				'page'     => (int) ( $input['page'] ?? 1 ),
-			)
-		);
-
-		$items = array();
-		foreach ( $result['items'] as $row ) {
-			$items[] = array(
-				'id'         => (int) $row['id'],
-				'path'       => (string) $row['path'],
-				'hits'       => (int) $row['hits'],
-				'first_seen' => (string) $row['first_seen'],
-				'last_seen'  => (string) $row['last_seen'],
-			);
-		}
-
-		return array(
-			'total' => (int) $result['total'],
-			'items' => $items,
 		);
 	}
 }

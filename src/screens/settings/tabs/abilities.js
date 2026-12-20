@@ -105,7 +105,7 @@ function ConnectSteps( { mcp, writes } ) {
 				) }{ ' ' }
 				{ writes
 					? __(
-							'Claude can apply SEO titles, descriptions, redirects and dismissals because writes are allowed above.',
+							'Claude can apply SEO titles, descriptions and dismissals because writes are allowed above.',
 							'scanvexa-seo'
 					  )
 					: __(
@@ -179,7 +179,7 @@ export function AssistantSections( { s } ) {
 					<ToggleRow
 						label={ __( 'Expose SEO abilities to AI assistants', 'scanvexa-seo' ) }
 						help={ __(
-							'Read-only: health score, issues, post SEO fields, redirects and 404 log.',
+							'Read-only: health score, issues, post SEO fields and post text.',
 							'scanvexa-seo'
 						) }
 						checked={ !! v.enabled }
@@ -196,7 +196,7 @@ export function AssistantSections( { s } ) {
 							'scanvexa-seo'
 						) }
 						help={ __(
-							'Lets a signed-in user update the SEO title, description, focus keyword, noindex and canonical URL, add redirects and dismiss issues through an assistant. Off by default. Needs the option above.',
+							'Lets a signed-in user update the SEO title, description, focus keyword, noindex and canonical URL and dismiss issues through an assistant. Off by default. Needs the option above.',
 							'scanvexa-seo'
 						) }
 						checked={ !! v.allow_writes }

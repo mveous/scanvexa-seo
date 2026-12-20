@@ -85,7 +85,7 @@ final class AbilitiesModule implements Registrable {
 			self::CATEGORY,
 			array(
 				'label'       => __( 'Scanvexa SEO', 'scanvexa-seo' ),
-				'description' => __( 'Read SEO health, issues, redirects and post SEO settings from this site.', 'scanvexa-seo' ),
+				'description' => __( 'Read SEO health, issues and post SEO settings from this site.', 'scanvexa-seo' ),
 			)
 		);
 	}

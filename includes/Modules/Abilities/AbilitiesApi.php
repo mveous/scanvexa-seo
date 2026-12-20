@@ -44,7 +44,7 @@ final class AbilitiesApi extends AbstractController {
 				'name'  => $row[0],
 				'data'  => $row[1],
 				'who'   => $row[2],
-				'write' => in_array( $row[0], array( 'scanvexa/update-post-seo', 'scanvexa/dismiss-issue', 'scanvexa/create-redirect' ), true ),
+				'write' => in_array( $row[0], array( 'scanvexa/update-post-seo', 'scanvexa/dismiss-issue' ), true ),
 			);
 		}
 
