@@ -17,6 +17,7 @@ use Scvx\Admin\ReactApp;
 use Scvx\Admin\ListColumns;
 use Scvx\Admin\Menu;
 use Scvx\Admin\Settings;
+use Scvx\CLI\Command;
 use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Content\Analyzer\SeoAnalyzer;
 use Scvx\Cron\Scheduler;
@@ -163,6 +164,10 @@ final class Plugin {
 			if ( $service instanceof Registrable ) {
 				$service->register();
 			}
+		}
+
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'scanvexa', new Command( $this ) );
 		}
 	}
 
