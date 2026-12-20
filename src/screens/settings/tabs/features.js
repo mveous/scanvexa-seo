@@ -4,15 +4,16 @@
 import { __ } from '@wordpress/i18n';
 
 import { Disclosure } from '../../../components/ui';
-import { SettingsForm, useSection } from '../useSection';
+import { SettingsForm, useMulti } from '../useSection';
 import { Switch } from '../yoast/blocks';
 import { Panel, Switches } from '../yoast/panel';
 
 export default function FeaturesTab() {
-	const f = useSection( 'features' );
+	const form = useMulti( [ 'features', 'content' ] );
+	const [ f, content ] = form.states;
 
 	return (
-		<SettingsForm state={ f }>
+		<SettingsForm state={ form }>
 			<Panel title={ __( 'Essential features', 'scanvexa-seo' ) }>
 				<Switches>
 					<Switch
@@ -30,6 +31,11 @@ export default function FeaturesTab() {
 							'scanvexa-seo'
 						) }
 						{ ...f.bindToggle( 'readability_analysis' ) }
+					/>
+					<Switch
+						label={ __( 'Focus keyword and keyword-based analysis', 'scanvexa-seo' ) }
+						help={ __( 'Shows the focus keyword field and keyword checks in the post editor.', 'scanvexa-seo' ) }
+						{ ...content.bindToggle( 'focus_keyword_enabled' ) }
 					/>
 				</Switches>
 			</Panel>
@@ -61,16 +67,6 @@ export default function FeaturesTab() {
 							) }
 							{ ...f.bindToggle( 'inclusive_language' ) }
 						/>
-					</Switches>
-				</Panel>
-				<Panel
-					title={ __( 'AI discovery & technical SEO', 'scanvexa-seo' ) }
-					description={ __(
-						'Sitemaps, files for AI assistants, and endpoints for developers.',
-						'scanvexa-seo'
-					) }
-				>
-					<Switches>
 						<Switch
 							label={ __( 'Cornerstone content', 'scanvexa-seo' ) }
 							help={ __(
@@ -79,6 +75,16 @@ export default function FeaturesTab() {
 							) }
 							{ ...f.bindToggle( 'cornerstone' ) }
 						/>
+					</Switches>
+				</Panel>
+				<Panel
+					title={ __( 'Developer endpoints', 'scanvexa-seo' ) }
+					description={ __(
+						'Access structured data and SEO metadata through the WordPress REST API.',
+						'scanvexa-seo'
+					) }
+				>
+					<Switches>
 						<Switch
 							label={ __( 'Schema aggregation endpoint', 'scanvexa-seo' ) }
 							help={ __(

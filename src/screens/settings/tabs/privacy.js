@@ -96,7 +96,7 @@ function Destinations( { rows } ) {
 			icon="shield"
 			title={ __( 'Where your data can go', 'scanvexa-seo' ) }
 			help={ __(
-				'Scans, the sitemap, schema, llms.txt, breadcrumbs and the AI-search readiness checks run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.',
+				'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.',
 				'scanvexa-seo'
 			) }
 		>

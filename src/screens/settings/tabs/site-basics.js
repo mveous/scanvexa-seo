@@ -1,12 +1,11 @@
-/** Site basics: names, tagline, separator (with a live preview), fallback image and preferences. */
+/** Site basics: names, tagline, separator (with a live preview), and fallback image. */
 import { __, sprintf } from '@wordpress/i18n';
 
 import { TextField } from '../../../components/ui';
 import { Segmented } from '../parts';
 import { SettingsForm, useMulti } from '../useSection';
-import { Switch } from '../yoast/blocks';
 import ImageField from '../yoast/ImageField';
-import { Grid, Panel, Switches } from '../yoast/panel';
+import { Grid, Panel } from '../yoast/panel';
 
 const SEPARATORS = [ '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' ];
 
@@ -100,18 +99,6 @@ export default function SiteBasics() {
 				</div>
 			</Panel>
 
-			<Panel>
-				<Switches>
-					<Switch
-						label={ __( 'Restrict advanced settings for authors', 'scanvexa-seo' ) }
-						help={ __(
-							'Only editors and administrators can open the Advanced section of the editor sidebar (recommended). Turn off to allow every user.',
-							'scanvexa-seo'
-						) }
-						{ ...seo.bindToggle( 'restrict_advanced' ) }
-					/>
-				</Switches>
-			</Panel>
 		</SettingsForm>
 	);
 }

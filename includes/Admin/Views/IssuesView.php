@@ -40,7 +40,6 @@ final class IssuesView implements View {
 			'content'   => __( 'Content', 'scanvexa-seo' ),
 			'schema'    => __( 'Schema', 'scanvexa-seo' ),
 			'images'    => __( 'Images', 'scanvexa-seo' ),
-			'geo'       => __( 'AI-search readiness', 'scanvexa-seo' ),
 		);
 		$status_labels   = array(
 			'open'      => __( 'Open', 'scanvexa-seo' ),

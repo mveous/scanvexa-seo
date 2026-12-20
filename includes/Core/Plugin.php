@@ -103,6 +103,7 @@ final class Plugin {
 
 		if ( $installed !== SCVX_DB_VERSION ) {
 			Migrator::install();
+			Migrator::remove_readiness_data();
 			update_option( 'scvx_db_version', SCVX_DB_VERSION );
 		}
 	}

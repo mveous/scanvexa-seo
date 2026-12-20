@@ -167,7 +167,7 @@ scvx_test(
 		$auditor = new SiteAuditor( new MetaRepository() );
 		$structure = array( 'headings' => array(), 'images' => array( array( 'src' => 'image.jpg', 'has_alt' => false ) ), 'links' => array(), 'word_count' => 15 );
 
-		scvx_call_private( $auditor, 'write_issues', $post, '', '', $structure, array( '/missing/' ), null, 'images' );
+		scvx_call_private( $auditor, 'write_issues', $post, '', '', $structure, array( '/missing/' ), 'images' );
 
 		assert_same( array( 'object_type' => $post->post_type, 'object_id' => $post->ID, 'category' => 'images' ), $GLOBALS['scvx_wpdb_deletes'][0][1] );
 		assert_same( array( 'missing_alt' ), array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] ) );
@@ -186,6 +186,24 @@ scvx_test(
 		assert_same( array( 'scope_conflict' => true ), scvx_call_private( $auditor, 'run_locked_batch', 25, 8, true, '', 0 ) );
 		assert_same( array( 'scope_conflict' => true ), scvx_call_private( $auditor, 'run_locked_batch', 25, 8, false, 'images', 3 ) );
 		assert_same( 'images', get_option( 'scvx_scan_state' )['category'] );
+	}
+);
+
+scvx_test(
+	'Upgrade removes stored AI-search readiness data and keeps everything else',
+	function () {
+		scvx_reset_options();
+		$GLOBALS['scvx_wpdb_deletes'] = array();
+		$GLOBALS['scvx_usage_count']  = 2;
+		update_option( 'scvx_last_scan_summary', array( 'overall' => 71, 'geo' => array( 'score' => 40 ), 'issues_by_severity' => array( 'high' => 2, 'medium' => 2, 'low' => 50 ) ) );
+		update_option( Settings::OPTION, array( 'seo' => array( 'site_name' => 'Keep' ), 'content' => array( 'focus_keyword_enabled' => false, 'geo_enabled' => true, 'geo_fresh_months' => 7 ) ) );
+
+		\Scvx\Database\Migrator::remove_readiness_data();
+
+		assert_same( array( array( 'wp_scvx_issues', array( 'category' => 'geo' ) ) ), $GLOBALS['scvx_wpdb_deletes'] );
+		assert_same( array( 'overall' => 71, 'issues_by_severity' => array( 'high' => 2, 'medium' => 2, 'low' => 2 ) ), get_option( 'scvx_last_scan_summary' ) );
+		assert_same( array( 'seo' => array( 'site_name' => 'Keep' ), 'content' => array( 'focus_keyword_enabled' => false ) ), get_option( Settings::OPTION ) );
+		unset( $GLOBALS['scvx_usage_count'] );
 	}
 );
 

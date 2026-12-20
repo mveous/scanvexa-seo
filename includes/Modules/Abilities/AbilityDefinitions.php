@@ -140,25 +140,6 @@ final class AbilityDefinitions {
 				'permission_callback' => self::can( 'manage_redirects' ),
 				'readonly'            => true,
 			),
-			'scanvexa/get-ai-readiness' => array(
-				'label'               => __( 'Get AI-search readiness', 'scanvexa-seo' ),
-				'description'         => __( 'Returns the site-wide AI-search (GEO) readiness score, the score per check, and whether robots.txt blocks AI crawlers. A heuristic, not a prediction of citations.', 'scanvexa-seo' ),
-				'input_schema'        => self::schema_object( array() ),
-				'output_schema'       => self::schema_object(
-					array(
-						'available'    => array( 'type' => 'boolean' ),
-						'score'        => array( 'type' => array( 'integer', 'null' ) ),
-						'pages_scored' => array( 'type' => 'integer' ),
-						'pages_total'  => array( 'type' => 'integer' ),
-						'checks'       => array( 'type' => 'array', 'items' => array( 'type' => 'object' ) ),
-						'robots_txt'   => array( 'type' => 'object' ),
-						'disclaimer'   => array( 'type' => 'string' ),
-					)
-				),
-				'execute_callback'    => array( self::class, 'get_ai_readiness' ),
-				'permission_callback' => self::can( 'view_dashboard' ),
-				'readonly'            => true,
-			),
 		);
 
 		if ( $with_writes ) {
@@ -655,54 +636,6 @@ final class AbilityDefinitions {
 		return array(
 			'total' => (int) $result['total'],
 			'items' => $items,
-		);
-	}
-
-	/**
-	 * @param mixed $input
-	 * @return array<string,mixed>
-	 */
-	public static function get_ai_readiness( $input = null ): array {
-		unset( $input );
-		$auditor = Plugin::instance()->get( 'seo.auditor' );
-		$summary = $auditor ? $auditor->get_latest_summary() : null;
-		$geo     = is_array( $summary ) && is_array( $summary['geo'] ?? null ) ? $summary['geo'] : null;
-
-		$disclaimer = \Scvx\Geo\GeoAnalyzer::disclaimer();
-		if ( null === $geo ) {
-			return array(
-				'available'    => false,
-				'score'        => null,
-				'pages_scored' => 0,
-				'pages_total'  => 0,
-				'checks'       => array(),
-				'robots_txt'   => (object) array(),
-				'disclaimer'   => $disclaimer,
-			);
-		}
-
-		$checks = array();
-		foreach ( (array) ( $geo['pillars'] ?? array() ) as $id => $pillar ) {
-			$checks[] = array(
-				'id'    => sanitize_key( (string) $id ),
-				'label' => (string) ( $pillar['label'] ?? '' ),
-				'score' => isset( $pillar['score'] ) ? (int) $pillar['score'] : null,
-			);
-		}
-
-		$robots = (array) ( $geo['robots']['summary'] ?? array() );
-
-		return array(
-			'available'    => true,
-			'score'        => isset( $geo['score'] ) ? (int) $geo['score'] : null,
-			'pages_scored' => (int) ( $geo['pages_scored'] ?? 0 ),
-			'pages_total'  => (int) ( $geo['pages_total'] ?? 0 ),
-			'checks'       => $checks,
-			'robots_txt'   => (object) array(
-				'status'  => (string) ( $robots['status'] ?? '' ),
-				'message' => isset( $robots['message'] ) ? (string) $robots['message'] : '',
-			),
-			'disclaimer'   => $disclaimer,
 		);
 	}
 }

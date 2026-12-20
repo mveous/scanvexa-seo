@@ -97,9 +97,6 @@ final class DashboardView implements View {
 		if ( ! $google_connected ) {
 			$steps[] = array( '', __( 'Connect Google', 'scanvexa-seo' ), __( 'See real clicks, queries, page views and speed alongside your scan results.', 'scanvexa-seo' ), $this->settings_url( 'google' ), __( 'Set up', 'scanvexa-seo' ) );
 		}
-		if ( 'fail' === $robots_status ) {
-			$steps[] = array( '', __( 'Review your robots.txt', 'scanvexa-seo' ), __( 'It blocks AI search crawlers from your whole site. Keep it if that is intended.', 'scanvexa-seo' ), $this->settings_url( 'tools' ), __( 'Open tools', 'scanvexa-seo' ) );
-		}
 		$steps = array_slice( $steps, 0, 4 );
 		?>
 		<div class="scvx-page">

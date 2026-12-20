@@ -111,6 +111,16 @@ final class ExtrasTab implements View {
 			<section class="scvx-card">
 				<div class="scvx-card__header"><h3 class="scvx-card__title"><?php esc_html_e( 'Who can use what', 'scanvexa-seo' ); ?></h3></div>
 				<p class="scvx-field__help"><?php esc_html_e( 'Choose the lowest role allowed for each part of the plugin. Administrators can always do everything. Actions that change your site or settings can only be given to administrators or editors.', 'scanvexa-seo' ); ?></p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-form">
+					<input type="hidden" name="action" value="scvx_save_settings" />
+					<input type="hidden" name="tab" value="seo" />
+					<input type="hidden" name="settings_part" value="editor_access" />
+					<?php wp_nonce_field( 'scvx_settings' ); ?>
+					<div class="scvx-field scvx-field--checkbox">
+						<label><input type="checkbox" name="settings[restrict_advanced]" value="1" <?php checked( $this->values['seo']['restrict_advanced'] ); ?> /> <?php esc_html_e( 'Restrict advanced settings for authors', 'scanvexa-seo' ); ?></label>
+					</div>
+					<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save editor access', 'scanvexa-seo' ); ?></button>
+				</form>
 				<?php $this->open_form( 'roles' ); ?>
 					<?php
 					$labels = array(

@@ -1,8 +1,9 @@
-/** Crawl optimization: remove unwanted metadata, feeds, plus image and link handling. */
+/** Crawl optimization: crawler rules, metadata cleanup, feeds, and external links. */
 import { __, sprintf } from '@wordpress/i18n';
 
-import { Badge } from '../../../components/ui';
-import { SettingsForm, useSection } from '../useSection';
+import { useFetch } from '../../../api';
+import { Badge, ErrorBox, Notice, TextArea } from '../../../components/ui';
+import { SettingsForm, useMulti } from '../useSection';
 import { Switch } from '../yoast/blocks';
 import { Panel } from '../yoast/panel';
 
@@ -34,7 +35,9 @@ function Tiles( { s, items } ) {
 }
 
 export default function CrawlOptimization() {
-	const s = useSection( 'output' );
+	const form = useMulti( [ 'output', 'tools' ] );
+	const [ s, tools ] = form.states;
+	const status = useFetch( 'tools/status' );
 	const v = s.values || {};
 	const meta = [
 		[
@@ -98,7 +101,7 @@ export default function CrawlOptimization() {
 	];
 
 	return (
-		<SettingsForm state={ s }>
+		<SettingsForm state={ form }>
 			<Panel
 				lead
 				title={ __( 'Remove unwanted metadata', 'scanvexa-seo' ) }
@@ -109,6 +112,50 @@ export default function CrawlOptimization() {
 				actions={ <Count values={ v } keys={ meta.map( ( m ) => m[ 0 ] ) } /> }
 			>
 				<Tiles s={ s } items={ meta } />
+			</Panel>
+
+			<Panel
+				title={ __( 'robots.txt editor', 'scanvexa-seo' ) }
+				description={ __(
+					'Tell crawlers what they may visit. Leave this off to keep the WordPress default.',
+					'scanvexa-seo'
+				) }
+			>
+				{ status.error && <ErrorBox message={ status.error } onRetry={ status.reload } /> }
+				{ status.data?.robots_file_exists && (
+					<Notice status="warning">
+						{ __(
+							'A physical robots.txt file exists in your site root. The web server serves it directly, so the rules below have no effect until you delete or rename that file.',
+							'scanvexa-seo'
+						) }
+					</Notice>
+				) }
+				<div className="scvx-gp-switches">
+					<Switch
+						label={ __(
+							'Use the rules below instead of the WordPress default',
+							'scanvexa-seo'
+						) }
+						{ ...tools.bindToggle( 'robots_txt_enabled' ) }
+					/>
+				</div>
+				{ tools.values?.robots_txt_enabled && (
+					<div className="scvx-tk-mono">
+						<TextArea
+							rows={ 9 }
+							label={ __( 'robots.txt rules', 'scanvexa-seo' ) }
+							placeholder={
+								'User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php'
+							}
+							help={ __(
+								'Your XML sitemap link is added automatically when the sitemap is enabled.',
+								'scanvexa-seo'
+							) }
+							spellCheck={ false }
+							{ ...tools.bind( 'robots_txt' ) }
+						/>
+					</div>
+				) }
 			</Panel>
 
 			<Panel

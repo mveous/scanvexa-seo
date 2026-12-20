@@ -1,7 +1,7 @@
 /**
  * Site tools: automatic image ALT text, header/footer code, HTML sitemap
- * shortcode, primary category and who-can-use-what. These live in their own
- * option (scvx_extras), so each card saves on its own through scvx/v1/extras.
+ * shortcode, primary category and role permissions. Each editable section
+ * saves independently to its existing settings endpoint.
  */
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -9,6 +9,7 @@ import { __ } from '@wordpress/i18n';
 import { api, useFetch } from '../../../api';
 import { useToast } from '../../../components/toasts';
 import { Button, Chip, ErrorBox, Loading, Notice, TextArea, TextField } from '../../../components/ui';
+import { SettingsForm, useSection } from '../useSection';
 import { Advanced, Rows, SaveFoot, Section, TabPage, ToggleRow } from '../tabkit';
 
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
@@ -237,6 +238,7 @@ function InfoCards() {
 }
 
 function Roles( { data, onSaved } ) {
+	const seo = useSection( 'seo' );
 	const roleNames = {
 		administrator: __( 'Administrator', 'scanvexa-seo' ),
 		editor: __( 'Editor', 'scanvexa-seo' ),
@@ -264,6 +266,18 @@ function Roles( { data, onSaved } ) {
 				'scanvexa-seo'
 			) }
 		>
+			<SettingsForm state={ seo }>
+				<Rows>
+					<ToggleRow
+						label={ __( 'Restrict advanced settings for authors', 'scanvexa-seo' ) }
+						help={ __(
+							'Only editors and administrators can open the Advanced section of the editor sidebar (recommended). Turn off to allow every user.',
+							'scanvexa-seo'
+						) }
+						{ ...seo.bindToggle( 'restrict_advanced' ) }
+					/>
+				</Rows>
+			</SettingsForm>
 			<form onSubmit={ form.save } className="scvx-form">
 				<div className="scvx-table-wrap">
 					<table className="widefat striped scvx-table scvx-tk-matrix">

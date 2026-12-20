@@ -35,7 +35,7 @@ final class PrivacyTab implements View {
 		?>
 		<h3><?php esc_html_e( 'Where your data can go', 'scanvexa-seo' ); ?></h3>
 		<p class="scvx-field__help">
-			<?php esc_html_e( 'Scans, the sitemap, schema, llms.txt, breadcrumbs and the AI-search readiness checks run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.', 'scanvexa-seo' ); ?>
+			<?php esc_html_e( 'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.', 'scanvexa-seo' ); ?>
 		</p>
 		<table class="widefat striped">
 			<thead>

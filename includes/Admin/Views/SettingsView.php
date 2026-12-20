@@ -13,7 +13,7 @@ use Scvx\Admin\Views\SettingsTabs\AdvancedTab;
 use Scvx\Admin\Views\SettingsTabs\AiTab;
 use Scvx\Admin\Views\SettingsTabs\BreadcrumbsTab;
 use Scvx\Admin\Views\SettingsTabs\CompatibilityTab;
-use Scvx\Admin\Views\SettingsTabs\ContentTab;
+use Scvx\Admin\Views\SettingsTabs\FeaturesTab;
 use Scvx\Admin\Views\SettingsTabs\ExtrasTab;
 use Scvx\Admin\Views\SettingsTabs\GeneralTab;
 use Scvx\Admin\Views\SettingsTabs\GoogleTab;
@@ -53,6 +53,9 @@ final class SettingsView implements View {
 		}
 
 		$current = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'general'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'content' === $current ) {
+			$current = 'features';
+		}
 		if ( ! isset( $tabs[ $current ] ) ) {
 			$current = 'general';
 		}
@@ -161,7 +164,6 @@ final class SettingsView implements View {
 			'tools' => __( 'Tools', 'scanvexa-seo' ),
 			'extras' => __( 'Site tools', 'scanvexa-seo' ),
 			'google' => __( 'Google', 'scanvexa-seo' ),
-			'content' => __( 'Content', 'scanvexa-seo' ),
 			'schema' => __( 'Schema', 'scanvexa-seo' ),
 			'sitemap' => __( 'Sitemap', 'scanvexa-seo' ),
 			'breadcrumbs' => __( 'Breadcrumbs', 'scanvexa-seo' ),
@@ -274,10 +276,6 @@ final class SettingsView implements View {
 				'icon' => 'arrow-right-alt',
 				'desc' => __( 'Defaults for the breadcrumb shortcode. Attributes on the shortcode override these.', 'scanvexa-seo' ),
 			),
-			'content'       => array(
-				'icon' => 'media-text',
-				'desc' => __( 'Content analysis options, including the AI-search readiness checks.', 'scanvexa-seo' ),
-			),
 			'schema'        => array(
 				'icon' => 'code-standards',
 				'desc' => __( 'Structured data that describes your organization to search engines.', 'scanvexa-seo' ),
@@ -292,11 +290,11 @@ final class SettingsView implements View {
 			),
 			'output'        => array(
 				'icon' => 'admin-appearance',
-				'desc' => __( 'Verification codes, page head clean-up, RSS text, image ALT text and external links.', 'scanvexa-seo' ),
+				'desc' => __( 'Verification codes, robots.txt, page head clean-up, RSS text and external links.', 'scanvexa-seo' ),
 			),
 			'tools'         => array(
 				'icon' => 'admin-tools',
-				'desc' => __( 'robots.txt, IndexNow, importing from other SEO plugins, and settings export.', 'scanvexa-seo' ),
+				'desc' => __( 'IndexNow, SEO plugin imports, settings backup and uninstall options.', 'scanvexa-seo' ),
 			),
 			'compatibility' => array(
 				'icon' => 'plugins-checked',
@@ -304,7 +302,7 @@ final class SettingsView implements View {
 			),
 			'advanced'      => array(
 				'icon' => 'admin-settings',
-				'desc' => __( 'Manual scan limits and data removal.', 'scanvexa-seo' ),
+				'desc' => __( 'Set the maximum posts and time per scan batch.', 'scanvexa-seo' ),
 			),
 			'privacy'       => array(
 				'icon' => 'shield',
@@ -332,7 +330,7 @@ final class SettingsView implements View {
 		return array(
 			__( 'Setup', 'scanvexa-seo' )              => array( 'general', 'features', 'ai', 'google' ),
 			__( 'Search appearance', 'scanvexa-seo' )  => array( 'seo', 'titles', 'social', 'breadcrumbs' ),
-			__( 'Content and markup', 'scanvexa-seo' ) => array( 'content', 'schema', 'sitemap', 'llms' ),
+			__( 'Content and markup', 'scanvexa-seo' ) => array( 'schema', 'sitemap', 'llms' ),
 			__( 'Site and tools', 'scanvexa-seo' )     => array( 'output', 'tools', 'extras', 'compatibility', 'advanced' ),
 			__( 'Privacy', 'scanvexa-seo' )            => array( 'privacy' ),
 		);
@@ -357,7 +355,7 @@ final class SettingsView implements View {
 			'tools'         => new ToolsTab( $values ),
 			'extras'        => new ExtrasTab( $values ),
 			'google'        => new GoogleTab( $values, $plugin->get( 'google.connection' ), $plugin->get( 'google.data' ) ),
-			'content'       => new ContentTab( $values ),
+			'features'      => new FeaturesTab( $values ),
 			'schema'        => new SchemaTab( $values ),
 			'sitemap'       => new SitemapTab( $values ),
 			'breadcrumbs'   => new BreadcrumbsTab( $values ),

@@ -203,8 +203,6 @@ final class Settings implements Registrable {
 			),
 			'content' => array(
 				'focus_keyword_enabled' => true,
-				'geo_enabled'           => true,
-				'geo_fresh_months'      => 12,
 			),
 			'advanced' => array(
 				'remove_data_on_uninstall' => false,
@@ -262,6 +260,25 @@ final class Settings implements Registrable {
 		}
 
 		$raw     = isset( $_POST['settings'] ) && is_array( $_POST['settings'] ) ? wp_unslash( $_POST['settings'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified in guard() above; $raw is sanitized two lines below via the per-tab sanitizer callback, which whitelists every field.
+		// Classic tabs can host controls from different option sections.
+		$part = isset( $_POST['settings_part'] ) ? sanitize_key( wp_unslash( $_POST['settings_part'] ) ) : '';
+		$parts = array(
+			'editor_analysis' => array( 'features', 'features', array( 'seo_analysis', 'readability_analysis', 'cornerstone' ) ),
+			'focus_keyword'   => array( 'content', 'features', array( 'focus_keyword_enabled' ) ),
+			'editor_access'   => array( 'seo', 'extras', array( 'restrict_advanced' ) ),
+			'robots_txt'      => array( 'tools', 'output', array( 'robots_txt_enabled', 'robots_txt' ) ),
+			'indexnow'        => array( 'tools', 'tools', array( 'indexnow_enabled' ) ),
+			'uninstall'       => array( 'advanced', 'tools', array( 'remove_data_on_uninstall' ) ),
+			'scan_limits'     => array( 'advanced', 'advanced', array( 'max_posts_per_run', 'max_seconds_per_run' ) ),
+		);
+		if ( isset( $parts[ $part ] ) && $tab === $parts[ $part ][0] ) {
+			list( , $return_tab, $fields ) = $parts[ $part ];
+			$fields = array_fill_keys( $fields, '' );
+			$values = array_replace( $this->get_all()[ $tab ], $fields, array_intersect_key( $raw, $fields ) );
+			$this->save_section( $tab, $values );
+			$this->redirect_back( $return_tab, 'saved' );
+		}
+
 		$clean   = call_user_func( $sanitizers[ $tab ], $raw );
 		$all     = $this->get_all();
 		$all[ $tab ] = array_replace( $all[ $tab ] ?? array(), $clean );
@@ -643,7 +660,7 @@ final class Settings implements Registrable {
 			'site_name'           => isset( $raw['site_name'] ) ? mb_substr( sanitize_text_field( $raw['site_name'] ), 0, 100 ) : '',
 			'alt_site_name'       => isset( $raw['alt_site_name'] ) ? mb_substr( sanitize_text_field( $raw['alt_site_name'] ), 0, 100 ) : '',
 			'site_image'          => isset( $raw['site_image'] ) ? esc_url_raw( $raw['site_image'] ) : '',
-			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ),
+			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ?? $this->get( 'seo', 'restrict_advanced' ) ),
 			'noindex_paginated'   => ! empty( $raw['noindex_paginated'] ),
 			'noindex_archives'    => ! empty( $raw['noindex_archives'] ),
 			'strip_category_base' => ! empty( $raw['strip_category_base'] ),
@@ -653,8 +670,6 @@ final class Settings implements Registrable {
 	private function sanitize_content( array $raw ): array {
 		return array(
 			'focus_keyword_enabled' => ! empty( $raw['focus_keyword_enabled'] ),
-			'geo_enabled'           => ! empty( $raw['geo_enabled'] ),
-			'geo_fresh_months'      => max( 1, min( 60, absint( $raw['geo_fresh_months'] ?? 12 ) ) ),
 		);
 	}
 

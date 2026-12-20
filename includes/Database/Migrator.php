@@ -36,6 +36,35 @@ final class Migrator {
 	}
 
 	/**
+	 * Clear what the removed AI-search readiness checks stored: their findings,
+	 * the site score and their settings. Safe to run more than once.
+	 */
+	public static function remove_readiness_data(): void {
+		global $wpdb;
+
+		$table   = self::table( 'issues' );
+		$deleted = $wpdb->delete( $table, array( 'category' => 'geo' ), array( '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+
+		$summary = get_option( 'scvx_last_scan_summary', null );
+		if ( is_array( $summary ) && ( $deleted || isset( $summary['geo'] ) ) ) {
+			unset( $summary['geo'] );
+			// The dashboard shows these stored totals until the next scan.
+			foreach ( array( 'high', 'medium', 'low' ) as $severity ) {
+				$summary['issues_by_severity'][ $severity ] = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+					$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = 'open' AND severity = %s", $severity ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from self::table(), not user input.
+				);
+			}
+			update_option( 'scvx_last_scan_summary', $summary, false );
+		}
+
+		$settings = get_option( 'scvx_settings', null );
+		if ( is_array( $settings ) && is_array( $settings['content'] ?? null ) ) {
+			unset( $settings['content']['geo_enabled'], $settings['content']['geo_fresh_months'] );
+			update_option( 'scvx_settings', $settings );
+		}
+	}
+
+	/**
 	 * @return string[] CREATE TABLE statements, dbDelta-formatted.
 	 */
 	private static function schemas( string $charset_collate ): array {

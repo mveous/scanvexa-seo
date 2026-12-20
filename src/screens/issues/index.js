@@ -43,7 +43,6 @@ const CATEGORIES = () => ( {
 	content: __( 'Content', 'scanvexa-seo' ),
 	schema: __( 'Schema', 'scanvexa-seo' ),
 	images: __( 'Images', 'scanvexa-seo' ),
-	geo: __( 'AI Search Readiness', 'scanvexa-seo' ),
 } );
 const STATUSES = () => ( {
 	open: __( 'Open', 'scanvexa-seo' ),

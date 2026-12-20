@@ -8,8 +8,8 @@
  * The built-in destinations were traced from the code: the only outbound
  * network traffic in Scanvexa SEO Free is to the three AI providers, through
  * AIProviderManager (content generation) and AbstractProvider (key validation
- * and model listing). Scans, sitemaps, schema, llms.txt, breadcrumbs and GEO
- * checks run locally. Add-ons register their own destinations with the
+ * and model listing). Scans, sitemaps, schema, llms.txt and breadcrumbs
+ * run locally. Add-ons register their own destinations with the
  * scvx/data_sharing_destinations filter.
  *
  * @package Scvx\DataSharing

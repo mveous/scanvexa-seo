@@ -179,7 +179,7 @@ export function AssistantSections( { s } ) {
 					<ToggleRow
 						label={ __( 'Expose SEO abilities to AI assistants', 'scanvexa-seo' ) }
 						help={ __(
-							'Read-only: health score, issues, post SEO fields, redirects, 404 log and AI-search readiness.',
+							'Read-only: health score, issues, post SEO fields, redirects and 404 log.',
 							'scanvexa-seo'
 						) }
 						checked={ !! v.enabled }

@@ -11,7 +11,7 @@ Traced from the code (search for `wp_remote_*`, `curl_*` and the bundled AI Clie
 | Anthropic | `api.anthropic.com` | same | same | same |
 | IndexNow | `api.indexnow.org` | `Indexing/IndexNow::flush()` | Only if enabled in Settings → Tools: a public, indexable page is published, updated or unpublished (off by default) | Your IndexNow key (public by design; never logged). Sends page URLs only. |
 
-Nothing else leaves the site: scans, broken-link detection (path matching, no requests), sitemap, schema, llms.txt, breadcrumbs, GEO checks, cron throttling and the dashboard are local. Nothing is sent to Scanvexa.
+Nothing else leaves the site: scans, broken-link detection (path matching, no requests), sitemap, schema, llms.txt, breadcrumbs, cron throttling and the dashboard are local. Nothing is sent to Scanvexa.
 
 ### Data categories sent to AI providers (opt-out per category)
 

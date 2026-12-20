@@ -57,7 +57,7 @@ final class AbilitiesSettings {
 
 					<div class="scvx-field scvx-field--checkbox">
 						<label><input type="checkbox" name="abilities[enabled]" value="1" <?php checked( $o['enabled'] ); ?> /> <?php esc_html_e( 'Expose SEO abilities to AI assistants', 'scanvexa-seo' ); ?></label>
-						<p class="scvx-field__help"><?php esc_html_e( 'Read-only: health score, issues, post SEO fields, redirects, 404 log and AI-search readiness.', 'scanvexa-seo' ); ?></p>
+						<p class="scvx-field__help"><?php esc_html_e( 'Read-only: health score, issues, post SEO fields, redirects and 404 log.', 'scanvexa-seo' ); ?></p>
 					</div>
 					<div class="scvx-field scvx-field--checkbox">
 						<label><input type="checkbox" name="abilities[allow_writes]" value="1" <?php checked( $o['allow_writes'] ); ?> /> <?php esc_html_e( 'Also allow AI assistants to change post SEO fields', 'scanvexa-seo' ); ?></label>
@@ -101,7 +101,6 @@ final class AbilitiesSettings {
 		$rows = array(
 			array( 'scanvexa/get-seo-overview', __( 'Health score, last scan time, issue counts', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/list-issues', __( 'Issue titles, descriptions, severity, affected post IDs', 'scanvexa-seo' ), $dash ),
-			array( 'scanvexa/get-ai-readiness', __( 'AI-search readiness scores and robots.txt verdict', 'scanvexa-seo' ), $dash ),
 			array( 'scanvexa/get-post-seo', __( 'SEO title, description, focus keyword, noindex, canonical for one post', 'scanvexa-seo' ), $post ),
 			array( 'scanvexa/get-post-content', __( 'Title, excerpt, address and the first 6,000 characters of one post\'s text, so an assistant can write SEO text for it', 'scanvexa-seo' ), $post ),
 			array( 'scanvexa/update-post-seo', __( 'Changes those fields (only when writes are allowed)', 'scanvexa-seo' ), $post ),

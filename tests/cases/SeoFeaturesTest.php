@@ -8,8 +8,6 @@
 use Scvx\Admin\ListColumns;
 use Scvx\Admin\Settings;
 use Scvx\DataSharing\Logger;
-use Scvx\Geo\GeoRobots;
-use Scvx\Geo\GeoSite;
 use Scvx\Indexing\IndexNow;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Archives\ArchiveControls;
@@ -373,11 +371,11 @@ scvx_test(
 );
 
 // ---------------------------------------------------------------------
-// robots.txt editor + GEO
+// robots.txt editor
 // ---------------------------------------------------------------------
 
 scvx_test(
-	'robots.txt editor: custom rules replace the default when enabled, and the AI-crawler check sees them',
+	'robots.txt editor: custom rules replace the default when enabled',
 	function () {
 		scvx_na_ctx( 'home' );
 		$robots = new RobotsTxt();
@@ -388,13 +386,6 @@ scvx_test(
 
 		update_option( Settings::OPTION, array( 'tools' => array( 'robots_txt_enabled' => true, 'robots_txt' => '   ' ) ) );
 		assert_contains( 'wp-admin', $robots->filter_robots_txt( "User-agent: *\nDisallow: /wp-admin/\n", true ), 'blank custom text keeps the default' );
-
-		update_option( Settings::OPTION, array( 'tools' => array( 'robots_txt_enabled' => true, 'robots_txt' => "User-agent: PerplexityBot\nDisallow: /\n" ) ) );
-		add_filter( 'robots_txt', array( $robots, 'filter_robots_txt' ), 10, 2 );
-		$report = ( new GeoSite() )->robots_report();
-		$status = array_column( $report['results'], 'status', 'token' );
-		assert_same( 'blocked', $status['PerplexityBot'] );
-		assert_same( 'fail', $report['summary']['status'] );
 		scvx_na_restore();
 	}
 );

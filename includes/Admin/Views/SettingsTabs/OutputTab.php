@@ -1,7 +1,6 @@
 <?php
 /**
- * "Site output" settings tab: webmaster verification, <head> clean-up, RSS
- * text, automatic image ALT, and external link handling.
+ * Classic site output settings: crawler rules, verification, head cleanup, feeds, and external links.
  *
  * @package Scvx\Admin\Views\SettingsTabs
  */
@@ -28,7 +27,9 @@ final class OutputTab implements View {
 	}
 
 	public function render(): void {
-		$o = $this->values['output'];
+		$o           = $this->values['output'];
+		$tools       = $this->values['tools'];
+		$robots_file = file_exists( ABSPATH . 'robots.txt' );
 
 		$verification = array(
 			'verify_google'    => 'Google Search Console',
@@ -79,6 +80,21 @@ final class OutputTab implements View {
 			?>
 
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>
+		</form>
+
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-form">
+			<input type="hidden" name="action" value="scvx_save_settings" />
+			<input type="hidden" name="tab" value="tools" />
+			<input type="hidden" name="settings_part" value="robots_txt" />
+			<?php wp_nonce_field( 'scvx_settings' ); ?>
+			<h3><?php esc_html_e( 'robots.txt editor', 'scanvexa-seo' ); ?></h3>
+			<?php if ( $robots_file ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'A physical robots.txt file exists in your site root. The web server serves it directly, so the rules below have no effect until you delete or rename that file.', 'scanvexa-seo' ); ?></p></div>
+			<?php endif; ?>
+			<div class="scvx-field scvx-field--checkbox"><label><input type="checkbox" name="settings[robots_txt_enabled]" value="1" <?php checked( ! empty( $tools['robots_txt_enabled'] ) ); ?> /> <?php esc_html_e( 'Use the rules below instead of the WordPress default', 'scanvexa-seo' ); ?></label></div>
+			<textarea class="large-text code" rows="8" name="settings[robots_txt]" placeholder="User-agent: *&#10;Disallow: /wp-admin/&#10;Allow: /wp-admin/admin-ajax.php"><?php echo esc_textarea( (string) $tools['robots_txt'] ); ?></textarea>
+			<p class="scvx-field__help"><?php esc_html_e( 'Your XML sitemap link is added automatically when the sitemap is enabled.', 'scanvexa-seo' ); ?></p>
+			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save robots.txt rules', 'scanvexa-seo' ); ?></button>
 		</form>
 		<?php
 	}

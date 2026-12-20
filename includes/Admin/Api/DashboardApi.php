@@ -122,7 +122,6 @@ final class DashboardApi extends AbstractController {
 				'ai_configured'    => $providers ? (bool) $providers->is_configured() : false,
 				'google_connected' => Credentials::enabled() && Credentials::is_connected(),
 				'cron'             => $cron_out,
-				'geo'              => is_array( $summary['geo'] ?? null ) ? $summary['geo'] : null,
 				'google'           => $google_sc,
 				'usage'            => $usage ? $usage->get_summary( 30 ) : array(
 					'requests' => 0,

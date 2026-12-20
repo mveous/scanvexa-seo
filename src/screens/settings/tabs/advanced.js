@@ -1,9 +1,9 @@
-/** Manual scan limits and uninstall settings. */
+/** Manual scan batch limits. */
 import { __ } from '@wordpress/i18n';
 
 import { TextField } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
-import { FieldGrid, Rows, Section, TabPage, ToggleRow } from '../tabkit';
+import { FieldGrid, Section, TabPage } from '../tabkit';
 
 export default function Tab() {
 	const s = useSection( 'advanced' );
@@ -38,30 +38,6 @@ export default function Tab() {
 							{ ...s.bind( 'max_seconds_per_run' ) }
 						/>
 					</FieldGrid>
-				</Section>
-
-				<Section
-					className="scvx-tk-danger"
-					icon="trash"
-					title={ __( 'Uninstall', 'scanvexa-seo' ) }
-					help={ __(
-						'What happens to your data when the plugin is deleted.',
-						'scanvexa-seo'
-					) }
-				>
-					<Rows>
-						<ToggleRow
-							label={ __(
-								'Remove all plugin data when the plugin is deleted',
-								'scanvexa-seo'
-							) }
-							help={ __(
-								'Deletes all scans, issues, activity history, redirects, AI usage records and SEO metadata. This cannot be undone.',
-								'scanvexa-seo'
-							) }
-							{ ...s.bindToggle( 'remove_data_on_uninstall' ) }
-						/>
-					</Rows>
 				</Section>
 			</SettingsForm>
 		</TabPage>

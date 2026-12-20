@@ -1,6 +1,5 @@
 /**
- * Tools: robots.txt editor, IndexNow, import from other SEO plugins, and
- * settings export / import.
+ * Tools: IndexNow, imports and exports, and uninstall settings.
  */
 import { useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -19,7 +18,7 @@ import {
 } from '../../../components/ui';
 import { Icon } from '../../../components/icons';
 import { SettingsForm, useSection } from '../useSection';
-import { Rows, Section, TabPage, ToggleRow } from '../tabkit';
+import { Advanced, Rows, Section, TabPage, ToggleRow } from '../tabkit';
 
 function ImportRow( { item, onChanged } ) {
 	const toast = useToast();
@@ -301,6 +300,7 @@ function ExportImport( { onImported } ) {
 
 export default function Tab() {
 	const s = useSection( 'tools' );
+	const uninstall = useSection( 'advanced' );
 	const status = useFetch( 'tools/status' );
 	const v = s.values || {};
 
@@ -313,52 +313,8 @@ export default function Tab() {
 
 	return (
 		<TabPage>
-			<SettingsForm state={ s } onSubmit={ submit }>
-				<Section
-					icon="file"
-					title={ __( 'robots.txt editor', 'scanvexa-seo' ) }
-					help={ __(
-						'Tell crawlers what they may visit. Leave this off to keep the WordPress default.',
-						'scanvexa-seo'
-					) }
-				>
-					{ status.data?.robots_file_exists && (
-						<Notice status="warning">
-							{ __(
-								'A physical robots.txt file exists in your site root. The web server serves it directly, so the rules below have no effect until you delete or rename that file.',
-								'scanvexa-seo'
-							) }
-						</Notice>
-					) }
-					<Rows>
-						<ToggleRow
-							label={ __(
-								'Use the rules below instead of the WordPress default',
-								'scanvexa-seo'
-							) }
-							{ ...s.bindToggle( 'robots_txt_enabled' ) }
-						/>
-					</Rows>
-					{ v.robots_txt_enabled && (
-						<div className="scvx-tk-mono">
-							<TextArea
-								rows={ 9 }
-								label={ __( 'robots.txt rules', 'scanvexa-seo' ) }
-								placeholder={
-									'User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php'
-								}
-								help={ __(
-									'Your sitemap line is added automatically. Blocking AI crawlers here is reflected in the AI-search readiness check.',
-									'scanvexa-seo'
-								) }
-								spellCheck={ false }
-								{ ...s.bind( 'robots_txt' ) }
-							/>
-						</div>
-					) }
-				</Section>
-
-				{ window.scvxApp?.premium && (
+			{ window.scvxApp?.premium && (
+				<SettingsForm state={ s } onSubmit={ submit }>
 					<Section
 						icon="bolt"
 						title={ __( 'IndexNow', 'scanvexa-seo' ) }
@@ -396,8 +352,8 @@ export default function Tab() {
 							</p>
 						) }
 					</Section>
-				) }
-			</SettingsForm>
+				</SettingsForm>
+			) }
 
 			{ status.loading && ! status.data && <Loading /> }
 			{ status.error && <ErrorBox message={ status.error } onRetry={ status.reload } /> }
@@ -406,9 +362,28 @@ export default function Tab() {
 			<ExportImport
 				onImported={ () => {
 					s.reload();
+					uninstall.reload();
 					status.reload();
 				} }
 			/>
+
+			<Advanced title={ __( 'Uninstall', 'scanvexa-seo' ) }>
+				<SettingsForm state={ uninstall }>
+					<Rows>
+						<ToggleRow
+							label={ __(
+								'Remove all plugin data when the plugin is deleted',
+								'scanvexa-seo'
+							) }
+							help={ __(
+								'Deletes all scans, issues, activity history, redirects, AI usage records and SEO metadata. This cannot be undone.',
+								'scanvexa-seo'
+							) }
+							{ ...uninstall.bindToggle( 'remove_data_on_uninstall' ) }
+						/>
+					</Rows>
+				</SettingsForm>
+			</Advanced>
 		</TabPage>
 	);
 }

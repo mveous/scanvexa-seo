@@ -15,8 +15,6 @@ use Scvx\Content\Analyzer\SeoAnalyzer;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 use Scvx\Database\Migrator;
-use Scvx\Geo\GeoAnalyzer;
-use Scvx\Geo\GeoSite;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Metadata\MetaRepository;
 
@@ -565,21 +563,16 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			$description = (string) $this->repository->get( $post_id, 'description' );
 		}
 
-		$geo = null;
-		if ( ( $full || 'geo' === $category ) && GeoSite::settings()['enabled'] ) {
-			$geo = GeoAnalyzer::analyze( $structure, ( new GeoSite() )->post_context( $post ) );
-		}
-
 		if ( $full ) {
 			$analysis = $this->analyzer->analyze_post( $post_id, $html, $structure );
 			$this->upsert_index_row( $post, $title, $description, $structure, $analysis );
-			$this->accumulate( $analysis, $broken, $geo );
+			$this->accumulate( $analysis, $broken );
 		} elseif ( 'on_page' === $category ) {
 			$this->refresh_duplicate_index( $post, $title, $description );
 		}
 
 		$schema = $full || 'schema' === $category ? $this->schema_issues( $post ) : array();
-		$this->write_issues( $post, $title, $description, $structure, $broken, $geo, $category, $schema );
+		$this->write_issues( $post, $title, $description, $structure, $broken, $category, $schema );
 
 		return true;
 	}
@@ -638,7 +631,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * @param array<string,mixed> $structure
 	 * @param string[]            $broken    Broken internal link hrefs for this post.
 	 */
-	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $broken, ?array $geo = null, string $category = '', array $schema = array() ): void {
+	private function write_issues( \WP_Post $post, string $title, string $description, array $structure, array $broken, string $category = '', array $schema = array() ): void {
 		$dismissed = $this->dismissed_types_for_object( $post->post_type, $post->ID );
 		$this->delete_issues_for_object( $post->post_type, $post->ID, $category );
 
@@ -732,23 +725,6 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 		if ( ( $full || 'technical' === $category ) && $this->repository->get( $post->ID, 'robots_noindex' ) ) {
 			$issues[] = $this->issue( $post, 'noindex_page', 'technical', 'low', __( 'Page set to noindex', 'scanvexa-seo' ), __( 'This page is excluded from search engine indexing.', 'scanvexa-seo' ) );
-		}
-
-		foreach ( (array) ( $geo['checks'] ?? array() ) as $check ) {
-			// Only actionable results become issues; pass / info / unavailable are not problems.
-			if ( ! in_array( $check['status'], array( 'warn', 'fail' ), true ) ) {
-				continue;
-			}
-			$issues[] = $this->issue(
-				$post,
-				'geo_' . $check['id'],
-				'geo',
-				'low',
-				/* translators: %s: GEO check name */
-				sprintf( __( 'AI-search readiness: %s', 'scanvexa-seo' ), $check['label'] ),
-				$check['message'],
-				array( 'geo_fix' => $check['fix'] )
-			);
 		}
 
 		foreach ( $issues as $key => $issue ) {
@@ -866,9 +842,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			$details['confidence']      = $guide['confidence'];
 			$details['limitations']     = $guide['note'];
 		} elseif ( empty( $details['recommendation'] ) ) {
-			$details['recommendation'] = ! empty( $details['geo_fix'] )
-				? $details['geo_fix']
-				: __( 'Review the issue description and the evidence for the affected page or setting. Make the relevant change, then scan again to check the result.', 'scanvexa-seo' );
+			$details['recommendation'] = __( 'Review the issue description and the evidence for the affected page or setting. Make the relevant change, then scan again to check the result.', 'scanvexa-seo' );
 		}
 
 		return $details;
@@ -940,36 +914,6 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'fix'        => __( 'Give each link visible text that says where it goes.', 'scanvexa-seo' ),
 				'confidence' => 'medium',
 				'note'       => __( 'Links that rely on an aria-label are not recognised.', 'scanvexa-seo' ),
-			),
-			'geo_direct_answer'      => array(
-				'fix'        => __( 'Open the page, and each section, with a one- to three-sentence paragraph (about 15–60 words) that answers the heading directly.', 'scanvexa-seo' ),
-				'confidence' => 'low',
-				'note'       => __( 'A readiness heuristic based on paragraph length and position. It does not predict whether any AI system will cite the page.', 'scanvexa-seo' ),
-			),
-			'geo_question_headings'  => array(
-				'fix'        => __( 'Where it is natural, phrase section headings as the questions readers ask and answer them directly underneath.', 'scanvexa-seo' ),
-				'confidence' => 'low',
-				'note'       => __( 'Detected from heading wording only. Not every page benefits from question headings, and this does not predict citations.', 'scanvexa-seo' ),
-			),
-			'geo_lists_tables'       => array(
-				'fix'        => __( 'Present steps, options or comparisons as a list or table where that is the clearest format.', 'scanvexa-seo' ),
-				'confidence' => 'low',
-				'note'       => __( 'Detected from HTML list/table elements in the post content. Not every page needs one, and this does not predict citations.', 'scanvexa-seo' ),
-			),
-			'geo_freshness'          => array(
-				'fix'        => __( 'Review the page for outdated facts, figures and links and update it. Evergreen pages that are still accurate can be left alone.', 'scanvexa-seo' ),
-				'confidence' => 'low',
-				'note'       => __( 'Based only on the last-modified date, which a trivial edit can change. It does not predict citations.', 'scanvexa-seo' ),
-			),
-			'geo_article_schema'     => array(
-				'fix'        => __( 'Enable Article schema output (Settings → Schema) or add Article JSON-LD so author, headline and dates are machine-readable.', 'scanvexa-seo' ),
-				'confidence' => 'medium',
-				'note'       => __( 'Detected from this plugin\'s schema output and JSON-LD in the content. Schema added by a theme or another plugin is not seen.', 'scanvexa-seo' ),
-			),
-			'geo_faq_howto_schema'   => array(
-				'fix'        => __( 'If the page really is a list of questions and answers, add FAQPage structured data matching the visible text. Do not add it to other pages.', 'scanvexa-seo' ),
-				'confidence' => 'low',
-				'note'       => __( 'Suggested because several headings are phrased as questions; whether FAQ markup fits is a judgement call.', 'scanvexa-seo' ),
 			),
 			'noindex_page'           => array(
 				'fix'        => __( 'Confirm the noindex setting is intended; clear it if the page should appear in search.', 'scanvexa-seo' ),
@@ -1074,7 +1018,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * @param array<string,mixed> $analysis
 	 * @param string[]            $broken   Broken internal link hrefs for this post.
 	 */
-	private function accumulate( array $analysis, array $broken, ?array $geo = null ): void {
+	private function accumulate( array $analysis, array $broken ): void {
 		$acc = get_option( self::ACCUMULATOR_OPTION, array() );
 		if ( empty( $acc ) ) {
 			return;
@@ -1094,10 +1038,6 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 		if ( ! empty( $broken ) ) {
 			$acc['posts_with_broken_links'] += 1;
-		}
-
-		if ( null !== $geo ) {
-			$acc['geo'] = GeoSite::accumulate( (array) ( $acc['geo'] ?? array() ), $geo );
 		}
 
 		update_option( self::ACCUMULATOR_OPTION, $acc, false );
@@ -1170,11 +1110,6 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'items_failed'        => (int) ( $acc['failed'] ?? 0 ),
 			'items_skipped'       => (int) ( $acc['skipped'] ?? 0 ),
 		);
-
-		// Reported separately from the overall SEO score: it is a heuristic, not part of the weighted average.
-		if ( GeoSite::settings()['enabled'] ) {
-			$summary['geo'] = GeoSite::summarize( (array) ( $acc['geo'] ?? array() ), ( new GeoSite() )->robots_report() );
-		}
 
 		update_option( self::SUMMARY_OPTION, $summary, false );
 
@@ -1421,7 +1356,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 	public const ISSUE_STATUSES   = array( 'open', 'dismissed', 'resolved' );
 	public const ISSUE_SEVERITIES = array( 'high', 'medium', 'low' );
-	public const ISSUE_CATEGORIES = array( 'technical', 'on_page', 'content', 'schema', 'images', 'geo' );
+	public const ISSUE_CATEGORIES = array( 'technical', 'on_page', 'content', 'schema', 'images' );
 
 	/**
 	 * Build the WHERE clause shared by query_issues() and count_issues().

@@ -39,7 +39,7 @@ Legend: ✅ has it · ➕ added in this change · 🅿️ already in Scanvexa SE
 | Migration | **Import from other SEO plugins** | ✅ | ✅ | ✅ | ✅ | ➕ (Yoast, Rank Math, SEOPress; AIOSEO stores data in its own table and is not covered) |
 | | **Export / import settings** | ✅ | ✅ | ✅ | ✅ | ➕ (never includes API keys) |
 | AI | AI title/description/ALT generation | premium | ✅ (credits) | paid | paid | ✅ (bring your own key) |
-| | AI-search readiness, llms.txt | partial (llms.txt) | — | — | — | ✅ (only Scanvexa has the GEO score) |
+| | llms.txt | ✅ | — | — | — | ✅ |
 | | Data-sharing transparency panel | — | — | — | — | ✅ |
 | Other | Local SEO, WooCommerce, Search Console, rank tracking, multilingual | premium | partly free | paid | paid | 🅿️ |
 | | Setup wizard, role manager, WP-CLI | ✅ | ✅ | ✅ | ✅ | ⛔ not built this round: capability filter already exists; wizard/CLI are UX polish |

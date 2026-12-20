@@ -26,6 +26,7 @@ final class AdvancedTab implements View {
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-form">
 			<input type="hidden" name="action" value="scvx_save_settings" />
 			<input type="hidden" name="tab" value="advanced" />
+			<input type="hidden" name="settings_part" value="scan_limits" />
 			<?php wp_nonce_field( 'scvx_settings' ); ?>
 
 			<div class="scvx-field">
@@ -34,14 +35,6 @@ final class AdvancedTab implements View {
 				<label for="scvx-max-seconds"><?php esc_html_e( 'Maximum seconds per batch (0 = default)', 'scanvexa-seo' ); ?></label>
 				<input type="number" id="scvx-max-seconds" name="settings[max_seconds_per_run]" min="0" max="300" value="<?php echo esc_attr( (string) (int) ( $advanced['max_seconds_per_run'] ?? 0 ) ); ?>" />
 				<p class="scvx-field__help"><?php esc_html_e( 'Each batch stops at the first limit and the next batch picks up where it stopped.', 'scanvexa-seo' ); ?></p>
-			</div>
-
-			<div class="scvx-field scvx-field--checkbox">
-				<label>
-					<input type="checkbox" name="settings[remove_data_on_uninstall]"value="1" <?php checked( ! empty( $advanced['remove_data_on_uninstall'] ) ); ?> />
-					<?php esc_html_e( 'Remove all plugin data when the plugin is deleted', 'scanvexa-seo' ); ?>
-				</label>
-				<p class="scvx-field__help"><?php esc_html_e( 'Deletes all scans, issues, activity history, redirects, AI usage records and SEO metadata. This cannot be undone.', 'scanvexa-seo' ); ?></p>
 			</div>
 
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>

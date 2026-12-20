@@ -20,7 +20,12 @@ import './yoast.css';
 const importTab = ( key ) =>
 	import( /* webpackChunkName: "settings-tab-[request]" */ `./tabs/${ key }` );
 /* Sections each multi-section page reads, so its data can load alongside its code. */
-const PAGE_SECTIONS = { taxonomy: [ 'titles', 'seo' ], 'post-type': [ 'titles', 'features' ] };
+const PAGE_SECTIONS = {
+	taxonomy: [ 'titles', 'seo' ],
+	'post-type': [ 'titles', 'features' ],
+	features: [ 'features', 'content' ],
+	'crawl-optimization': [ 'output', 'tools' ],
+};
 
 const loadTab = ( key ) =>
 	lazy( () =>
@@ -42,6 +47,7 @@ const loadTab = ( key ) =>
 /* Old tab keys (bookmarks, links from other screens) and where they live now. */
 const MOVED = {
 	'taxonomy:post_format': 'format-archives',
+	content: 'features',
 	seo: 'site-basics',
 	titles: 'homepage',
 	social: 'site-representation',
@@ -49,7 +55,7 @@ const MOVED = {
 	output: 'crawl-optimization',
 	abilities: 'ai',
 };
-const HIDDEN = [ 'seo', 'titles', 'social', 'schema', 'output', 'abilities' ];
+const HIDDEN = [ 'content', 'seo', 'titles', 'social', 'schema', 'output', 'abilities' ];
 /* Pages laid out as separate cards (the others keep the two-column blocks), plus every content type and taxonomy page. */
 const CARD_PAGES = [
 	'general',
@@ -138,7 +144,7 @@ function buildGroups( phpGroups, meta ) {
 					'features',
 					__( 'Site features', 'scanvexa-seo' ),
 					__(
-						'Choose which SEO, AI and social features are active on your site.',
+						'Set up editor analysis, focus keywords, writing tools and social sharing.',
 						'scanvexa-seo'
 					)
 				),
@@ -202,7 +208,7 @@ function buildGroups( phpGroups, meta ) {
 					'crawl-optimization',
 					__( 'Crawl optimization', 'scanvexa-seo' ),
 					__(
-						'Remove unwanted items from your site to help search engines crawl it efficiently.',
+						'Edit robots.txt and reduce unnecessary metadata and feeds.',
 						'scanvexa-seo'
 					)
 				),
