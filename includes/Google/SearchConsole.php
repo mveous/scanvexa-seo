@@ -75,11 +75,12 @@ final class SearchConsole {
 	}
 
 	/**
-	 * @param string[] $dimensions One or more of query, page, device, country, date.
+	 * @param string[]                       $dimensions One or more of query, page, device, country, date.
+	 * @param array<int,array<string,mixed>> $filters    Google's dimensionFilterGroups. Site Kit cannot filter and returns all rows.
 	 *
 	 * @return array<int,array<string,mixed>>|\WP_Error Rows keyed by dimension name plus clicks/impressions/ctr/position.
 	 */
-	public function query( string $start, string $end, array $dimensions, int $limit = 250 ) {
+	public function query( string $start, string $end, array $dimensions, int $limit = 250, array $filters = array() ) {
 		$property = Credentials::settings()['sc_property'];
 		if ( '' === $property ) {
 			return new \WP_Error( 'scvx_google_no_property', __( 'Choose a Search Console property in Settings → Google.', 'scanvexa-seo' ) );
@@ -90,7 +91,7 @@ final class SearchConsole {
 			return SiteKit::search_analytics( $start, $end, $allowed, min( 25000, max( 1, $limit ) ) );
 		}
 
-		$result  =$this->call(
+		$result = $this->call(
 			'search_analytics',
 			'POST',
 			self::BASE . '/' . rawurlencode( $property ) . '/searchAnalytics/query',
@@ -99,7 +100,7 @@ final class SearchConsole {
 				'endDate'    => $end,
 				'dimensions' => $allowed,
 				'rowLimit'   => min( 25000, max( 1, $limit ) ),
-			)
+			) + ( $filters ? array( 'dimensionFilterGroups' => $filters ) : array() )
 		);
 
 		if ( is_wp_error( $result ) ) {
