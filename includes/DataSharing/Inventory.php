@@ -267,12 +267,12 @@ final class Inventory {
 	}
 
 	/**
-	 * Human labels for the purposes the plugin itself logs.
+	 * Human labels for the logged purposes.
 	 *
 	 * @return array<string,string>
 	 */
 	public static function purpose_labels(): array {
-		return array(
+		$labels = array(
 			'title_generation'            => __( 'Generate SEO title', 'scanvexa-seo' ),
 			'meta_description_generation' => __( 'Generate meta description', 'scanvexa-seo' ),
 			'alt_text_generation'         => __( 'Generate image ALT text', 'scanvexa-seo' ),
@@ -293,5 +293,12 @@ final class Inventory {
 			'pagespeed_test'              => __( 'Run PageSpeed Insights test', 'scanvexa-seo' ),
 			'indexnow_ping'               => __( 'Notify search engines of changed pages (IndexNow)', 'scanvexa-seo' ),
 		);
+
+		/**
+		 * Lets add-ons name the purposes they log.
+		 *
+		 * @param array<string,string> $labels Purpose id => label.
+		 */
+		return (array) apply_filters( 'scvx/data_sharing_purpose_labels', $labels );
 	}
 }

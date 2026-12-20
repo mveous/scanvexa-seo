@@ -8,7 +8,9 @@ Every admin screen of Scanvexa SEO is a React screen. The goals are **lightweigh
 - `src/index.js` is the shell entry (~8 KB). `src/app/App.js` draws the top bar and lazy-loads the screen `config.screen`.
 - **A screen = a folder** `src/screens/<id>/index.js` with a default-exported component. It becomes the lazy chunk `build/screen-<id>.js`, downloaded only when that screen opens. Nothing else needs editing to add a screen.
 - PHP only prints a mount point (`includes/Admin/ReactApp.php`) and passes `window.scvxApp` (`screen`, `nonce`, `adminUrl`, `can{}`, `nav`, `settings` nav...). A screen is served by React as soon as its chunk exists in `build/`; otherwise (or with `&classic=1`) the original PHP view is used. **Do not delete the PHP views** - they are the classic fallback.
-- Screen ids come from `ReactApp::current_screen()`: `dashboard`, `issues`, `settings`, `redirects`, `bulk-ai`, `links`, `refresh`, `setup`. A module can map its own page slug with the `scvx/react_screens` filter, and its PHP page callback must call `\Scvx\Admin\ReactApp::render( '<id>' )` first and fall back to its PHP view if that returns false.
+- Screen ids come from `ReactApp::current_screen()`: `dashboard`, `issues`, `settings`, `setup`. A module can map its own page slug with the `scvx/react_screens` filter, and its PHP page callback must call `\Scvx\Admin\ReactApp::render( '<id>' )` first and fall back to its PHP view if that returns false.
+
+- **An add-on supplies its own screens** from its own script: map the page slug with `scvx/react_screens`, return the script handle from `scvx/react_screen_scripts` (the script must depend on `ReactApp::HANDLE`), and call `window.scvxAdmin.registerScreen( '<id>', Component )`. `window.scvxAdmin` also holds the helpers listed below. Scanvexa SEO Pro does this for Link Health and Bulk AI.
 
 ## Building
 

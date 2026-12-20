@@ -16,15 +16,17 @@ import { __ } from '@wordpress/i18n';
 import { ToastProvider } from '../components/toasts';
 import { BrandMark, ChevronIcon, DashIcon } from '../components/icons';
 import { Loading, Notice } from '../components/ui';
+import { loadRegistered } from './registry';
 import { adminUrl, useParams } from './router';
 
 /**
  * Every folder in src/screens/ with an index.js becomes its own chunk
  * (build/screen-<folder>.js). Add a screen by adding a folder; nothing here changes.
+ * Add-on screens (config.external) come from their own script instead.
  */
-const loadScreen = ( id ) =>
+const loadScreen = ( id, external ) =>
 	lazy( () =>
-		import(
+		external ? loadRegistered( id ) : import(
 			/* webpackChunkName: "screen-[request]", webpackExclude: /[\\/]tabs[\\/]|\.css$/ */ `../screens/${ id }`
 		)
 	);
@@ -262,7 +264,10 @@ function TopBar( { config } ) {
 }
 
 export default function App( { config } ) {
-	const Screen = useMemo( () => loadScreen( config.screen ), [ config.screen ] );
+	const Screen = useMemo(
+		() => loadScreen( config.screen, config.external ),
+		[ config.screen, config.external ]
+	);
 
 	return (
 		<ToastProvider>

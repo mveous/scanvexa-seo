@@ -65,6 +65,22 @@ final class ReactApp implements Registrable {
 	}
 
 	/**
+	 * Handle of the script an add-on registered for this screen, or ''.
+	 */
+	private static function addon_script( string $screen ): string {
+		/**
+		 * Lets add-ons supply React screens: screen id => handle of a registered
+		 * script that depends on ReactApp::HANDLE and calls
+		 * window.scvxAdmin.registerScreen( id, Component ).
+		 *
+		 * @param array<string,string> $scripts
+		 */
+		$scripts = (array) apply_filters( 'scvx/react_screen_scripts', array() );
+
+		return (string) ( $scripts[ $screen ] ?? '' );
+	}
+
+	/**
 	 * Has this screen been built (and is the user not forcing the PHP view)?
 	 */
 	public static function available( string $screen ): bool {
@@ -79,7 +95,7 @@ final class ReactApp implements Registrable {
 		$ok = '' !== $screen
 			&& is_readable( SCVX_DIR . 'build/index.js' )
 			&& ! isset( $_GET['classic'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only fallback switch.
-			&& is_readable( SCVX_DIR . 'build/screen-' . $screen . '.js' );
+			&& ( is_readable( SCVX_DIR . 'build/screen-' . $screen . '.js' ) || '' !== self::addon_script( $screen ) );
 
 		$cache[ $screen ] = $ok;
 
@@ -138,6 +154,10 @@ final class ReactApp implements Registrable {
 			'window.scvxApp = ' . wp_json_encode( $this->config( $screen ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
 			'before'
 		);
+
+		if ( '' !== self::addon_script( $screen ) ) {
+			wp_enqueue_script( self::addon_script( $screen ) );
+		}
 	}
 
 	/**
@@ -155,6 +175,7 @@ final class ReactApp implements Registrable {
 
 		return array(
 			'screen'    => $screen,
+			'external'  => '' !== self::addon_script( $screen ),
 			'version'   => SCVX_VERSION,
 			'restRoot'  => esc_url_raw( rest_url() ),
 			'namespace' => 'scvx/v1',
