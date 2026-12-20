@@ -9,7 +9,6 @@ Traced from the code (search for `wp_remote_*`, `curl_*` and the bundled AI Clie
 | OpenAI | `api.openai.com` | `AIProviderManager::generate()`, `AbstractProvider::validate_api_key()/get_models()` | Only when a user triggers an AI action, or an API key is saved/checked | Your API key (stored encrypted, never logged) |
 | Google Gemini | `generativelanguage.googleapis.com` | same | same | same |
 | Anthropic | `api.anthropic.com` | same | same | same |
-| IndexNow | `api.indexnow.org` | `Indexing/IndexNow::flush()` | Only if enabled in Settings → Tools: a public, indexable page is published, updated or unpublished (off by default) | Your IndexNow key (public by design; never logged). Sends page URLs only. |
 
 Nothing else leaves the site: scans, broken-link detection (path matching, no requests), sitemap, schema, llms.txt, breadcrumbs, cron throttling and the dashboard are local. Nothing is sent to Scanvexa.
 
@@ -39,7 +38,9 @@ Option `scvx_data_sharing_log` (latest 200 entries, 30 days). Each entry holds o
 |---|---|---|---|
 | AI providers (autopilot) | same three hosts | `Agent/SEOAgent.php` → Free `AIProviderManager::generate()` | Issue list text built by Pro. Logged by Free as `unclassified` (size only); cannot be field-filtered. |
 | Competitor pages | URL entered by the admin | `Competitor/CompetitorAnalyzer.php` (`wp_remote_get`) | Request carries the site URL in the User-Agent; page is fetched, not sent. |
-| Licensing server | configured Licenser URL, `/wp-json/sml/v1/validate` | `License/LicenseClient.php` | License key, site domain, product slug. |
+| IndexNow | `api.indexnow.org` | `Indexing/IndexNow.php` | Page URLs and the IndexNow key (public by design). Only if turned on under Technical SEO. Listed and logged in Free's Data sharing screen. |
+| Link Health | the external links in your content | `LinkHealth/LinkChecker.php` | The link's URL only. Only if Link Health and external checks are on. |
+| Licensing server | `account.mveous.com`, `/wp-json/sml/v1/` (validate, deactivate, update-check, download) | `License/LicenseClient.php` | License key, site domain, product slug. |
 | Google OAuth | `oauth2.googleapis.com/token` | `SearchConsole/OAuthClient.php` | OAuth client ID/secret, authorization/refresh token. |
 | Google Search Console | `www.googleapis.com/webmasters/v3/sites/` | `SearchConsole/SearchConsoleClient.php` | Access token, site property, date range. |
 

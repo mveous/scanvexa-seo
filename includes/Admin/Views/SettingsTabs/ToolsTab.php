@@ -1,6 +1,6 @@
 <?php
 /**
- * Classic tools settings: IndexNow, SEO plugin imports, backups and uninstall.
+ * Classic tools settings: SEO plugin imports, backups and uninstall.
  *
  * @package Scvx\Admin\Views\SettingsTabs
  */
@@ -22,27 +22,8 @@ final class ToolsTab implements View {
 	public function __construct( private array $values ) {}
 
 	public function render(): void {
-		$tools       = $this->values['tools'];
-		$action_url  = admin_url( 'admin-post.php' );
+		$action_url = admin_url( 'admin-post.php' );
 		?>
-		<?php if ( \Scvx\Core\Plugin::premium() ) : ?>
-		<form method="post" action="<?php echo esc_url( $action_url ); ?>" class="scvx-form">
-			<input type="hidden" name="action" value="scvx_save_settings" />
-			<input type="hidden" name="tab" value="tools" />
-			<input type="hidden" name="settings_part" value="indexnow" />
-			<?php wp_nonce_field( 'scvx_settings' ); ?>
-
-			<h3><?php esc_html_e( 'IndexNow', 'scanvexa-seo' ); ?></h3>
-			<div class="scvx-field scvx-field--checkbox"><label><input type="checkbox" name="settings[indexnow_enabled]" value="1" <?php checked( ! empty( $tools['indexnow_enabled'] ) ); ?> /> <?php esc_html_e( 'Notify search engines (Bing, Yandex and others) when a public page is published, updated or removed', 'scanvexa-seo' ); ?></label></div>
-			<p class="scvx-field__help"><?php esc_html_e( 'Sends only the page URL and your IndexNow key to api.indexnow.org, never page content. Noindex and password-protected pages are not submitted. Each request appears in the Data sharing log.', 'scanvexa-seo' ); ?></p>
-			<?php if ( ! empty( $tools['indexnow_enabled'] ) && ! empty( $tools['indexnow_key'] ) ) : ?>
-				<p class="scvx-field__help"><?php esc_html_e( 'Key file:', 'scanvexa-seo' ); ?> <code><?php echo esc_html( home_url( '/' . $tools['indexnow_key'] . '.txt' ) ); ?></code></p>
-			<?php endif; ?>
-
-			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>
-		</form>
-		<?php endif; ?>
-
 		<h3><?php esc_html_e( 'Import from another SEO plugin', 'scanvexa-seo' ); ?></h3>
 		<p class="scvx-field__help"><?php esc_html_e( 'Copies titles, descriptions, canonical URLs, noindex/nofollow, focus keywords and social fields. The other plugin\'s data is not changed or deleted. Fields you already filled in here are kept unless you tick "overwrite".', 'scanvexa-seo' ); ?></p>
 		<?php foreach ( Importer::labels() as $source => $label ) : ?>

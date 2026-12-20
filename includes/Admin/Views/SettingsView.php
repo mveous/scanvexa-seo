@@ -294,7 +294,7 @@ final class SettingsView implements View {
 			),
 			'tools'         => array(
 				'icon' => 'admin-tools',
-				'desc' => __( 'IndexNow, SEO plugin imports, settings backup and uninstall options.', 'scanvexa-seo' ),
+				'desc' => __( 'SEO plugin imports, settings backup and uninstall options.', 'scanvexa-seo' ),
 			),
 			'compatibility' => array(
 				'icon' => 'plugins-checked',

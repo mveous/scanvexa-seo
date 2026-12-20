@@ -285,10 +285,6 @@ final class OnboardingModule implements Registrable {
 							<span><strong><?php esc_html_e( 'XML sitemap', 'scanvexa-seo' ); ?></strong><br><span class="description"><?php esc_html_e( 'Helps search engines discover your pages.', 'scanvexa-seo' ); ?></span></span></label>
 						<label class="scvx-wizard__toggle"><input type="checkbox" id="scvx-wiz-schema" <?php checked( ! empty( $all['compatibility']['control_schema'] ) ); ?>>
 							<span><strong><?php esc_html_e( 'Schema (structured data) output', 'scanvexa-seo' ); ?></strong><br><span class="description"><?php esc_html_e( 'Lets Scanvexa SEO print structured data. Turn off if another plugin handles it.', 'scanvexa-seo' ); ?></span></span></label>
-						<?php if ( \Scvx\Core\Plugin::premium() ) : ?>
-						<label class="scvx-wizard__toggle"><input type="checkbox" id="scvx-wiz-indexnow" <?php checked( ! empty( $all['tools']['indexnow_enabled'] ) ); ?>>
-							<span><strong><?php esc_html_e( 'IndexNow', 'scanvexa-seo' ); ?></strong><br><span class="description"><?php esc_html_e( 'Tells participating search engines when you publish or update a page. Sends changed page URLs to them.', 'scanvexa-seo' ); ?></span></span></label>
-						<?php endif; ?>
 					</div>
 					<?php if ( ! empty( $conflicts ) ) : ?>
 						<div class="scvx-notice" role="note">
@@ -490,7 +486,6 @@ final class OnboardingModule implements Registrable {
 					'hidden'       => '0' === (string) get_option( 'blog_public', '1' ),
 					'sitemap'      => ! empty( $all['sitemap']['enabled'] ),
 					'schema'       => ! empty( $all['compatibility']['control_schema'] ),
-					'indexnow'     => ! empty( $all['tools']['indexnow_enabled'] ),
 					'conflicts'    => array_values( array_map( 'sanitize_text_field', array_map( 'strval', array_values( (array) $conflicts ) ) ) ),
 					'dashboardUrl' => admin_url( 'admin.php?page=scanvexa-seo' ),
 					'readingUrl'   => admin_url( 'options-reading.php' ),
@@ -536,24 +531,10 @@ final class OnboardingModule implements Registrable {
 	}
 
 	private function apply_essentials( array $data ): void {
-		$stored = (array) ( new Settings() )->get_all();
-		$tools  = (array) ( $stored['tools'] ?? array() );
-		$key    = (string) ( $tools['indexnow_key'] ?? '' );
-		$index  = ! empty( $data['indexnow'] );
-
-		// Same key rule as Settings::sanitize_tools().
-		if ( $index && ! preg_match( '/^[a-f0-9]{32}$/', $key ) ) {
-			$key = bin2hex( random_bytes( 16 ) );
-		}
-
 		$this->update_settings(
 			array(
 				'sitemap'       => array( 'enabled' => ! empty( $data['sitemap'] ) ),
 				'compatibility' => array( 'control_schema' => ! empty( $data['schema'] ) ),
-				'tools'         => array(
-					'indexnow_enabled' => $index,
-					'indexnow_key'     => $key,
-				),
 			)
 		);
 	}

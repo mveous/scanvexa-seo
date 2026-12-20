@@ -1,5 +1,5 @@
 /**
- * Tools: IndexNow, imports and exports, and uninstall settings.
+ * Tools: imports and exports, and uninstall settings.
  */
 import { useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -299,69 +299,17 @@ function ExportImport( { onImported } ) {
 }
 
 export default function Tab() {
-	const s = useSection( 'tools' );
 	const uninstall = useSection( 'advanced' );
 	const status = useFetch( 'tools/status' );
-	const v = s.values || {};
-
-	const submit = async () => {
-		const data = await s.save();
-		if ( data ) {
-			status.reload();
-		}
-	};
 
 	return (
 		<TabPage>
-			{ window.scvxApp?.premium && (
-				<SettingsForm state={ s } onSubmit={ submit }>
-					<Section
-						icon="bolt"
-						title={ __( 'IndexNow', 'scanvexa-seo' ) }
-						help={ __(
-							'Tell search engines about changes the moment they happen instead of waiting for a crawl.',
-							'scanvexa-seo'
-						) }
-						actions={
-							v.indexnow_enabled ? (
-								<Chip tone="ok" icon="check">
-									{ __( 'Active', 'scanvexa-seo' ) }
-								</Chip>
-							) : (
-								<Chip tone="off">{ __( 'Off', 'scanvexa-seo' ) }</Chip>
-							)
-						}
-					>
-						<Rows>
-							<ToggleRow
-								label={ __(
-									'Notify search engines (Bing, Yandex and others) when a public page is published, updated or removed',
-									'scanvexa-seo'
-								) }
-								help={ __(
-									'Sends only the page URL and your IndexNow key to api.indexnow.org, never page content. Noindex and password-protected pages are not submitted. Each request appears in the Data sharing log.',
-									'scanvexa-seo'
-								) }
-								{ ...s.bindToggle( 'indexnow_enabled' ) }
-							/>
-						</Rows>
-						{ status.data?.indexnow_key_url && v.indexnow_enabled && (
-							<p className="scvx-tk-hint">
-								{ __( 'Key file:', 'scanvexa-seo' ) }{ ' ' }
-								<code>{ status.data.indexnow_key_url }</code>
-							</p>
-						) }
-					</Section>
-				</SettingsForm>
-			) }
-
 			{ status.loading && ! status.data && <Loading /> }
 			{ status.error && <ErrorBox message={ status.error } onRetry={ status.reload } /> }
 			{ status.data && <Imports status={ status } /> }
 
 			<ExportImport
 				onImported={ () => {
-					s.reload();
 					uninstall.reload();
 					status.reload();
 				} }

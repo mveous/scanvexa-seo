@@ -31,7 +31,6 @@ function Wizard( { init } ) {
 		logo: init.logo,
 		sitemap: init.sitemap,
 		schema: init.schema,
-		indexnow: init.indexnow,
 	} );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
@@ -66,7 +65,7 @@ function Wizard( { init } ) {
 			return { site_type: form.siteType, org_name: form.orgName, logo: form.logo };
 		}
 		if ( n === 4 ) {
-			return { sitemap: form.sitemap, schema: form.schema, indexnow: form.indexnow };
+			return { sitemap: form.sitemap, schema: form.schema };
 		}
 		return {};
 	};
@@ -461,19 +460,6 @@ function Wizard( { init } ) {
 										onChange={ ( v ) => set( { schema: v } ) }
 									/>
 								</div>
-								{ window.scvxApp?.premium && (
-									<div className="scvx-wizard__toggle">
-										<Toggle
-											label={ __( 'IndexNow', 'scanvexa-seo' ) }
-											help={ __(
-												'Tells participating search engines when you publish or update a page. Sends changed page URLs to them.',
-												'scanvexa-seo'
-											) }
-											checked={ form.indexnow }
-											onChange={ ( v ) => set( { indexnow: v } ) }
-										/>
-									</div>
-								) }
 							</div>
 							{ init.conflicts.length > 0 && (
 								<Notice status="info">

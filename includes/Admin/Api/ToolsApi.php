@@ -101,10 +101,6 @@ final class ToolsApi extends AbstractController {
 	}
 
 	public function status(): \WP_REST_Response {
-		$settings = $this->settings();
-		$tools    = $settings ? (array) $settings->get_all()['tools'] : array();
-		$key      = (string) ( $tools['indexnow_key'] ?? '' );
-
 		$imports = array();
 		foreach ( Importer::labels() as $source => $label ) {
 			$imports[] = array(
@@ -119,7 +115,6 @@ final class ToolsApi extends AbstractController {
 			array(
 				'robots_file_exists' => file_exists( ABSPATH . 'robots.txt' ),
 				'robots_url'         => home_url( '/robots.txt' ),
-				'indexnow_key_url'   => ( ! empty( $tools['indexnow_enabled'] ) && '' !== $key ) ? home_url( '/' . $key . '.txt' ) : '',
 				'imports'            => $imports,
 			)
 		);

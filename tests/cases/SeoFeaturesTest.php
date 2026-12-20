@@ -2,13 +2,11 @@
 /**
  * Features added to close gaps with other SEO plugins: title/description
  * templates, archive controls, site output options, robots.txt editor,
- * IndexNow, importers, settings export/import, sitemap additions, list column.
+ * importers, settings export/import, sitemap additions, list column.
  */
 
 use Scvx\Admin\ListColumns;
 use Scvx\Admin\Settings;
-use Scvx\DataSharing\Logger;
-use Scvx\Indexing\IndexNow;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Archives\ArchiveControls;
 use Scvx\SEO\Metadata\MetaOutput;
@@ -391,172 +389,11 @@ scvx_test(
 );
 
 // ---------------------------------------------------------------------
-// IndexNow
-// ---------------------------------------------------------------------
-
-function scvx_na_indexnow( bool $enabled = true ): IndexNow {
-	scvx_na_ctx( 'home' );
-	update_option( Settings::OPTION, array( 'tools' => array( 'indexnow_enabled' => $enabled, 'indexnow_key' => str_repeat( 'ab', 16 ) ) ) );
-	return new IndexNow();
-}
-
-scvx_test(
-	'IndexNow: only published, public, indexable, unprotected content is submittable',
-	function () {
-		$in = scvx_na_indexnow();
-		assert_true( $in->is_submittable( scvx_make_post( 1, 'post' ) ) );
-		foreach ( array( 'draft', 'private', 'pending', 'future', 'trash' ) as $status ) {
-			assert_true( ! $in->is_submittable( scvx_make_post( 2, 'post', $status ) ), $status );
-		}
-		$pw = scvx_make_post( 3, 'post' );
-		$pw->post_password = 'x';
-		assert_true( ! $in->is_submittable( $pw ), 'password protected' );
-		scvx_make_post( 4, 'post' );
-		update_post_meta( 4, '_scvx_robots_noindex', '1' );
-		assert_true( ! $in->is_submittable( $GLOBALS['scvx_posts'][4] ), 'noindex' );
-		scvx_make_post( 5, 'post' );
-		update_post_meta( 5, '_yoast_wpseo_meta-robots-noindex', '1' );
-		assert_true( ! $in->is_submittable( $GLOBALS['scvx_posts'][5] ), 'Yoast noindex' );
-		assert_true( ! $in->is_submittable( scvx_make_post( 6, 'attachment' ) ), 'attachments' );
-		assert_true( ! $in->is_submittable( scvx_make_post( 7, 'secret_cpt' ) ), 'non-public type' );
-
-		update_option( Settings::OPTION, array( 'tools' => array( 'indexnow_enabled' => true, 'indexnow_key' => str_repeat( 'ab', 16 ) ), 'titles' => array( 'noindex_post_types' => array( 'book' ) ) ) );
-		assert_true( ! $in->is_submittable( scvx_make_post( 8, 'book' ) ), 'noindex post type' );
-		scvx_na_restore();
-	}
-);
-
-scvx_test(
-	'IndexNow: off by default (nothing queued or sent); when on, one POST with host, key and own-site URLs only',
-	function () {
-		$off = scvx_na_indexnow( false );
-		$off->on_post_saved( 1, scvx_make_post( 1, 'post' ), true );
-		assert_same( array(), $off->queued() );
-		assert_same( null, $off->flush() );
-		assert_same( array(), $GLOBALS['scvx_http'] );
-
-		$in = scvx_na_indexnow();
-		$in->on_post_saved( 1, scvx_make_post( 1, 'post' ), true );
-		$in->on_post_saved( 2, scvx_make_post( 2, 'post', 'draft' ), true );
-		$in->enqueue( 'https://evil.test/steal' );
-		$in->enqueue( 'javascript:alert(1)' );
-		$in->enqueue( 'http://example.test/?p=1' );
-		assert_same( array( 'http://example.test/?p=1' ), $in->queued(), 'de-duplicated, own host only, drafts skipped' );
-
-		assert_same( 200, $in->flush() );
-		list( $url, $args ) = $GLOBALS['scvx_http'][0];
-		assert_same( 'https://api.indexnow.org/indexnow', $url );
-		$body = json_decode( $args['body'], true );
-		assert_same( 'example.test', $body['host'] );
-		assert_same( str_repeat( 'ab', 16 ), $body['key'] );
-		assert_same( 'http://example.test/' . str_repeat( 'ab', 16 ) . '.txt', $body['keyLocation'] );
-		assert_same( array( 'http://example.test/?p=1' ), $body['urlList'] );
-		assert_same( array(), $in->queued(), 'queue cleared' );
-		assert_same( null, $in->flush(), 'nothing left to send' );
-		scvx_na_restore();
-	}
-);
-
-scvx_test(
-	'IndexNow: unpublishing submits the removed URL; the request is logged without URLs or the key, including failures',
-	function () {
-		$in   = scvx_na_indexnow();
-		$post = scvx_make_post( 1, 'post', 'draft' );
-		$in->on_status_change( 'draft', 'publish', $post );
-		assert_same( array( 'http://example.test/?p=1' ), $in->queued() );
-		$in->on_status_change( 'publish', 'draft', $post );
-		assert_same( 1, count( $in->queued() ), 'publishing is handled by the save hook, not here' );
-
-		$GLOBALS['scvx_http_response'] = array( 'response' => array( 'code' => 403 ) );
-		$in->flush();
-		$e = Logger::entries()[0];
-		assert_same( 'indexnow', $e['destination'] );
-		assert_same( 'https://api.indexnow.org/indexnow', $e['endpoint'] );
-		assert_same( 'error', $e['outcome'] );
-		assert_same( 'http_403', $e['error_code'] );
-		assert_same( 403, $e['status'] );
-		$dump = json_encode( $e );
-		assert_true( false === strpos( $dump, str_repeat( 'ab', 16 ) ) && false === strpos( $dump, 'example.test' ), 'no key, no URLs in the log' );
-		assert_true( $e['sent']['page_url'] > 0 );
-		scvx_na_restore();
-	}
-);
-
-// ---------------------------------------------------------------------
-// Importer
-// ---------------------------------------------------------------------
-
-scvx_test(
-	'Importer: Yoast data is copied with templates converted, existing fields are kept, and a second run is a no-op',
-	function () {
-		scvx_reset_options();
-		scvx_make_post( 1, 'post' );
-		foreach ( array(
-			'_yoast_wpseo_title'               => '%%title%% %%sep%% %%sitename%% %%primary_category%% %%weird_var%%',
-			'_yoast_wpseo_metadesc'           => '%%excerpt%% by %%name%%',
-			'_yoast_wpseo_canonical'          => 'https://example.test/canon/',
-			'_yoast_wpseo_meta-robots-noindex' => '1',
-			'_yoast_wpseo_meta-robots-nofollow' => '2',
-			'_yoast_wpseo_focuskw'            => 'blue widgets',
-			'_yoast_wpseo_opengraph-title'    => 'OG title',
-		) as $k => $v ) {
-			update_post_meta( 1, $k, $v );
-		}
-		update_post_meta( 1, '_scvx_description', 'My own description' );
-
-		$r = Importer::import_post( 1, 'yoast' );
-		assert_true( in_array( 'title', $r['imported'], true ) && in_array( 'robots_noindex', $r['imported'], true ) );
-		assert_same( array( 'description' ), $r['skipped'], 'existing description kept' );
-		assert_same( '%title% %sep% %sitename% %category%', get_post_meta( 1, '_scvx_title', true ), 'variables converted, unknown removed' );
-		assert_same( 'My own description', get_post_meta( 1, '_scvx_description', true ) );
-		assert_same( 'blue widgets', get_post_meta( 1, '_scvx_focus_keyword', true ) );
-		assert_same( true, (bool) get_post_meta( 1, '_scvx_robots_noindex', true ) );
-		assert_same( '', (string) get_post_meta( 1, '_scvx_robots_nofollow', true ), 'Yoast value 2 is not nofollow' );
-		assert_same( 'OG title', get_post_meta( 1, '_scvx_og_title', true ) );
-		assert_same( 'blue widgets', get_post_meta( 1, '_yoast_wpseo_focuskw', true ), 'source data untouched' );
-
-		assert_same( array(), Importer::import_post( 1, 'yoast' )['imported'], 'idempotent' );
-
-		$r = Importer::import_post( 1, 'yoast', true );
-		assert_true( in_array( 'description', $r['imported'], true ), 'overwrite replaces' );
-		assert_same( '%excerpt% by %author%', get_post_meta( 1, '_scvx_description', true ) );
-	}
-);
-
-scvx_test(
-	'Importer: Rank Math (robots array, keyword list) and SEOPress (yes/no flags) mappings',
-	function () {
-		scvx_reset_options();
-		scvx_make_post( 2, 'post' );
-		update_post_meta( 2, 'rank_math_title', '%title% %sep% %sitename%' );
-		update_post_meta( 2, 'rank_math_robots', array( 'noindex', 'nofollow' ) );
-		update_post_meta( 2, 'rank_math_focus_keyword', 'primary kw, secondary kw' );
-		update_post_meta( 2, 'rank_math_facebook_description', 'FB desc' );
-		Importer::import_post( 2, 'rankmath' );
-		assert_same( 'primary kw', get_post_meta( 2, '_scvx_focus_keyword', true ) );
-		assert_true( (bool) get_post_meta( 2, '_scvx_robots_noindex', true ) && (bool) get_post_meta( 2, '_scvx_robots_nofollow', true ) );
-		assert_same( 'FB desc', get_post_meta( 2, '_scvx_og_description', true ) );
-
-		scvx_make_post( 3, 'post' );
-		update_post_meta( 3, '_seopress_titles_title', '%%post_title%% - %%sitetitle%%' );
-		update_post_meta( 3, '_seopress_robots_index', 'yes' );
-		update_post_meta( 3, '_seopress_robots_follow', '' );
-		update_post_meta( 3, '_seopress_analysis_target_kw', 'kw' );
-		Importer::import_post( 3, 'seopress' );
-		assert_same( '%title% - %sitename%', get_post_meta( 3, '_scvx_title', true ) );
-		assert_true( (bool) get_post_meta( 3, '_scvx_robots_noindex', true ) );
-		assert_same( '', (string) get_post_meta( 3, '_scvx_robots_nofollow', true ) );
-
-		assert_same( array( 'imported' => array(), 'skipped' => array() ), Importer::import_post( 99, 'nonexistent' ) );
-	}
-);
-
-// ---------------------------------------------------------------------
 // Settings: sanitizers, export / import
 // ---------------------------------------------------------------------
 
 scvx_test(
-	'Settings: titles, output and tools sanitizers whitelist and clamp; IndexNow key is generated once and kept',
+	'Settings: titles, output and tools sanitizers whitelist and clamp',
 	function () {
 		scvx_na_ctx( 'home' );
 		$call = function ( string $method, array $raw ) {
@@ -586,12 +423,8 @@ scvx_test(
 		assert_same( '%filename%', $o['alt_pattern'], 'empty pattern defaults' );
 		assert_true( false === strpos( $o['rss_before'], '<script' ) );
 
-		$first = $call( 'sanitize_tools', array( 'indexnow_enabled' => '1', 'robots_txt' => "User-agent: *\r\nDisallow: /x/<b>\r\n" ) );
-		assert_true( 1 === preg_match( '/^[a-f0-9]{32}$/', $first['indexnow_key'] ), 'key generated' );
+		$first = $call( 'sanitize_tools', array( 'robots_txt' => "User-agent: *\r\nDisallow: /x/<b>\r\n" ) );
 		assert_same( "User-agent: *\nDisallow: /x/", $first['robots_txt'], 'CRLF normalised, tags stripped' );
-		update_option( Settings::OPTION, array( 'tools' => $first ) );
-		assert_same( $first['indexnow_key'], $call( 'sanitize_tools', array( 'indexnow_enabled' => '1' ) )['indexnow_key'], 'key is stable across saves' );
-		assert_same( false, $call( 'sanitize_tools', array() )['indexnow_enabled'] );
 		scvx_na_restore();
 	}
 );

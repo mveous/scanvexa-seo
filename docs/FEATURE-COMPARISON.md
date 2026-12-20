@@ -22,7 +22,7 @@ Legend: ✅ has it · ➕ added in this change · 🅿️ already in Scanvexa SE
 | Crawl control | **Virtual robots.txt editor** | ✅ (premium file editor) | ✅ | ✅ | ✅ | ➕ (warns when a physical file overrides it) |
 | | .htaccess editor | ✅ | ✅ | ✅ | ✅ | ⛔ can take a site offline; too risky without a recovery path |
 | | **Webmaster verification codes** | ✅ | ✅ | ✅ | ✅ | ➕ |
-| | **IndexNow** | ✅ | ✅ | ✅ | ✅ | ➕ (opt-in, logged in the Data sharing panel) |
+| | **IndexNow** | ✅ | ✅ | ✅ | ✅ | 🅿️ |
 | | Google Indexing API | — | ✅ | ✅ (paid) | ✅ (paid) | ⛔ needs a Google service account; Pro-tier |
 | Site hygiene | **Redirect attachment pages / disable date & author archives** | ✅ | ✅ | ✅ | ✅ | ➕ |
 | | **`<head>` clean-up (generator, RSD, WLW, shortlink, feeds, REST link)** | ✅ | ✅ | ✅ | ✅ | ➕ |
@@ -48,8 +48,8 @@ Legend: ✅ has it · ➕ added in this change · 🅿️ already in Scanvexa SE
 
 ## What changed and where
 
-New: `SEO/Templates/{Variables,SearchAppearance}`, `SEO/Output/SiteOutput`, `SEO/Archives/ArchiveControls`, `Indexing/IndexNow`, `Tools/Importer`, `Admin/ListColumns`, and the settings tabs *Search appearance*, *Site output* and *Tools* (the *Social* and *Sitemap* tabs gained fields).
-Changed: `MetaOutput` (titles/descriptions/noindex), `SitemapGenerator`, `RobotsTxt`, `SchemaGenerator` (`sameAs`), `Settings` (new sections, export/import, shared sanitizer map), `DataSharing\Inventory` (IndexNow is a declared destination).
+New: `SEO/Templates/{Variables,SearchAppearance}`, `SEO/Output/SiteOutput`, `SEO/Archives/ArchiveControls`, `Tools/Importer`, `Admin/ListColumns`, and the settings tabs *Search appearance*, *Site output* and *Tools* (the *Social* and *Sitemap* tabs gained fields).
+Changed: `MetaOutput` (titles/descriptions/noindex), `SitemapGenerator`, `RobotsTxt`, `SchemaGenerator` (`sameAs`), `Settings` (new sections, export/import, shared sanitizer map).
 
 Everything new is off or empty by default, so a site that does not touch the new settings renders the same HTML as before (tests assert the legacy title output).
 

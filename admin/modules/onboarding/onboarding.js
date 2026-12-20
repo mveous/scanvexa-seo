@@ -95,7 +95,6 @@
 			return {
 				sitemap: checked( 'scvx-wiz-sitemap' ),
 				schema: checked( 'scvx-wiz-schema' ),
-				indexnow: checked( 'scvx-wiz-indexnow' ),
 			};
 		}
 		return {};

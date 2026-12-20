@@ -345,7 +345,7 @@ scvx_test(
 	function () {
 		scvx_reset_options();
 		$dest = Inventory::destinations();
-		assert_same( array( 'openai', 'gemini', 'anthropic', 'google_oauth', 'google_sc', 'google_ga4', 'google_pagespeed', 'indexnow' ), array_keys( $dest ), 'Free has exactly these outbound destinations' );
+		assert_same( array( 'openai', 'gemini', 'anthropic', 'google_oauth', 'google_sc', 'google_ga4', 'google_pagespeed' ), array_keys( $dest ), 'Free has exactly these outbound destinations' );
 
 		foreach ( $dest as $id => $d ) {
 			if ( in_array( $id, array( 'openai', 'gemini', 'anthropic' ), true ) ) {

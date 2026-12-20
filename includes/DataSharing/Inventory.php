@@ -66,7 +66,7 @@ final class Inventory {
 			),
 			'page_url'        => array(
 				'label'       => __( 'Page URLs', 'scanvexa-seo' ),
-				'description' => __( 'The permalink of the page (AI schema generation, and IndexNow if you enable it). Only the AI use can be opted out here; turn IndexNow off in Tools.', 'scanvexa-seo' ),
+				'description' => __( 'The permalink of the page (AI schema generation).', 'scanvexa-seo' ),
 				'fields'      => array( 'url' ),
 				'personal'    => false,
 			),
@@ -203,17 +203,6 @@ final class Inventory {
 				'credentials' => __( 'Optional API key (sent in the query string, as Google requires; never logged). Only URLs on your own site can be tested.', 'scanvexa-seo' ),
 				'opt_out'     => false,
 			),
-			'indexnow'  => array(
-				'label'       => 'IndexNow (Bing, Yandex and others)',
-				'host'        => 'api.indexnow.org',
-				'endpoint'    => 'https://api.indexnow.org/indexnow',
-				'source'      => 'scanvexa-seo',
-				'purposes'    => array( 'indexnow_ping' ),
-				'trigger'     => __( 'Only if you turn on IndexNow in Settings → Tools: when a public, indexable page is published, updated or unpublished. Off by default.', 'scanvexa-seo' ),
-				'data_types'  => array( 'page_url' ),
-				'credentials' => __( 'Your IndexNow key. It is public by design (also served at /{key}.txt so search engines can verify ownership) and is never written to the log.', 'scanvexa-seo' ),
-				'opt_out'     => false,
-			),
 		);
 
 		// The sign-in service is only a destination when one is configured.
@@ -291,7 +280,6 @@ final class Inventory {
 			'search_analytics'            => __( 'Fetch Search Console performance data', 'scanvexa-seo' ),
 			'page_report'                 => __( 'Fetch Google Analytics page report', 'scanvexa-seo' ),
 			'pagespeed_test'              => __( 'Run PageSpeed Insights test', 'scanvexa-seo' ),
-			'indexnow_ping'               => __( 'Notify search engines of changed pages (IndexNow)', 'scanvexa-seo' ),
 		);
 
 		/**

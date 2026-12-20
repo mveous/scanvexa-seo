@@ -185,8 +185,6 @@ final class Settings implements Registrable {
 			'tools'   => array(
 				'robots_txt_enabled' => false,
 				'robots_txt'         => '',
-				'indexnow_enabled'   => false,
-				'indexnow_key'       => '',
 			),
 			'titles'  => array(
 				'home_title'              => '',
@@ -294,7 +292,6 @@ final class Settings implements Registrable {
 			'focus_keyword'   => array( 'content', 'features', array( 'focus_keyword_enabled' ) ),
 			'editor_access'   => array( 'seo', 'extras', array( 'restrict_advanced' ) ),
 			'robots_txt'      => array( 'tools', 'output', array( 'robots_txt_enabled', 'robots_txt' ) ),
-			'indexnow'        => array( 'tools', 'tools', array( 'indexnow_enabled' ) ),
 			'uninstall'       => array( 'advanced', 'tools', array( 'remove_data_on_uninstall' ) ),
 			'scan_limits'     => array( 'advanced', 'advanced', array( 'max_posts_per_run', 'max_seconds_per_run' ) ),
 		);
@@ -898,21 +895,11 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_tools( array $raw ): array {
-		$stored = $this->get_all()['tools'];
-		$text   = str_replace( array( "\r\n", "\r" ), "\n", sanitize_textarea_field( (string) ( $raw['robots_txt'] ?? '' ) ) );
-		$key    = (string) ( $stored['indexnow_key'] ?? '' );
-
-		// IndexNow keys must be 8-128 chars of [a-zA-Z0-9-]; generate one on first enable.
-		$enabled = ! empty( $raw['indexnow_enabled'] );
-		if ( $enabled && ! preg_match( '/^[a-f0-9]{32}$/', $key ) ) {
-			$key = bin2hex( random_bytes( 16 ) );
-		}
+		$text = str_replace( array( "\r\n", "\r" ), "\n", sanitize_textarea_field( (string) ( $raw['robots_txt'] ?? '' ) ) );
 
 		return array(
 			'robots_txt_enabled' => ! empty( $raw['robots_txt_enabled'] ),
 			'robots_txt'         => mb_substr( $text, 0, 20000 ),
-			'indexnow_enabled'   => $enabled,
-			'indexnow_key'       => $key,
 		);
 	}
 
