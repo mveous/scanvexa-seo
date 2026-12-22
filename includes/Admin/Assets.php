@@ -64,9 +64,8 @@ final class Assets implements Registrable {
 				'adminPostUrl'  => esc_url_raw( admin_url( 'admin-post.php' ) ),
 				'settingsNonce' => wp_create_nonce( 'scvx_settings' ),
 				'i18n'          => array(
-					'confirmRunScan'   => __( 'Run a full SEO scan now? It scans in batches and may take a few minutes on large sites; keep this page open until it finishes.', 'scanvexa-seo' ),
 					/* translators: 1: pages scanned so far, 2: total pages in this scan */
-					'scanProgress'     => __( 'Scanning… %1$s / %2$s', 'scanvexa-seo' ),
+					'scanRunning'      => __( 'Scanning…', 'scanvexa-seo' ),
 					'scanLocked'       => __( 'A scan is already running. Please wait for it to finish, then try again.', 'scanvexa-seo' ),
 					'scanStalled'      => __( 'The scan stopped making progress. Please try again.', 'scanvexa-seo' ),
 					'genericError'     => __( 'Something went wrong. Please try again.', 'scanvexa-seo' ),

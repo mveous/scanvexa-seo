@@ -1,5 +1,5 @@
 /** SEO dashboard and scan controls. */
-import { useCallback, useState } from '@wordpress/element';
+import { useCallback } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../api';
@@ -23,7 +23,6 @@ const pageOf = ( config, key ) => ( config.pages || {} )[ key ] || PAGE_FALLBACK
 
 function ScanControl( { data, canScan, primary, onDone, issuesUrl } ) {
 	const toast = useToast();
-	const [ asking, setAsking ] = useState( false );
 	const finished = useCallback(
 		( error ) => {
 			if ( ! error ) {
@@ -34,30 +33,7 @@ function ScanControl( { data, canScan, primary, onDone, issuesUrl } ) {
 		[ toast, onDone ]
 	);
 	const scan = useScan( { onFinished: finished } );
-	const resume = data.scan_running && ! scan.running;
-
-	if ( scan.running ) {
-		const known = scan.total > 0;
-		return (
-			<div className="scvx-scan-progress" role="status">
-				<Button primary loading disabled>
-					{ known
-						? sprintf(
-								/* translators: 1: pages scanned so far, 2: total pages */
-								__( 'Scanning… %1$s of %2$s pages', 'scanvexa-seo' ),
-								scan.done,
-								scan.total
-						  )
-						: __( 'Scanning…', 'scanvexa-seo' ) }
-				</Button>
-				<progress
-					max={ scan.total || 1 }
-					value={ known ? scan.done : undefined }
-					aria-label={ __( 'Scan progress', 'scanvexa-seo' ) }
-				/>
-			</div>
-		);
-	}
+	const resume = data.scan_running;
 
 	if ( ! canScan ) {
 		return null;
@@ -74,48 +50,18 @@ function ScanControl( { data, canScan, primary, onDone, issuesUrl } ) {
 		);
 	}
 
-	if ( asking ) {
-		return (
-			<div
-				className="scvx-confirm"
-				role="group"
-				aria-label={ __( 'Confirm scan', 'scanvexa-seo' ) }
-			>
-				<span className="scvx-field__help">
-					{ __(
-						'Scan every published page now? This only reads your own site.',
-						'scanvexa-seo'
-					) }
-				</span>
-				<Button
-					primary
-					autoFocus
-					onClick={ () => {
-						setAsking( false );
-						scan.start();
-					} }
-				>
-					{ resume
-						? __( 'Resume scan', 'scanvexa-seo' )
-						: __( 'Start scan', 'scanvexa-seo' ) }
-				</Button>
-				<Button onClick={ () => setAsking( false ) }>
-					{ __( 'Cancel', 'scanvexa-seo' ) }
-				</Button>
-			</div>
-		);
-	}
-
+	const idleLabel = resume ? __( 'Resume SEO Scan', 'scanvexa-seo' ) : __( 'Run SEO Scan', 'scanvexa-seo' );
 	return (
 		<>
 			<Button
 				primary={ primary || resume }
+				disabled={ scan.running }
 				id="scvx-run-scan"
-				onClick={ () => setAsking( true ) }
+				onClick={ () => scan.start() }
 			>
-				{ resume
-					? __( 'Resume SEO Scan', 'scanvexa-seo' )
-					: __( 'Run SEO Scan', 'scanvexa-seo' ) }
+				<span aria-live="polite">
+					{ scan.running ? __( 'Scanning…', 'scanvexa-seo' ) : idleLabel }
+				</span>
 			</Button>
 			{ scan.error && (
 				<p className="scvx-field__help" role="alert">

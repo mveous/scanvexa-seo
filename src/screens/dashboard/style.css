@@ -1,14 +1,3 @@
-.scvx-scan-progress {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	align-items: stretch;
-	min-inline-size: 220px;
-}
-.scvx-scan-progress progress {
-	width: 100%;
-}
-
 /* Dashboard overview and integrations. */
 .scvx-dash {
 	display: flex;
@@ -43,10 +32,6 @@
 	color: var(--scvx-muted);
 	font-size: var(--scvx-fs-sm);
 	font-variant-numeric: tabular-nums;
-}
-.scvx-dash__header .scvx-confirm {
-	flex-wrap: wrap;
-	align-items: center;
 }
 .scvx-dash__header > [role="alert"] {
 	flex-basis: 100%;

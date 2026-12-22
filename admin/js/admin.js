@@ -34,27 +34,18 @@
 	}
 
 	function initRunScan() {
-		// The React dashboard owns its scan button and confirmation flow.
+		// The classic dashboard uses this button to start a scan.
 		var button = document.querySelector( '[data-scvx-run-scan]' );
 		if ( ! button ) {
 			return;
 		}
 
 		button.addEventListener( 'click', function () {
-			if ( ! window.confirm( config.i18n.confirmRunScan ) ) {
-				return;
-			}
-
 			button.disabled = true;
 			var originalText = button.innerHTML;
-			button.innerHTML =
-				'<span class="dashicons dashicons-update scvx-spin" aria-hidden="true"></span> …';
+			button.textContent = config.i18n.scanRunning;
 
-			var done = 0;
-
-			// Run batches until the backend reports the scan finished, showing
-			// real progress. Stops if another scan holds the lock or a batch
-			// makes no progress (so the loop can never spin forever).
+			// Continue until the scan finishes, is locked, or stops making progress.
 			function runNextBatch() {
 				return restRequest( '/scan', 'POST', {} ).then( function ( response ) {
 					var data = response.data || {};
@@ -65,7 +56,6 @@
 
 					var handled =
 						( data.processed || 0 ) + ( data.failed || 0 ) + ( data.skipped || 0 );
-					done += handled;
 
 					if ( data.finished ) {
 						return;
@@ -74,10 +64,6 @@
 					if ( 0 === handled ) {
 						throw new Error( config.i18n.scanStalled );
 					}
-
-					button.textContent = config.i18n.scanProgress
-						.replace( '%1$s', String( done ) )
-						.replace( '%2$s', String( done + ( data.remaining || 0 ) ) );
 
 					return runNextBatch();
 				} );
