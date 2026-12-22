@@ -634,3 +634,28 @@ input.scvx-tk-switch[type="checkbox"]:hover:not(:disabled) {
 	outline: 2px solid var(--scvx-primary);
 	outline-offset: 2px;
 }
+
+.scvx-tk-matrix-mobile {
+	display: none;
+}
+
+@media (max-width: 782px) {
+	.scvx-tk-card .scvx-tk-matrix-desktop {
+		display: none;
+	}
+
+	.scvx-tk-matrix-mobile {
+		display: grid;
+		gap: var(--scvx-sp-3);
+	}
+
+	.scvx-tk-matrix-mobile label {
+		display: grid;
+		gap: var(--scvx-sp-1);
+	}
+
+	.scvx-tk-matrix-mobile select {
+		inline-size: 100%;
+		max-inline-size: none;
+	}
+}

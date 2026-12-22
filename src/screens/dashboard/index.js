@@ -204,7 +204,7 @@ export default function Dashboard( { config } ) {
 	useReturnStatus();
 	const fetched = useFetch( 'overview' );
 	let { data } = fetched;
-	const { error, reload } = fetched;
+	const { error, loading, reload } = fetched;
 	const canScan = config.can ? config.can.run_scan !== false : true;
 
 	const dashboardPage = pageOf( config, 'dashboard' );
@@ -257,7 +257,7 @@ export default function Dashboard( { config } ) {
 							{ __( 'Dashboard', 'scanvexa-seo' ) }
 						</h1>
 						<p className="scvx-dash__meta">
-							{ pending ? <Skeleton width="16ch" height="1em" /> : lastLine }
+							{ loading ? <Skeleton width="16ch" height="1em" /> : lastLine }
 						</p>
 					</div>
 					<ScanControl

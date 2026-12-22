@@ -256,6 +256,8 @@ function Roles( { data, onSaved } ) {
 	};
 	const form = useDraft( 'roles', data.roles, ( d ) => ( { roles: d } ), onSaved );
 	const order = Object.keys( labels ).filter( ( action ) => data.actions.includes( action ) );
+	const isBlocked = ( action, role ) =>
+		role !== '' && data.sensitive_actions.includes( action ) && ! [ 'administrator', 'editor' ].includes( role );
 
 	return (
 		<Section
@@ -279,7 +281,7 @@ function Roles( { data, onSaved } ) {
 				</Rows>
 			</SettingsForm>
 			<form onSubmit={ form.save } className="scvx-form">
-				<div className="scvx-table-wrap">
+				<div className="scvx-table-wrap scvx-tk-matrix-desktop">
 					<table className="widefat striped scvx-table scvx-tk-matrix">
 						<thead>
 							<tr>
@@ -296,14 +298,8 @@ function Roles( { data, onSaved } ) {
 						</thead>
 						<tbody>
 							{ order.map( ( action ) => {
-								const sensitive = data.sensitive_actions.includes( action );
 								const current = form.draft[ action ] || '';
 								const cell = ( value, name ) => {
-									const blocked =
-										value !== '' &&
-										sensitive &&
-										value !== 'administrator' &&
-										value !== 'editor';
 									return (
 										<td
 											key={ value || 'default' }
@@ -315,7 +311,7 @@ function Roles( { data, onSaved } ) {
 												name={ `scvx-role-${ action }` }
 												value={ value }
 												checked={ current === value }
-												disabled={ blocked }
+												disabled={ isBlocked( action, value ) }
 												aria-label={ `${ labels[ action ] }: ${ name }` }
 												onChange={ () => form.set( action, value ) }
 											/>
@@ -334,6 +330,21 @@ function Roles( { data, onSaved } ) {
 							} ) }
 						</tbody>
 					</table>
+				</div>
+				<div className="scvx-tk-matrix-mobile">
+					{ order.map( ( action ) => (
+						<label key={ action }>
+							<span>{ labels[ action ] }</span>
+							<select value={ form.draft[ action ] || '' } onChange={ ( event ) => form.set( action, event.target.value ) }>
+								<option value="">{ __( 'Default', 'scanvexa-seo' ) }</option>
+								{ data.role_slugs.map( ( slug ) => (
+									<option key={ slug } value={ slug } disabled={ isBlocked( action, slug ) }>
+										{ roleNames[ slug ] || slug }
+									</option>
+								) ) }
+							</select>
+						</label>
+					) ) }
 				</div>
 				<p className="scvx-tk-hint">
 					{ __(
