@@ -10,7 +10,7 @@
  *
  * A screen is served by React once its chunk exists in build/. Until then, or
  * when the URL has `classic=1`, the original PHP view is used, so screens can
- * be ported one at a time without breaking the others.
+ * be ported one at a time without breaking the others. Setup uses React only.
  *
  * @package Scvx\Admin
  */
@@ -32,6 +32,7 @@ final class ReactApp implements Registrable {
 
 	/** Screen id used by the settings shell (tabs are chosen inside the app). */
 	public const SETTINGS = 'settings';
+	public const SETUP    = 'setup';
 
 	public function register(): void {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ), 20 );
@@ -47,7 +48,7 @@ final class ReactApp implements Registrable {
 		$map = array(
 			Menu::DASHBOARD_SLUG       => 'issues' === $view ? 'issues' : 'dashboard',
 			Menu::SETTINGS_SLUG        => self::SETTINGS,
-			'scanvexa-seo-setup'       => 'setup',
+			'scanvexa-seo-setup'       => self::SETUP,
 		);
 
 		/**
@@ -90,7 +91,7 @@ final class ReactApp implements Registrable {
 
 		$ok = '' !== $screen
 			&& is_readable( SCVX_DIR . 'build/index.js' )
-			&& ! isset( $_GET['classic'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only fallback switch.
+			&& ( self::SETUP === $screen || ! isset( $_GET['classic'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only fallback switch.
 			&& ( is_readable( SCVX_DIR . 'build/screen-' . $screen . '.js' ) || '' !== self::addon_script( $screen ) );
 
 		$cache[ $screen ] = $ok;
@@ -112,7 +113,16 @@ final class ReactApp implements Registrable {
 			<div id="scvx-app" class="scvx-app" data-screen="<?php echo esc_attr( $screen ); ?>">
 				<p class="scvx-app__loading"><?php esc_html_e( 'Loading…', 'scanvexa-seo' ); ?></p>
 			</div>
-			<noscript><p><?php esc_html_e( 'This screen needs JavaScript. Add &classic=1 to the address to use the basic version.', 'scanvexa-seo' ); ?></p></noscript>
+			<noscript>
+				<p>
+					<?php if ( self::SETUP === $screen ) : ?>
+						<?php esc_html_e( 'The setup wizard needs JavaScript.', 'scanvexa-seo' ); ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG . '&classic=1' ) ); ?>"><?php esc_html_e( 'Open Settings', 'scanvexa-seo' ); ?></a>
+					<?php else : ?>
+						<?php esc_html_e( 'This screen needs JavaScript. Add &classic=1 to the address to use the basic version.', 'scanvexa-seo' ); ?>
+					<?php endif; ?>
+				</p>
+			</noscript>
 		</div>
 		<?php
 

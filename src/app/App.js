@@ -40,6 +40,14 @@ class ErrorBoundary extends Component {
 
 	render() {
 		if ( this.state.failed ) {
+			if ( this.props.settingsFallback ) {
+				return (
+					<Notice status="error">
+						{ __( 'The setup wizard could not load.', 'scanvexa-seo' ) }{ ' ' }
+						<a href={ this.props.settingsFallback }>{ __( 'Open Settings', 'scanvexa-seo' ) }</a>
+					</Notice>
+				);
+			}
 			const classic = new URL( window.location.href );
 			classic.searchParams.set( 'classic', '1' );
 			return (
@@ -247,6 +255,10 @@ function TopBar( { config } ) {
 }
 
 export default function App( { config } ) {
+	const isSetup = config.screen === 'setup';
+	const settingsFallback = isSetup
+		? adminUrl( config.pages?.settings || 'scanvexa-seo-settings', { classic: 1 } )
+		: undefined;
 	const Screen = useMemo(
 		() => loadScreen( config.screen, config.external ),
 		[ config.screen, config.external ]
@@ -255,9 +267,9 @@ export default function App( { config } ) {
 	return (
 		<ToastProvider>
 			<div className="scvx-wrap">
-				<TopBar config={ config } />
+				{ ! isSetup && <TopBar config={ config } /> }
 				<div className="scvx-page">
-					<ErrorBoundary>
+					<ErrorBoundary settingsFallback={ settingsFallback }>
 						<Suspense fallback={ <Loading /> }>
 							<Screen config={ config } />
 						</Suspense>

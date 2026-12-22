@@ -1,6 +1,5 @@
 /**
- * First-run setup wizard: 5 steps. Each step saves through the existing
- * onboarding/step route; the last step runs the batched scan.
+ * First-run setup wizard. Save each step before continuing to Settings.
  */
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -10,7 +9,7 @@ import { Icon } from '../../components/icons';
 import { Button, Card, ErrorBox, Loading, Notice, TextField, Toggle } from '../../components/ui';
 import './style.css';
 
-const TOTAL = 5;
+const TOTAL = 4;
 
 function siteTypes() {
 	return [
@@ -24,33 +23,17 @@ function siteTypes() {
 }
 
 function Wizard( { init } ) {
-	const [ step, setStep ] = useState( init.step );
+	const [ step, setStep ] = useState( Math.min( init.step, TOTAL ) );
 	const [ form, setForm ] = useState( {
 		siteType: init.siteType,
 		orgName: init.orgName,
-		logo: init.logo,
 		sitemap: init.sitemap,
 		schema: init.schema,
 	} );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
-	const [ scan, setScan ] = useState( {
-		running: false,
-		done: false,
-		text: '',
-		value: 0,
-		max: 100,
-		score: null,
-	} );
 	const heading = useRef( null );
-	const frame = useRef( null );
 	const moved = useRef( false );
-	const focusLogo = () => {
-		const el = document.getElementById( 'scvx-wiz-logo-pick' );
-		if ( el ) {
-			el.focus();
-		}
-	};
 	const set = ( patch ) => setForm( ( f ) => ( { ...f, ...patch } ) );
 
 	// Move focus to the new step heading after the user navigates (not on first paint).
@@ -62,7 +45,7 @@ function Wizard( { init } ) {
 
 	const data = ( n ) => {
 		if ( n === 2 ) {
-			return { site_type: form.siteType, org_name: form.orgName, logo: form.logo };
+			return { site_type: form.siteType, org_name: form.orgName };
 		}
 		if ( n === 4 ) {
 			return { sitemap: form.sitemap, schema: form.schema };
@@ -82,10 +65,16 @@ function Wizard( { init } ) {
 	const go = async ( skipped ) => {
 		setSaving( true );
 		setError( '' );
+		const finishing = step === TOTAL;
+		const next = finishing ? step : step + 1;
 		try {
-			await save( step, step + 1, skipped, false );
+			await save( step, next, skipped, finishing );
+			if ( finishing ) {
+				window.location.replace( init.settingsUrl );
+				return;
+			}
 			moved.current = true;
-			setStep( step + 1 );
+			setStep( next );
 		} catch ( err ) {
 			setError( err.message );
 		}
@@ -93,110 +82,16 @@ function Wizard( { init } ) {
 	};
 
 	const back = () => {
+		setError( '' );
 		moved.current = true;
 		setStep( step - 1 );
 	};
 
-	const pickLogo = () => {
-		const media = window.wp && window.wp.media;
-		if ( ! media ) {
-			return;
-		}
-		if ( ! frame.current ) {
-			frame.current = media( {
-				title: __( 'Choose a logo', 'scanvexa-seo' ),
-				button: { text: __( 'Use this logo', 'scanvexa-seo' ) },
-				library: { type: 'image' },
-				multiple: false,
-			} );
-			frame.current.on( 'select', () => {
-				set( { logo: frame.current.state().get( 'selection' ).first().toJSON().url } );
-				focusLogo();
-			} );
-		}
-		frame.current.open();
-	};
-
-	const runScan = async () => {
-		setError( '' );
-		let done = 0;
-		setScan( {
-			running: true,
-			done: false,
-			text: __( 'Starting the scan…', 'scanvexa-seo' ),
-			value: 0,
-			max: 100,
-			score: null,
-		} );
-		try {
-			for (;;) {
-				const res = await api.post( 'scan', {} );
-				if ( res.locked ) {
-					throw new Error(
-						__(
-							'A scan is already running. Please wait for it to finish, then try again.',
-							'scanvexa-seo'
-						)
-					);
-				}
-				const handled = ( res.processed || 0 ) + ( res.failed || 0 ) + ( res.skipped || 0 );
-				done += handled;
-				const total = done + ( res.remaining || 0 );
-				setScan( {
-					running: true,
-					done: false,
-					value: done,
-					max: Math.max( 1, total ),
-					score: null,
-					/* translators: 1: pages scanned, 2: total pages */
-					text: sprintf(
-						__( 'Scanning… %1$s of %2$s pages', 'scanvexa-seo' ),
-						done,
-						total
-					),
-				} );
-				if ( res.finished ) {
-					break;
-				}
-				if ( 0 === handled ) {
-					throw new Error(
-						__( 'The scan stopped making progress. Please try again.', 'scanvexa-seo' )
-					);
-				}
-			}
-			const { score } = await api.get( 'onboarding/summary' );
-			await save( TOTAL, TOTAL, false, true );
-			setScan( ( s ) => ( {
-				...s,
-				running: false,
-				done: true,
-				value: s.max,
-				score,
-				text:
-					null === score
-						? __(
-								'The scan finished, but there is no score yet (no published content to scan).',
-								'scanvexa-seo'
-						  )
-						: /* translators: %d: health score */ sprintf(
-								__(
-									'Scan complete. Your health score is %d out of 100.',
-									'scanvexa-seo'
-								),
-								score
-						  ),
-			} ) );
-		} catch ( err ) {
-			setError( err.message );
-			setScan( ( s ) => ( { ...s, running: false } ) );
-		}
-	};
-
-	const headingProps = { ref: heading, tabIndex: -1, className: 'scvx-wizard__step' };
+	const headingProps = { ref: heading, tabIndex: -1, id: 'scvx-wizard-heading' };
 
 	// Enter on the focused step (not on a button, link or textarea) moves on.
 	const onEnter = ( event ) => {
-		if ( event.key !== 'Enter' || event.defaultPrevented || step >= TOTAL || saving ) {
+		if ( event.key !== 'Enter' || event.defaultPrevented || saving ) {
 			return;
 		}
 		const tag = event.target.tagName;
@@ -213,9 +108,15 @@ function Wizard( { init } ) {
 		go( false );
 	};
 
+	let continueLabel = __( 'Continue', 'scanvexa-seo' );
+	if ( step === 1 ) {
+		continueLabel = __( 'Get started', 'scanvexa-seo' );
+	} else if ( step === TOTAL ) {
+		continueLabel = __( 'Finish setup', 'scanvexa-seo' );
+	}
 	const submit = ( event ) => {
 		event.preventDefault();
-		if ( step < TOTAL && ! saving ) {
+		if ( ! saving ) {
 			go( false );
 		}
 	};
@@ -225,99 +126,48 @@ function Wizard( { init } ) {
 		__( 'Your site', 'scanvexa-seo' ),
 		__( 'AI', 'scanvexa-seo' ),
 		__( 'Essentials', 'scanvexa-seo' ),
-		__( 'Scan', 'scanvexa-seo' ),
 	];
-	const tiles = [ 'sparkles', 'globe', 'key', 'settings', 'chart' ];
-	const tile = ( name ) => (
-		<span className="scvx-wizard__tile" aria-hidden="true">
-			<Icon name={ name } size={ 32 } />
-		</span>
-	);
-
-	let scoreTone = 'poor';
-	if ( null !== scan.score && scan.score >= 80 ) {
-		scoreTone = 'good';
-	} else if ( null !== scan.score && scan.score >= 50 ) {
-		scoreTone = 'ok';
-	}
-
 	return (
 		<div className="scvx-wizard">
-			<p className="scvx-wizard__stepcount" aria-live="polite">
-				{
-					/* translators: 1: current step, 2: total steps */ sprintf(
-						__( 'Step %1$s of %2$s', 'scanvexa-seo' ),
-						step,
-						TOTAL
-					)
-				}
-			</p>
-			<ol
-				className="scvx-wizard__stepper"
-				aria-label={ __( 'Setup progress', 'scanvexa-seo' ) }
-			>
-				{ labels.map( ( label, index ) => {
-					const n = index + 1;
-					let state = 'todo';
-					if ( n < step ) {
-						state = 'done';
-					} else if ( n === step ) {
-						state = 'current';
-					}
-					return (
-						<li
-							key={ label }
-							className={ `scvx-wizard__dot is-${ state }` }
-							aria-current={ 'current' === state ? 'step' : undefined }
-						>
-							<span className="scvx-wizard__num">
-								{ 'done' === state ? <Icon name="check" size={ 16 } /> : n }
-							</span>
-							<span className="scvx-wizard__dotlabel">{ label }</span>
-						</li>
-					);
-				} ) }
-			</ol>
-
 			<Card className="scvx-wizard__card">
+				<div className="scvx-wizard__progress">
+					<p className="scvx-wizard__stepcount">
+						{ /* translators: 1: current step, 2: total steps */ sprintf(
+							__( 'Step %1$s of %2$s', 'scanvexa-seo' ),
+							step,
+							TOTAL
+						) }
+					</p>
+					<ol className="scvx-wizard__stepper" aria-label={ __( 'Setup progress', 'scanvexa-seo' ) }>
+						{ labels.map( ( label, index ) => (
+							<li
+								key={ label }
+								className={ index < step - 1 ? 'is-complete' : undefined }
+								aria-current={ index === step - 1 ? 'step' : undefined }
+							>
+								<span>{ label }</span>
+							</li>
+						) ) }
+					</ol>
+				</div>
 				{ error && <Notice status="error">{ error }</Notice> }
 
 				<form onSubmit={ submit } onKeyDown={ onEnter }>
 					{ step === 1 && (
-						<section { ...headingProps }>
-							{ tile( tiles[ 0 ] ) }
-							<h2>{ __( 'Welcome to Scanvexa SEO', 'scanvexa-seo' ) }</h2>
+						<section className="scvx-wizard__step scvx-wizard__step--centered" aria-labelledby="scvx-wizard-heading">
+							<h1 { ...headingProps }>{ __( 'Welcome to Scanvexa SEO', 'scanvexa-seo' ) }</h1>
 							<p className="scvx-wizard__lead">
 								{ __(
-									'Scanvexa SEO scans your pages, gives your site a health score and shows exactly what to fix. Optional AI helpers can suggest titles and descriptions for you to review before anything changes.',
+									'Set up your site details and SEO essentials before heading to Settings.',
 									'scanvexa-seo'
 								) }
-							</p>
-							<p className="scvx-wizard__privacy">
-								<Icon name="lock" size={ 18 } />
-								<span>
-									<strong>
-										{ __( 'What leaves your site:', 'scanvexa-seo' ) }
-									</strong>{ ' ' }
-									{ __(
-										'nothing is sent anywhere unless you click an AI button yourself.',
-										'scanvexa-seo'
-									) }{ ' ' }
-									<a href={ init.privacyUrl }>
-										{ __(
-											'See Settings, Data sharing for details.',
-											'scanvexa-seo'
-										) }
-									</a>
-								</span>
 							</p>
 						</section>
 					) }
 
 					{ step === 2 && (
-						<section { ...headingProps }>
-							{ tile( tiles[ 1 ] ) }
-							<h2>{ __( 'About your site', 'scanvexa-seo' ) }</h2>
+						<section className="scvx-wizard__step" aria-labelledby="scvx-wizard-heading">
+							<h1 { ...headingProps }>{ __( 'About your site', 'scanvexa-seo' ) }</h1>
 							{ init.hidden ? (
 								<Notice status="warning">
 									<strong>{ __( 'Warning:', 'scanvexa-seo' ) }</strong>{ ' ' }
@@ -369,68 +219,39 @@ function Wizard( { init } ) {
 									onChange={ ( value ) => set( { orgName: value } ) }
 								/>
 							</div>
-							<div className="scvx-wizard__field">
-								<span className="scvx-field__label" id="scvx-wiz-logo-label">
-									{ __( 'Logo (optional)', 'scanvexa-seo' ) }
-								</span>
-								<div className="scvx-wizard__logo">
-									{ form.logo && <img src={ form.logo } alt="" /> }
-									<Button
-										id="scvx-wiz-logo-pick"
-										onClick={ pickLogo }
-										aria-describedby="scvx-wiz-logo-label"
-										disabled={ ! ( window.wp && window.wp.media ) }
-									>
-										<Icon name="upload" size={ 16 } />
-										{ __( 'Select logo', 'scanvexa-seo' ) }
-									</Button>
-									{ form.logo && (
-										<Button
-											ghost
-											onClick={ () => {
-												set( { logo: '' } );
-												focusLogo();
-											} }
-										>
-											{ __( 'Remove logo', 'scanvexa-seo' ) }
-										</Button>
-									) }
-								</div>
-							</div>
 						</section>
 					) }
 
 					{ step === 3 && (
-						<section { ...headingProps }>
-							{ tile( tiles[ 2 ] ) }
-							<h2>{ __( 'AI provider (optional)', 'scanvexa-seo' ) }</h2>
+						<section className="scvx-wizard__step scvx-wizard__step--centered" aria-labelledby="scvx-wizard-heading">
+							<h1 { ...headingProps }>{ __( 'AI provider', 'scanvexa-seo' ) }</h1>
 							<p className="scvx-wizard__lead">
 								{ __(
-									'AI features use your own API key (bring your own key). You pay your provider directly, and the key is stored on your site. You can skip this and add a key at any time.',
+									'Connect a provider to generate SEO suggestions. Your API key is stored on your site, and your provider bills you directly. You can add a key later.',
 									'scanvexa-seo'
 								) }
 							</p>
 							<p>
 								<a
-									className="components-button is-secondary scvx-btn"
+									className="components-button is-secondary scvx-btn scvx-wizard__settings-link"
 									href={ init.aiUrl }
 									target="_blank"
 									rel="noopener noreferrer"
+									aria-label={ __( 'AI settings (opens in a new tab)', 'scanvexa-seo' ) }
 								>
-									{ __( 'Open AI Providers settings (new tab)', 'scanvexa-seo' ) }
-									<Icon name="external" size={ 14 } />
+									<span>{ __( 'AI settings', 'scanvexa-seo' ) }</span>
+									<Icon name="external" size={ 16 } />
 								</a>
 							</p>
 						</section>
 					) }
 
 					{ step === 4 && (
-						<section { ...headingProps }>
-							{ tile( tiles[ 3 ] ) }
-							<h2>{ __( 'Essentials', 'scanvexa-seo' ) }</h2>
+						<section className="scvx-wizard__step" aria-labelledby="scvx-wizard-heading">
+							<h1 { ...headingProps }>{ __( 'Essentials', 'scanvexa-seo' ) }</h1>
 							<p className="scvx-wizard__lead">
 								{ __(
-									'These map to the same options as Settings. You can change them later.',
+									'Choose which SEO features to enable. You can change these in Settings later.',
 									'scanvexa-seo'
 								) }
 							</p>
@@ -484,107 +305,28 @@ function Wizard( { init } ) {
 						</section>
 					) }
 
-					{ step === 5 && (
-						<section { ...headingProps }>
-							{ scan.done ? (
-								<span
-									className={ `scvx-wizard__ring scvx-wizard__ring--${ scoreTone }` }
-									style={ {
-										'--scvx-wz-score': null === scan.score ? 0 : scan.score,
-									} }
-								>
-									<span className="scvx-wizard__ring-inner">
-										<span className="scvx-wizard__score">
-											{ null === scan.score ? '-' : scan.score }
-											<small>/100</small>
-										</span>
-									</span>
-								</span>
-							) : (
-								tile( tiles[ 4 ] )
-							) }
-							<h2>
-								{ scan.done
-									? __( 'You are all set', 'scanvexa-seo' )
-									: __( 'Run your first scan', 'scanvexa-seo' ) }
-							</h2>
-							{ ! scan.done && (
-								<p className="scvx-wizard__lead">
-									{ __(
-										'The scan reads your published pages on this server and builds your health score. It can take a few minutes on large sites, so keep this page open.',
-										'scanvexa-seo'
-									) }
-								</p>
-							) }
-							{ ! scan.done && (
-								<p>
-									<Button
-										primary
-										onClick={ runScan }
-										disabled={ scan.running }
-										loading={ scan.running }
-									>
-										{ __( 'Start scan', 'scanvexa-seo' ) }
-									</Button>
-								</p>
-							) }
-							{ ( scan.running || scan.done ) && (
-								<div
-									className="scvx-progress scvx-wizard__scanbar"
-									role="progressbar"
-									aria-valuemin={ 0 }
-									aria-valuemax={ scan.max }
-									aria-valuenow={ scan.value }
-									aria-label={ __( 'Scan progress', 'scanvexa-seo' ) }
-								>
-									<div
-										className="scvx-progress__bar"
-										style={ {
-											inlineSize: `${ Math.round(
-												( scan.value / Math.max( 1, scan.max ) ) * 100
-											) }%`,
-										} }
-									/>
-								</div>
-							) }
-							<p className="scvx-wizard__status" role="status" aria-live="polite">
-								{ scan.text }
-							</p>
-							{ scan.done && (
-								<p>
-									<a
-										className="components-button is-primary scvx-btn"
-										href={ init.dashboardUrl }
-									>
-										{ __( 'Go to dashboard', 'scanvexa-seo' ) }
-									</a>
-								</p>
-							) }
-						</section>
-					) }
-
 					<div className="scvx-wizard__nav">
 						{ step > 1 && (
-							<Button ghost onClick={ back } disabled={ saving || scan.running }>
+							<Button ghost onClick={ back } disabled={ saving }>
 								{ __( 'Back', 'scanvexa-seo' ) }
 							</Button>
 						) }
-						<span className="scvx-wizard__spacer" />
-						{ step === 3 && (
-							<Button onClick={ () => go( true ) } disabled={ saving }>
-								{ __( 'Skip this step', 'scanvexa-seo' ) }
+						<div className="scvx-wizard__actions">
+							{ step === 3 && (
+								<Button onClick={ () => go( true ) } disabled={ saving }>
+									{ __( 'Skip for now', 'scanvexa-seo' ) }
+								</Button>
+							) }
+							<Button primary type="submit" disabled={ saving }>
+								{ saving ? __( 'Saving…', 'scanvexa-seo' ) : continueLabel }
 							</Button>
-						) }
-						{ step < TOTAL && (
-							<Button primary type="submit" loading={ saving } disabled={ saving }>
-								{ saving
-									? __( 'Saving…', 'scanvexa-seo' )
-									: __( 'Continue', 'scanvexa-seo' ) }
-							</Button>
-						) }
+						</div>
 					</div>
 				</form>
 			</Card>
+			<p className="scvx-wizard__exit">
+				<a href={ init.dashboardUrl }>{ __( 'Exit setup', 'scanvexa-seo' ) }</a>
+			</p>
 		</div>
 	);
 }
