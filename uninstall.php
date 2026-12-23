@@ -47,6 +47,7 @@ $scvx_options = array(
 	'scvx_activated_at',
 	'scvx_flush_rewrite',
 	'scvx_ai_credentials',
+	'scvx_mcp_credential',
 	'scvx_scan_queue',
 	'scvx_scan_accumulator',
 	'scvx_current_scan_id',

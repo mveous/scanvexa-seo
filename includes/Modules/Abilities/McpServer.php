@@ -5,9 +5,8 @@
  *
  * It does not add new powers: every tool is one of the Scanvexa abilities
  * (AbilityDefinitions), run through that ability's own permission check as the
- * authenticated WordPress user. Authentication is WordPress core's Application
- * Passwords. The endpoint is off until switched on in Settings and never
- * available to logged-out visitors.
+ * owner of a dedicated, revocable MCP token. The endpoint is off until
+ * switched on in Settings.
  *
  * Transport: MCP "Streamable HTTP", POST only, plain JSON responses (no SSE).
  *
@@ -27,7 +26,9 @@ final class McpServer {
 	private const PROTOCOLS = array( '2025-06-18', '2025-03-26', '2024-11-05' );
 
 	public static function url(): string {
-		return rest_url( 'scvx/v1' . self::ROUTE );
+		$url = rest_url( 'scvx/v1' . self::ROUTE );
+
+		return is_ssl() ? set_url_scheme( $url, 'https' ) : $url;
 	}
 
 	public function register(): void {
@@ -67,26 +68,60 @@ final class McpServer {
 			return new \WP_Error( 'scvx_mcp_off', __( 'The MCP endpoint is switched off in Scanvexa SEO settings.', 'scanvexa-seo' ), array( 'status' => 404 ) );
 		}
 
-		// Browsers send Origin: refuse other sites (DNS-rebinding / cross-site calls).
-		$origin = (string) $request->get_header( 'origin' );
-		if ( '' !== $origin ) {
-			$allowed = wp_parse_url( home_url(), PHP_URL_HOST );
-			if ( ! $allowed || ! hash_equals( (string) $allowed, (string) wp_parse_url( $origin, PHP_URL_HOST ) ) ) {
-				return new \WP_Error( 'scvx_mcp_origin', __( 'Cross-site requests are not allowed.', 'scanvexa-seo' ), array( 'status' => 403 ) );
-			}
+		if ( ! McpCredential::secure_transport() ) {
+			return new \WP_Error( 'scvx_mcp_https', __( 'Connect to this website over HTTPS.', 'scanvexa-seo' ), array( 'status' => 403 ) );
 		}
 
-		if ( ! is_user_logged_in() ) {
-			return new \WP_Error( 'scvx_mcp_auth', __( 'Sign in with a WordPress application password.', 'scanvexa-seo' ), array( 'status' => 401 ) );
+		// Compare the whole origin, including the scheme and effective port.
+		$origin = (string) $request->get_header( 'origin' );
+		if ( '' !== $origin && self::origin_parts( $origin ) !== self::origin_parts( self::url() ) ) {
+			return new \WP_Error( 'scvx_mcp_origin', __( 'Cross-site requests are not allowed.', 'scanvexa-seo' ), array( 'status' => 403 ) );
+		}
+
+		if ( strlen( $request->get_body() ) > 64 * KB_IN_BYTES ) {
+			return new \WP_Error( 'scvx_mcp_body', __( 'The MCP request is too large.', 'scanvexa-seo' ), array( 'status' => 413 ) );
 		}
 
 		return true;
 	}
 
+	private static function origin_parts( string $url ): array {
+		$parts  = wp_parse_url( $url );
+		$scheme = strtolower( $parts['scheme'] ?? '' );
+		if ( empty( $parts['host'] ) || ! in_array( $scheme, array( 'http', 'https' ), true ) ) {
+			return array();
+		}
+
+		return array( $scheme, strtolower( $parts['host'] ), $parts['port'] ?? ( 'https' === $scheme ? 443 : 80 ) );
+	}
+
 	/**
 	 * @return \WP_REST_Response
 	 */
-	public function handle( \WP_REST_Request $request ) {
+	public function handle( \WP_REST_Request $request ): \WP_REST_Response {
+		$credential = McpCredential::verify( (string) $request->get_header( 'authorization' ) );
+		if ( ! $credential ) {
+			$response = new \WP_REST_Response(
+				array( 'code' => 'scvx_mcp_auth', 'message' => __( 'Connect with a valid Scanvexa MCP token.', 'scanvexa-seo' ) ),
+				401
+			);
+			$response->header( 'WWW-Authenticate', 'Bearer realm="Scanvexa SEO"' );
+		} else {
+			// Limit the token's WordPress identity to this tool dispatch.
+			$previous_user = get_current_user_id();
+			wp_set_current_user( (int) $credential['user_id'] );
+			try {
+				$response = $this->dispatch_request( $request, ! empty( $credential['allow_write'] ) );
+			} finally {
+				wp_set_current_user( $previous_user );
+			}
+		}
+		$response->header( 'Cache-Control', 'no-store' );
+
+		return $response;
+	}
+
+	private function dispatch_request( \WP_REST_Request $request, bool $allow_write ): \WP_REST_Response {
 		$body = json_decode( (string) $request->get_body(), true );
 		if ( ! is_array( $body ) ) {
 			return $this->reply( $this->error( null, -32700, 'Parse error' ) );
@@ -95,10 +130,13 @@ final class McpServer {
 		// A batch is a list; a single message is an object.
 		$is_batch = array_keys( $body ) === range( 0, count( $body ) - 1 ) && array() !== $body;
 		$messages = $is_batch ? $body : array( $body );
+		if ( count( $messages ) > 10 ) {
+			return $this->reply( $this->error( null, -32600, 'Too many messages in one request' ) );
+		}
 		$out      = array();
 
 		foreach ( $messages as $message ) {
-			$result = is_array( $message ) ? $this->dispatch( $message ) : $this->error( null, -32600, 'Invalid Request' );
+			$result = is_array( $message ) ? $this->dispatch( $message, $allow_write ) : $this->error( null, -32600, 'Invalid Request' );
 			if ( null !== $result ) {
 				$out[] = $result;
 			}
@@ -122,21 +160,21 @@ final class McpServer {
 	 * @param array<string,mixed> $message
 	 * @return array<string,mixed>|null Null for notifications (no reply).
 	 */
-	private function dispatch( array $message ): ?array {
-		$method = (string) ( $message['method'] ?? '' );
+	private function dispatch( array $message, bool $allow_write ): ?array {
+		$method = $message['method'] ?? '';
 		$id     = $message['id'] ?? null;
 		$params = is_array( $message['params'] ?? null ) ? $message['params'] : array();
 
 		if ( ! isset( $message['id'] ) ) {
 			return null; // Notification (for example notifications/initialized).
 		}
-		if ( '2.0' !== ( $message['jsonrpc'] ?? '' ) || '' === $method ) {
+		if ( '2.0' !== ( $message['jsonrpc'] ?? '' ) || ! is_string( $method ) || '' === $method ) {
 			return $this->error( $id, -32600, 'Invalid Request' );
 		}
 
 		switch ( $method ) {
 			case 'initialize':
-				$wanted = (string) ( $params['protocolVersion'] ?? '' );
+				$wanted = $params['protocolVersion'] ?? '';
 
 				return $this->result(
 					$id,
@@ -147,22 +185,26 @@ final class McpServer {
 							'name'    => 'scanvexa-seo',
 							'version' => defined( 'SCVX_VERSION' ) ? SCVX_VERSION : '1.0.0',
 						),
-						'instructions'    => $this->instructions(),
+						'instructions'    => $this->instructions( $allow_write ),
 					)
 				);
 			case 'ping':
 				return $this->result( $id, (object) array() );
 			case 'tools/list':
-				return $this->result( $id, array( 'tools' => $this->tools() ) );
+				return $this->result( $id, array( 'tools' => $this->tools( $allow_write ) ) );
 			case 'tools/call':
-				return $this->result( $id, $this->call( (string) ( $params['name'] ?? '' ), $params['arguments'] ?? array() ) );
+				$tool = $params['name'] ?? '';
+				if ( ! is_string( $tool ) || '' === $tool ) {
+					return $this->error( $id, -32602, 'Invalid tool name' );
+				}
+				return $this->result( $id, $this->call( $tool, $params['arguments'] ?? array(), $allow_write ) );
 			default:
 				return $this->error( $id, -32601, 'Method not found' );
 		}
 	}
 
-	private function instructions(): string {
-		$writes = AbilitiesModule::options()['allow_writes'];
+	private function instructions( bool $allow_write ): string {
+		$writes = $allow_write && AbilitiesModule::options()['allow_writes'];
 		$text   = "You are connected to the Scanvexa SEO plugin of a WordPress site. Work like this:\n"
 			. "1. scanvexa_get_seo_overview, then scanvexa_list_issues (status open) to see what is wrong.\n"
 			. "2. For an issue with a post_id, call scanvexa_get_post_content and read the page before writing anything.\n"
@@ -182,9 +224,9 @@ final class McpServer {
 	 *
 	 * @return array<string,array<string,mixed>>
 	 */
-	private function definitions(): array {
+	private function definitions( bool $allow_write ): array {
 		$out = array();
-		foreach ( AbilityDefinitions::all( AbilitiesModule::options()['allow_writes'] ) as $name => $def ) {
+		foreach ( AbilityDefinitions::all( $allow_write && AbilitiesModule::options()['allow_writes'] ) as $name => $def ) {
 			$out[ str_replace( array( '/', '-' ), '_', $name ) ] = $def;
 		}
 
@@ -194,9 +236,9 @@ final class McpServer {
 	/**
 	 * @return array<int,array<string,mixed>>
 	 */
-	private function tools(): array {
+	private function tools( bool $allow_write ): array {
 		$tools = array();
-		foreach ( $this->definitions() as $tool => $def ) {
+		foreach ( $this->definitions( $allow_write ) as $tool => $def ) {
 			// Only list tools the signed-in user may actually use.
 			if ( ! $this->permitted( $def, array() ) && ! $this->needs_input_for_permission( $def ) ) {
 				continue;
@@ -249,14 +291,21 @@ final class McpServer {
 	 * @param mixed $arguments Tool arguments from the client.
 	 * @return array<string,mixed> MCP tool result.
 	 */
-	private function call( string $tool, $arguments ): array {
-		$defs = $this->definitions();
+	private function call( string $tool, $arguments, bool $allow_write ): array {
+		$defs = $this->definitions( $allow_write );
 		if ( ! isset( $defs[ $tool ] ) ) {
 			return $this->tool_error( sprintf( /* translators: %s: tool name */ __( 'Unknown tool: %s', 'scanvexa-seo' ), $tool ) );
 		}
 
-		$def   = $defs[ $tool ];
-		$input = is_array( $arguments ) ? $arguments : array();
+		$def = $defs[ $tool ];
+		$valid = rest_validate_value_from_schema( $arguments, $def['input_schema'], 'arguments' );
+		if ( is_wp_error( $valid ) ) {
+			return $this->tool_error( $valid->get_error_message() );
+		}
+		$input = rest_sanitize_value_from_schema( $arguments, $def['input_schema'], 'arguments' );
+		if ( ! is_array( $input ) ) {
+			return $this->tool_error( __( 'Invalid tool arguments.', 'scanvexa-seo' ) );
+		}
 
 		if ( ! $this->permitted( $def, $input ) ) {
 			return $this->tool_error( __( 'You are not allowed to use this tool, or it is switched off in Scanvexa SEO settings.', 'scanvexa-seo' ) );

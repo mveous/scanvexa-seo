@@ -3,9 +3,10 @@
  * API). Talks to scvx/v1/abilities (option scvx_abilities).
  */
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
-import { Badge, Button, Chip, DataTable, Empty, TextField } from '../../../components/ui';
+import { Badge, Button, Chip, DataTable, Empty } from '../../../components/ui';
+import { api } from '../../../api';
 import { SettingsForm } from '../useSection';
 import {
 	CodePanel,
@@ -17,108 +18,122 @@ import {
 	useModuleSection,
 } from '../tabkit';
 
-/** Steps and a ready-to-run command for Claude Code. The password is only used in this browser to build the command. */
-function ConnectSteps( { mcp, writes } ) {
-	const [ user, setUser ] = useState( mcp.username || '' );
-	const [ password, setPassword ] = useState( '' );
+/** Issue, copy and revoke the site's scoped MCP credential. */
+function ConnectSteps( { mcp, enabled, writes } ) {
+	const [ credential, setCredential ] = useState( null );
+	const [ allowWrite, setAllowWrite ] = useState( false );
+	const [ token, setToken ] = useState( '' );
+	const [ busy, setBusy ] = useState( false );
 	const [ copied, setCopied ] = useState( false );
-	const token =
-		user && password
-			? window.btoa(
-					unescape(
-						encodeURIComponent( `${ user }:${ password.replace( /\s+/g, '' ) }` )
-					)
-			  )
-			: '';
-	const command = `claude mcp add --transport http scanvexa ${
-		mcp.url
-	} --header "Authorization: Basic ${ token || '<paste-your-token-here>' }"`;
+	const [ error, setError ] = useState( '' );
+	const current = credential ?? mcp.credential;
+	const expires = current.expires_at ? new Date( current.expires_at * 1000 ) : null;
+	const active = expires && expires.getTime() > Date.now();
+	const example = JSON.stringify(
+		{
+			mcpServers: {
+				scanvexa: {
+					type: 'http',
+					url: mcp.url,
+					headers: { Authorization: 'Bearer ' + ( token || 'YOUR_SCANVEXA_TOKEN' ) },
+				},
+			},
+		},
+		null,
+		2
+	);
+
+	const changeCredential = async ( revoke ) => {
+		setBusy( true );
+		setError( '' );
+		setCopied( false );
+		try {
+			if ( revoke ) {
+				setCredential( await api.del( 'abilities/mcp-credential' ) );
+				setToken( '' );
+			} else {
+				const result = await api.post( 'abilities/mcp-credential', {
+					allow_write: writes && allowWrite,
+				} );
+				setCredential( result.credential );
+				setToken( result.token );
+			}
+		} catch ( err ) {
+			setError( err.message );
+		} finally {
+			setBusy( false );
+		}
+	};
 
 	const copy = async () => {
+		setError( '' );
 		try {
-			await window.navigator.clipboard.writeText( command );
+			await window.navigator.clipboard.writeText( example );
 			setCopied( true );
-			window.setTimeout( () => setCopied( false ), 2000 );
-		} catch ( e ) {
-			setCopied( false );
+		} catch {
+			setError( __( 'Could not copy the configuration. Select and copy it below.', 'scanvexa-seo' ) );
 		}
 	};
 
 	return (
-		<ol className="scvx-tk-steps">
-			<li>
-				<strong>{ __( 'Create an application password.', 'scanvexa-seo' ) }</strong>{ ' ' }
-				{ mcp.passwords_ok ? (
-					<a href={ mcp.profile_url }>{ __( 'Open your profile', 'scanvexa-seo' ) }</a>
-				) : (
-					__(
-						'Application passwords are not available on this site (WordPress needs HTTPS for them).',
-						'scanvexa-seo'
-					)
-				) }{ ' ' }
-				{ __(
-					'Name it "Claude Code" and copy the password WordPress shows once.',
-					'scanvexa-seo'
-				) }
-			</li>
-			<li>
-				<strong>{ __( 'Build your command.', 'scanvexa-seo' ) }</strong>{ ' ' }
-				{ __(
-					'Paste the password below. It stays in this page and is never saved or sent anywhere; it is only used to build the command.',
-					'scanvexa-seo'
-				) }
-				<div className="scvx-tk-grid">
-					<TextField
-						label={ __( 'WordPress username', 'scanvexa-seo' ) }
-						value={ user }
-						onChange={ setUser }
-						autoComplete="off"
+		<>
+			{ ! mcp.secure && <p>{ __( 'HTTPS is required for MCP connections on this site.', 'scanvexa-seo' ) }</p> }
+			{ expires && (
+				<p role="status">
+					{ active
+						? sprintf(
+								/* translators: %s: expiration date and time. */
+								__( 'Connection expires %s.', 'scanvexa-seo' ),
+								expires.toLocaleString()
+						  )
+						: __( 'The connection has expired.', 'scanvexa-seo' ) }{ ' ' }
+					{ current.allow_write && writes
+						? __( 'Read and write.', 'scanvexa-seo' )
+						: __( 'Read-only.', 'scanvexa-seo' ) }
+				</p>
+			) }
+			{ enabled && mcp.secure && writes && (
+				<Rows>
+					<ToggleRow
+						label={ __( 'Allow SEO changes with the new token', 'scanvexa-seo' ) }
+						checked={ allowWrite }
+						disabled={ busy }
+						onChange={ setAllowWrite }
 					/>
-					<TextField
-						label={ __( 'Application password', 'scanvexa-seo' ) }
-						type="password"
-						value={ password }
-						onChange={ setPassword }
-						autoComplete="new-password"
-					/>
+				</Rows>
+			) }
+			{ ( ( enabled && mcp.secure ) || expires ) && (
+				<div className="scvx-tk-actions">
+					{ enabled && mcp.secure && (
+						<Button type="button" disabled={ busy } onClick={ () => changeCredential( false ) }>
+							{ active ? __( 'Rotate token', 'scanvexa-seo' ) : __( 'Create token', 'scanvexa-seo' ) }
+						</Button>
+					) }
+					{ expires && (
+						<Button type="button" danger disabled={ busy } onClick={ () => changeCredential( true ) }>
+							{ __( 'Revoke token', 'scanvexa-seo' ) }
+						</Button>
+					) }
 				</div>
-			</li>
-			<li>
-				<strong>{ __( 'Run it in your terminal.', 'scanvexa-seo' ) }</strong>
-				<CodePanel
-					title={ __( 'Terminal', 'scanvexa-seo' ) }
-					label={ __( 'Command to connect Claude Code', 'scanvexa-seo' ) }
-				>
-					{ command }
-				</CodePanel>
-				<Button onClick={ copy }>
-					{ copied
-						? __( 'Copied', 'scanvexa-seo' )
-						: __( 'Copy command', 'scanvexa-seo' ) }
-				</Button>
-			</li>
-			<li>
-				<strong>{ __( 'Ask Claude to fix your SEO.', 'scanvexa-seo' ) }</strong>{ ' ' }
-				{ __(
-					'In Claude Code type /mcp to check the connection, then for example: "Fix the open SEO issues on my site."',
-					'scanvexa-seo'
-				) }{ ' ' }
-				{ writes
-					? __(
-							'Claude can apply SEO titles, descriptions and dismissals because writes are allowed above.',
-							'scanvexa-seo'
-					  )
-					: __(
-							'Claude can only read and suggest until you also allow changes above.',
-							'scanvexa-seo'
-					  ) }
-			</li>
-		</ol>
+			) }
+			{ error && <p role="alert">{ error }</p> }
+			{ enabled && ( token || active ) && (
+				<>
+					{ token && <p>{ __( 'Copy this token now. It is shown once and expires after 30 days.', 'scanvexa-seo' ) }</p> }
+					<p>{ __( 'Add this server entry to the mcpServers section of your Claude Code .mcp.json file. Keep the token out of shared files and version control.', 'scanvexa-seo' ) }</p>
+					<CodePanel title={ __( 'Claude Code configuration', 'scanvexa-seo' ) }>
+						{ example }
+					</CodePanel>
+					<Button type="button" onClick={ copy }>
+						{ copied ? __( 'Copied', 'scanvexa-seo' ) : __( 'Copy configuration', 'scanvexa-seo' ) }
+					</Button>
+				</>
+			) }
+		</>
 	);
 }
-
 /** Everything about AI assistants and MCP, driven by a useModuleSection( 'abilities' ) state. Rendered inside a form by the caller. */
-export function AssistantSections( { s } ) {
+function AssistantSections( { s } ) {
 	const v = s.values || {};
 	const rows = s.payload?.rows || [];
 	const saved = s.payload?.values || {};
@@ -211,7 +226,7 @@ export function AssistantSections( { s } ) {
 					icon="bolt"
 					title={ __( 'Connect Claude Code (MCP)', 'scanvexa-seo' ) }
 					help={ __(
-						'MCP lets Claude Code connect to this site, read your SEO issues and write the fixes with AI. It signs in as you with an application password, so it can only do what your account is allowed to do. Save the toggle first.',
+						'Save the MCP setting, then create a token scoped to this connection. Creating a new token revokes the previous one. If you connected with a WordPress application password, update your client to use this token.',
 						'scanvexa-seo'
 					) }
 				>
@@ -219,7 +234,7 @@ export function AssistantSections( { s } ) {
 						<ToggleRow
 							label={ __( 'Turn on the MCP connection', 'scanvexa-seo' ) }
 							help={ __(
-								'Adds a private endpoint that only signed-in users can use. Off by default. Needs "Expose SEO abilities" above.',
+								'Enables the endpoint for clients with a Scanvexa MCP token. Save this setting before creating a token.',
 								'scanvexa-seo'
 							) }
 							checked={ !! v.mcp_enabled }
@@ -227,8 +242,12 @@ export function AssistantSections( { s } ) {
 							onChange={ ( on ) => s.setValue( 'mcp_enabled', on ) }
 						/>
 					</Rows>
-					{ saved.mcp_enabled && s.payload.mcp && (
-						<ConnectSteps mcp={ s.payload.mcp } writes={ !! saved.allow_writes } />
+					{ s.payload.mcp && (
+						<ConnectSteps
+							mcp={ s.payload.mcp }
+							enabled={ !! saved.mcp_enabled }
+							writes={ !! saved.allow_writes }
+						/>
 					) }
 				</Section>
 			) }

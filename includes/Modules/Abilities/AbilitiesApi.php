@@ -32,6 +32,22 @@ final class AbilitiesApi extends AbstractController {
 				),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/abilities/mcp-credential',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'create_credential' ),
+					'permission_callback' => $this->permission( 'manage_settings' ),
+				),
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'revoke_credential' ),
+					'permission_callback' => $this->permission( 'manage_settings' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -52,10 +68,9 @@ final class AbilitiesApi extends AbstractController {
 			'values'  => AbilitiesModule::options(),
 			'has_api' => function_exists( 'wp_register_ability' ),
 			'mcp'     => array(
-				'url'          => McpServer::url(),
-				'username'     => (string) wp_get_current_user()->user_login,
-				'profile_url'  => admin_url( 'profile.php#application-passwords-section' ),
-				'passwords_ok' => function_exists( 'wp_is_application_passwords_available_for_user' ) ? (bool) wp_is_application_passwords_available_for_user( get_current_user_id() ) : false,
+				'url'        => McpServer::url(),
+				'secure'     => McpCredential::secure_transport(),
+				'credential' => McpCredential::status(),
 			),
 			'rows'    => $rows,
 		);
@@ -74,5 +89,35 @@ final class AbilitiesApi extends AbstractController {
 		AbilitiesModule::save( $values );
 
 		return $this->success( $this->payload() );
+	}
+
+	public function create_credential( \WP_REST_Request $request ): \WP_REST_Response {
+		$options = AbilitiesModule::options();
+		if ( ! $options['mcp_enabled'] || ! current_user_can( 'edit_posts' ) || ! McpCredential::secure_transport() ) {
+			return $this->error( new \WP_Error( 'scvx_mcp_unavailable', __( 'Enable MCP and open this page over HTTPS with an account that can edit posts.', 'scanvexa-seo' ) ), 403 );
+		}
+
+		$allow_write = true === $request->get_param( 'allow_write' );
+		if ( $allow_write && ! $options['allow_writes'] ) {
+			return $this->error( new \WP_Error( 'scvx_mcp_write', __( 'Save the setting that allows SEO changes before issuing a write token.', 'scanvexa-seo' ) ), 403 );
+		}
+
+		$token = McpCredential::create( get_current_user_id(), $allow_write );
+		if ( is_wp_error( $token ) ) {
+			return $this->error( $token, 500 );
+		}
+
+		$response = $this->success( array( 'token' => $token, 'credential' => McpCredential::status() ), 201 );
+		$response->header( 'Cache-Control', 'no-store' );
+
+		return $response;
+	}
+
+	public function revoke_credential(): \WP_REST_Response {
+		if ( ! McpCredential::revoke() ) {
+			return $this->error( new \WP_Error( 'scvx_mcp_revoke', __( 'Could not revoke the MCP connection.', 'scanvexa-seo' ) ), 500 );
+		}
+
+		return $this->success( McpCredential::status() );
 	}
 }
