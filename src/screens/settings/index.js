@@ -6,11 +6,10 @@
  * Shared form hooks live in ./useSection.js.
  */
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from '@wordpress/element';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { Link, adminUrl, navigate, useParams } from '../../app/router';
 import { useToast } from '../../components/toasts';
-import { CloseIcon, SearchIcon } from '../../components/icons';
 import { Loading, Notice } from '../../components/ui';
 import { useFetch } from '../../api';
 import { hasSettingsTab, loadSettingsTab } from '../../app/registry';
@@ -438,11 +437,9 @@ function SettingsSidebar( { groups, current } ) {
 export default function SettingsScreen( { config } ) {
 	const params = useParams();
 	const meta = useFetch( 'settings-meta/titles' );
-	const [ query, setQuery ] = useState( '' );
 	const toast = useToast();
 	const heading = useRef( null );
 	const shown = useRef( null );
-	const searchInput = useRef( null );
 
 	const groups = useMemo(
 		() => buildGroups( config.settings || [], meta.data ),
@@ -506,57 +503,12 @@ export default function SettingsScreen( { config } ) {
 		}
 		const previous = shown.current;
 		shown.current = settled;
-		setQuery( '' );
 		if ( previous === null || previous === settled ) {
 			return;
 		}
 		heading.current?.focus();
 		window.scrollTo( { top: 0 } );
 	}, [ settled ] );
-
-	const q = query.trim().toLowerCase();
-	const matches = q
-		? groups
-				.flatMap( ( group ) =>
-					group.tabs
-						.filter( ( tab ) =>
-							q
-								.split( /\s+/ )
-								.every( ( word ) =>
-									`${ tab.label } ${ group.label } ${ tab.desc }`
-										.toLowerCase()
-										.includes( word )
-								)
-						)
-						.map( ( tab ) => ( { ...tab, group: group.label } ) )
-				)
-				.sort(
-					( a, b ) =>
-						Number( b.label.toLowerCase().includes( q ) ) -
-						Number( a.label.toLowerCase().includes( q ) )
-				)
-		: [];
-
-	const onKeyDown = ( event ) => {
-		if ( event.key === 'Escape' ) {
-			setQuery( '' );
-		} else if ( event.key === 'Enter' && matches.length ) {
-			event.preventDefault();
-			navigate( { tab: matches[ 0 ].key } );
-			setQuery( '' );
-		}
-	};
-
-	useEffect( () => {
-		const shortcut = ( event ) => {
-			if ( ( event.ctrlKey || event.metaKey ) && event.key.toLowerCase() === 'k' ) {
-				event.preventDefault();
-				searchInput.current?.focus();
-			}
-		};
-		window.addEventListener( 'keydown', shortcut );
-		return () => window.removeEventListener( 'keydown', shortcut );
-	}, [] );
 
 	if ( waiting ) {
 		return <Loading />;
@@ -580,67 +532,6 @@ export default function SettingsScreen( { config } ) {
 						{ current?.label || __( 'Settings', 'scanvexa-seo' ) }
 					</h1>
 					{ current?.desc && <p>{ current.desc }</p> }
-					<div className="scvx-yo-search" role="search">
-						<SearchIcon size={ 16 } />
-						<label className="screen-reader-text" htmlFor="scvx-settings-search">
-							{ __( 'Search settings', 'scanvexa-seo' ) }
-						</label>
-						<input
-							ref={ searchInput }
-							type="search"
-							id="scvx-settings-search"
-							placeholder={ __( 'Search settings…', 'scanvexa-seo' ) }
-							autoComplete="off"
-							value={ query }
-							onChange={ ( event ) => setQuery( event.target.value ) }
-							onKeyDown={ onKeyDown }
-						/>
-						{ q && (
-							<button
-								type="button"
-								className="scvx-yo-search__clear"
-								onClick={ () => {
-									setQuery( '' );
-									searchInput.current?.focus();
-								} }
-								aria-label={ __( 'Clear search', 'scanvexa-seo' ) }
-							>
-								<CloseIcon size={ 14 } />
-							</button>
-						) }
-					</div>
-					{ q && (
-						<div className="scvx-yo-results">
-							<p
-								className={ matches.length ? 'screen-reader-text' : undefined }
-								role="status"
-							>
-								{ matches.length
-									? sprintf(
-											/* translators: %d: number of matching settings pages */ _n(
-												'%d setting found',
-												'%d settings found',
-												matches.length,
-												'scanvexa-seo'
-											),
-											matches.length
-									  )
-									: __( 'No settings match. Try another word.', 'scanvexa-seo' ) }
-							</p>
-							<ul className="scvx-yo-links">
-								{ matches.map( ( tab ) => (
-									<li key={ tab.key }>
-										<Link
-											params={ { tab: tab.key } }
-											onClick={ () => setQuery( '' ) }
-										>
-											{ tab.label } <small>{ tab.group }</small>
-										</Link>
-									</li>
-								) ) }
-							</ul>
-						</div>
-					) }
 				</header>
 
 				{ Tab ? (
@@ -656,51 +547,49 @@ export default function SettingsScreen( { config } ) {
 						</Suspense>
 					</div>
 				) : (
-					! q && (
-						<nav
-							className="scvx-yo-home"
-							aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }
-						>
-							<section>
-								<h2>{ __( 'Common tasks', 'scanvexa-seo' ) }</h2>
-								<ul className="scvx-yo-links">
-									{ shortcuts()
-										.filter( ( [ key ] ) =>
-											all.some( ( tab ) => tab.key === key )
-										)
-										.map( ( [ key, label ] ) => (
-											<li key={ key }>
-												<Link params={ { tab: key } }>{ label }</Link>
-											</li>
-										) ) }
-								</ul>
-							</section>
-							<section>
-								<h2>{ __( 'Browse by topic', 'scanvexa-seo' ) }</h2>
-								<div className="scvx-yo-directory">
-									{ groups.map( ( group ) => (
-										<details key={ group.key } name="scvx-topics">
-											<summary>{ group.label }</summary>
-											<ul className="scvx-yo-links">
-												{ group.tabs.map( ( tab ) => (
-													<li key={ tab.key }>
-														<Link params={ { tab: tab.key } }>
-															{ tab.label }
-														</Link>
-													</li>
-												) ) }
-											</ul>
-										</details>
+					<nav
+						className="scvx-yo-home"
+						aria-label={ __( 'Settings sections', 'scanvexa-seo' ) }
+					>
+						<section>
+							<h2>{ __( 'Common tasks', 'scanvexa-seo' ) }</h2>
+							<ul className="scvx-yo-links">
+								{ shortcuts()
+									.filter( ( [ key ] ) =>
+										all.some( ( tab ) => tab.key === key )
+									)
+									.map( ( [ key, label ] ) => (
+										<li key={ key }>
+											<Link params={ { tab: key } }>{ label }</Link>
+										</li>
 									) ) }
-								</div>
-								{ config.setupRestartUrl && (
-									<a className="scvx-link" href={ config.setupRestartUrl }>
-										{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }
-									</a>
-								) }
-							</section>
-						</nav>
-					)
+							</ul>
+						</section>
+						<section>
+							<h2>{ __( 'Browse by topic', 'scanvexa-seo' ) }</h2>
+							<div className="scvx-yo-directory">
+								{ groups.map( ( group ) => (
+									<details key={ group.key } name="scvx-topics">
+										<summary>{ group.label }</summary>
+										<ul className="scvx-yo-links">
+											{ group.tabs.map( ( tab ) => (
+												<li key={ tab.key }>
+													<Link params={ { tab: tab.key } }>
+														{ tab.label }
+													</Link>
+												</li>
+											) ) }
+										</ul>
+									</details>
+								) ) }
+							</div>
+							{ config.setupRestartUrl && (
+								<a className="scvx-link" href={ config.setupRestartUrl }>
+									{ __( 'Run the setup wizard again', 'scanvexa-seo' ) }
+								</a>
+							) }
+						</section>
+					</nav>
 				) }
 			</div>
 		</main>

@@ -76,31 +76,19 @@ final class SettingsView implements View {
 			<?php endif; ?>
 
 			<div class="scvx-settings-layout">
-				<nav class="scvx-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'scanvexa-seo' ); ?>"
-					data-scvx-nav
-					data-count-one="<?php echo esc_attr__( '1 section found', 'scanvexa-seo' ); ?>"
-					data-count-many="<?php /* translators: %d: number of settings sections matching the search */ echo esc_attr__( '%d sections found', 'scanvexa-seo' ); ?>"
-					data-count-none="<?php echo esc_attr__( 'No sections match your search', 'scanvexa-seo' ); ?>">
-					<div class="scvx-settings-search" role="search">
-						<label class="screen-reader-text" for="scvx-settings-search"><?php esc_html_e( 'Search settings sections', 'scanvexa-seo' ); ?></label>
-						<span class="dashicons dashicons-search" aria-hidden="true"></span>
-						<input type="search" id="scvx-settings-search" class="scvx-settings-search__input" placeholder="<?php esc_attr_e( 'Search settings', 'scanvexa-seo' ); ?>" autocomplete="off" aria-controls="scvx-settings-nav-list" />
-					</div>
-					<p class="screen-reader-text" role="status" aria-live="polite" data-scvx-nav-status></p>
+				<nav class="scvx-settings-nav" aria-label="<?php esc_attr_e( 'Settings sections', 'scanvexa-seo' ); ?>">
 					<div id="scvx-settings-nav-list" class="scvx-settings-nav__list">
 					<?php foreach ( $this->groups() as $group_label => $keys ) : ?>
-						<div class="scvx-settings-nav__section" data-scvx-nav-section>
+						<div class="scvx-settings-nav__section">
 						<span class="scvx-settings-nav__group"><?php echo esc_html( $group_label ); ?></span>
 						<?php foreach ( $keys as $key ) : ?>
 							<?php
 							if ( ! isset( $tabs[ $key ] ) ) {
 								continue;
 							}
-							$nav_desc = (string) ( $this->meta()[ $key ]['desc'] ?? '' );
 							?>
 							<a class="scvx-settings-nav__link <?php echo $current === $key ? 'is-active' : ''; ?>"
 								href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG . '&tab=' . $key ) ); ?>"
-								data-scvx-search="<?php echo esc_attr( $tabs[ $key ]['label'] . ' ' . $group_label . ' ' . $nav_desc ); ?>"
 								<?php echo $current === $key ? 'aria-current="page"' : ''; ?>>
 								<span class="dashicons dashicons-<?php echo esc_attr( $this->meta()[ $key ]['icon'] ?? 'admin-generic' ); ?>" aria-hidden="true"></span>
 								<span class="scvx-settings-nav__label"><?php echo esc_html( $tabs[ $key ]['label'] ); ?></span>
@@ -113,7 +101,6 @@ final class SettingsView implements View {
 						</div>
 					<?php endforeach; ?>
 					</div>
-					<p class="scvx-settings-nav__empty" data-scvx-nav-empty hidden><?php esc_html_e( 'No match. Try a different word, such as "sitemap" or "AI".', 'scanvexa-seo' ); ?></p>
 				</nav>
 
 				<div class="scvx-settings-content">

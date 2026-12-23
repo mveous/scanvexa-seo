@@ -3,45 +3,6 @@
 	margin-block-start: var(--scvx-sp-5);
 	color: var(--scvx-ink);
 }
-.scvx-yo-search {
-	display: flex;
-	align-items: center;
-	gap: var(--scvx-sp-2);
-	margin-block-start: var(--scvx-sp-4);
-	padding-inline: var(--scvx-sp-3);
-	border: 1px solid var(--scvx-border-strong);
-	border-radius: var(--scvx-radius-ctl);
-	background: var(--scvx-card);
-	color: var(--scvx-muted);
-}
-.scvx-yo-search:focus-within {
-	border-color: var(--scvx-primary);
-	box-shadow: var(--scvx-ring);
-}
-.scvx-yo .scvx-yo-search input[type="search"] {
-	flex: 1;
-	min-inline-size: 0;
-	min-block-size: 40px;
-	margin: 0;
-	padding: 0;
-	border: 0;
-	background: transparent;
-	box-shadow: none;
-	color: var(--scvx-ink);
-	font-size: var(--scvx-fs-base);
-}
-.scvx-yo .scvx-yo-search input[type="search"]:focus {
-	outline: none;
-	box-shadow: none;
-}
-.scvx-yo-search__clear {
-	display: inline-flex;
-	padding: 6px;
-	border: 0;
-	background: transparent;
-	color: var(--scvx-muted);
-	cursor: pointer;
-}
 .scvx-yo-back {
 	display: inline-block;
 	margin-block-end: var(--scvx-sp-2);
@@ -56,9 +17,6 @@
 .scvx-yo-home h2 {
 	margin: 0;
 	font-size: var(--scvx-fs-md);
-}
-.scvx-yo-results {
-	margin-block-start: var(--scvx-sp-3);
 }
 .scvx-yo-links {
 	list-style: none;
@@ -85,10 +43,6 @@
 .scvx-yo-links a:hover {
 	background: var(--scvx-surface);
 	text-decoration: underline;
-}
-.scvx-yo-links small {
-	color: var(--scvx-muted);
-	font-weight: 400;
 }
 .scvx-yo-home h2 {
 	margin-block-end: var(--scvx-sp-3);
@@ -164,9 +118,6 @@
 @media (max-width: 540px) {
 	.scvx-yo-card__head {
 		padding-block: var(--scvx-sp-4);
-	}
-	.scvx-yo-search {
-		margin-block-start: var(--scvx-sp-3);
 	}
 	.scvx-yo-home {
 		gap: var(--scvx-sp-2);
@@ -1394,12 +1345,6 @@
 		grid-row: auto;
 		justify-self: start;
 	}
-}
-/* AI: three provider cards across when there is room */
-.scvx-yo-card--sheet .scvx-st-providers {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-	gap: var(--scvx-sp-3);
 }
 /* Tables: keep identifiers and status pills on one line (the frame scrolls sideways when narrow). */
 .scvx-yo-card--sheet .scvx-table-wrap td:first-child code, .scvx-yo-card--sheet .scvx-table-wrap :is(.scvx-badge, .scvx-chip) {

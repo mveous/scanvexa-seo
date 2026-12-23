@@ -1360,68 +1360,20 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 	margin-block-start: 8px;
 }
 
-/* Settings: search box + filtered list */
+/* Settings navigation */
 .scvx-settings-nav {
 	gap: 0;
-}
-.scvx-settings-search {
-	position: sticky;
-	inset-block-start: 0;
-	z-index: 2;
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	margin: 0 0 4px;
-	min-height: 40px;
-	padding: 4px 12px;
-	background: var(--scvx-surface);
-	border: 1px solid var(--scvx-border);
-	border-radius: var(--scvx-radius-ctl);
-}
-.scvx-settings-search:focus-within {
-	border-color: var(--scvx-primary);
-	box-shadow: var(--scvx-ring);
-}
-.scvx-settings-search .dashicons {
-	flex: 0 0 auto;
-	width: 16px;
-	height: 16px;
-	font-size: 16px;
-	color: var(--scvx-muted);
-}
-.scvx-settings-search__input[type="search"] {
-	flex: 1;
-	min-width: 0;
-	min-height: 32px;
-	margin: 0;
-	padding: 0 4px;
-	border: 0;
-	background: transparent;
-	box-shadow: none;
-	font-size: var(--scvx-fs-base);
-	line-height: var(--scvx-lh-snug);
-	color: var(--scvx-ink);
-}
-.scvx-settings-search__input[type="search"]:focus {
-	outline: none;
-	box-shadow: none;
 }
 .scvx-settings-nav__list, .scvx-settings-nav__section {
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 }
-.scvx-settings-nav__section[hidden], .scvx-settings-nav__link[hidden], .scvx-settings-nav__empty[hidden], .scvx-grid[hidden] {
+.scvx-grid[hidden] {
 	display: none;
 }
 .scvx-settings-nav__section:first-child .scvx-settings-nav__group {
 	margin-block-start: 8px;
-}
-.scvx-settings-nav__empty {
-	margin: 8px 12px;
-	color: var(--scvx-muted);
-	font-size: var(--scvx-fs-sm);
-	line-height: var(--scvx-lh-body);
 }
 
 /* Settings: status overview strip (General tab) */

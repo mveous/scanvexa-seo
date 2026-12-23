@@ -299,93 +299,6 @@
 	}
 
 	/**
-	 * Settings sidebar: live filter over the section list (label, group and
-	 * description). Escape clears it; Enter jumps to the first match; the result
-	 * count is announced through an aria-live region.
-	 */
-	function initSettingsSearch() {
-		var nav = document.querySelector( '[data-scvx-nav]' );
-		var input = nav ? nav.querySelector( '.scvx-settings-search__input' ) : null;
-		if ( ! nav || ! input ) {
-			return;
-		}
-
-		var links = Array.prototype.slice.call(
-			nav.querySelectorAll( '.scvx-settings-nav__link' )
-		);
-		var sections = Array.prototype.slice.call(
-			nav.querySelectorAll( '[data-scvx-nav-section]' )
-		);
-		var status = nav.querySelector( '[data-scvx-nav-status]' );
-		var empty = nav.querySelector( '[data-scvx-nav-empty]' );
-
-		function announce( count, active ) {
-			var text = '';
-			if ( active ) {
-				text =
-					0 === count
-						? nav.dataset.countNone
-						: 1 === count
-						? nav.dataset.countOne
-						: nav.dataset.countMany.replace( '%d', String( count ) );
-			}
-			if ( status ) {
-				status.textContent = text;
-			}
-		}
-
-		function filter() {
-			var terms = input.value.toLowerCase().split( /\s+/ ).filter( Boolean );
-			var shown = 0;
-
-			links.forEach( function ( link ) {
-				var haystack = (
-					link.getAttribute( 'data-scvx-search' ) || link.textContent
-				).toLowerCase();
-				var match = terms.every( function ( term ) {
-					return haystack.indexOf( term ) !== -1;
-				} );
-				link.hidden = ! match;
-				if ( match ) {
-					shown++;
-				}
-			} );
-
-			sections.forEach( function ( section ) {
-				section.hidden = ! section.querySelector(
-					'.scvx-settings-nav__link:not([hidden])'
-				);
-			} );
-
-			if ( empty ) {
-				empty.hidden = ! ( terms.length && 0 === shown );
-			}
-			announce( shown, terms.length > 0 );
-		}
-
-		input.addEventListener( 'input', filter );
-		input.addEventListener( 'keydown', function ( event ) {
-			if ( 'Escape' === event.key && input.value ) {
-				event.preventDefault();
-				input.value = '';
-				filter();
-			} else if ( 'Enter' === event.key ) {
-				var first = nav.querySelector( '.scvx-settings-nav__link:not([hidden])' );
-				if ( first && input.value ) {
-					event.preventDefault();
-					first.click();
-				}
-			} else if ( 'ArrowDown' === event.key ) {
-				var next = nav.querySelector( '.scvx-settings-nav__link:not([hidden])' );
-				if ( next ) {
-					event.preventDefault();
-					next.focus();
-				}
-			}
-		} );
-	}
-
-	/**
 	 * Bulk editor: live character count under each SEO title and description.
 	 * Rules and labels come from the form (data-scvx-lengths), set by PHP.
 	 */
@@ -594,7 +507,6 @@
 		initUnsavedWarning();
 		initLengthHints();
 		initBulkTabs();
-		initSettingsSearch();
 		initRedirectsTables();
 		setScoreRings();
 		initRunScan();
