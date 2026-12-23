@@ -1,8 +1,7 @@
 /* React app layer. Tokens + shared .scvx-* components live in admin/css/admin.css.
  * This file restyles @wordpress/components under .scvx-wrap and holds the nav/toast bits. */
-.scvx-app__loading {
-	padding: 24px;
-	color: var(--scvx-muted);
+.scvx-app .scvx-topbar__tag {
+	display: none;
 }
 .scvx-loading {
 	display: flex;

@@ -17,6 +17,7 @@
 
 namespace Scvx\Admin;
 
+use Scvx\Admin\Views\HeaderPartial;
 use Scvx\Admin\Views\SettingsView;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
@@ -111,7 +112,26 @@ final class ReactApp implements Registrable {
 		?>
 		<div class="wrap scvx-react-wrap">
 			<div id="scvx-app" class="scvx-app" data-screen="<?php echo esc_attr( $screen ); ?>">
-				<p class="scvx-app__loading"><?php esc_html_e( 'Loading…', 'scanvexa-seo' ); ?></p>
+				<?php if ( self::SETUP === $screen ) : ?>
+					<div class="scvx-wrap">
+				<?php else : ?>
+					<?php ( new HeaderPartial( keep_open: true ) )->render(); ?>
+				<?php endif; ?>
+					<div class="scvx-page">
+						<div class="scvx-loading-cards" role="status">
+							<span class="screen-reader-text"><?php esc_html_e( 'Loading…', 'scanvexa-seo' ); ?></span>
+							<?php foreach ( array( 3, 2 ) as $lines ) : ?>
+								<div class="scvx-card scvx-card--skeleton" aria-hidden="true">
+									<span class="scvx-skel scvx-skel--title"></span>
+									<?php for ( $line = 1; $line < $lines; ++$line ) : ?>
+										<span class="scvx-skel"></span>
+									<?php endfor; ?>
+									<span class="scvx-skel scvx-skel--short"></span>
+								</div>
+							<?php endforeach; ?>
+						</div>
+					</div>
+				</div>
 			</div>
 			<noscript>
 				<p>
