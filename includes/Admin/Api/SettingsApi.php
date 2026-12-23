@@ -7,7 +7,7 @@
  *                                            per-section sanitiser as the PHP form handler
  *   GET  scvx/v1/settings-meta/titles        post types, taxonomies, template variables
  *   GET  scvx/v1/status                      status overview (AI, Google, sitemap, schema, sharing)
- *   GET  scvx/v1/ai/providers                providers, key flags + masked hints, models saved, usage
+ *   GET  scvx/v1/ai/providers                providers, key flags and masks, models saved, usage
  *   POST scvx/v1/ai/providers                save keys / models / active provider / monthly limit
  *   GET  scvx/v1/ai/providers/<id>/models    live model list for a connected provider
  *   DELETE scvx/v1/ai/providers/<id>/key     remove a stored key
@@ -16,7 +16,7 @@
  *   POST scvx/v1/google/(load-properties|refresh|disconnect|pagespeed)
  *
  * API keys, client secrets and tokens are never returned: only "has key" flags
- * and a masked hint. GET scvx/v1/settings (all sections) lives in
+ * and a masked suffix. GET scvx/v1/settings (all sections) lives in
  * REST\Controllers\SettingsController and is untouched.
  *
  * @package Scvx\Admin\Api
@@ -211,13 +211,14 @@ final class SettingsApi extends AbstractController {
 		$summary = $usage ? $usage->get_summary( 30 ) : array( 'requests' => 0, 'tokens' => 0, 'cost' => 0, 'by_provider' => array() );
 
 		foreach ( $manager->get_providers() as $id => $label ) {
-			$has    = $manager->has_api_key( $id );
+			$masked = $manager->get_masked_key( $id );
 			$rows[] = array(
-				'id'      => $id,
-				'label'   => $label,
-				'has_key' => $has,
-				'masked'  => $has ? (string) $manager->get_masked_key( $id ) : '',
-				'model'   => (string) ( $ai['models'][ $id ] ?? '' ),
+				'id'       => $id,
+				'label'    => $label,
+				'logo_url' => $manager->get_logo_url( $id ),
+				'has_key'  => null !== $masked,
+				'masked'   => $masked ?? '',
+				'model'    => (string) ( $ai['models'][ $id ] ?? '' ),
 			);
 		}
 

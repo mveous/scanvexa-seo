@@ -504,18 +504,46 @@
 .scvx-provider-card__header {
 	display: flex;
 	align-items: center;
+	flex-wrap: wrap;
 	gap: 8px;
+	cursor: pointer;
 }
-.scvx-provider-card__header h3 {
+.scvx-provider-card__header::after {
+	content: "";
+	inline-size: 7px;
+	block-size: 7px;
+	margin-inline-start: auto;
+	border-inline-end: 2px solid currentColor;
+	border-block-end: 2px solid currentColor;
+	transform: rotate(45deg);
+}
+.scvx-provider-card[open] > .scvx-provider-card__header::after {
+	transform: rotate(225deg);
+}
+.scvx-provider-card input[type="password"]::-ms-reveal {
+	display: none;
+}
+.scvx-provider-card__name {
 	margin: 0;
 	font-size: var(--scvx-fs-md);
-	flex: 1;
+	font-weight: 650;
 }
 .scvx-provider-card__key {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
 	font-size: var(--scvx-fs-sm);
-	font-family: ui-monospace, Menlo, Consolas, monospace;
 	color: var(--scvx-muted);
 	margin: 8px 0 0;
+}
+.scvx-provider-card__key > code {
+	flex: 1 1 auto;
+	padding: var(--scvx-sp-2) var(--scvx-sp-3);
+	border: 1px dashed var(--scvx-border-strong);
+	border-radius: var(--scvx-radius-ctl);
+	background: var(--scvx-surface);
+	white-space: nowrap;
 }
 
 .scvx-issues-table td {

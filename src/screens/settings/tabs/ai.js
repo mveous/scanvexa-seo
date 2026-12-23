@@ -1,13 +1,13 @@
 /**
  * AI Providers tab: API keys (verified on save, never shown again), model per
  * provider, active provider, monthly request limit and usage totals.
- * Keys are write-only: the server only returns a masked hint.
+ * Saved keys are displayed only as a masked suffix from the server.
  */
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../../api';
-import { CheckIcon, LockIcon } from '../../../components/icons';
+import { CheckIcon, ChevronIcon, LockIcon } from '../../../components/icons';
 import { useToast } from '../../../components/toasts';
 import {
 	Button,
@@ -20,57 +20,71 @@ import {
 } from '../../../components/ui';
 import { FieldGrid, Hint, Meter, SettingsCard, useUid } from '../parts';
 import { SettingsForm } from '../useSection';
-import { useModuleSection } from '../tabkit';
-import { AssistantSections } from './abilities';
 
-function KeyInput( { value, onChange, hasKey, onCancel } ) {
+function KeyInput( { value, onChange, disabled } ) {
 	const id = useUid( 'scvx-st-key' );
-	const [ shown, setShown ] = useState( false );
+	const input = useRef( null );
+	// Restore or clear a draft through the input property, never an HTML value attribute.
+	useEffect( () => {
+		if ( input.current && input.current.value !== value ) {
+			input.current.value = value;
+		}
+	}, [ value ] );
 	return (
 		<div className="scvx-st-field">
 			<label className="scvx-st-field__label" htmlFor={ id }>
-				{ hasKey ? __( 'New API key', 'scanvexa-seo' ) : __( 'API key', 'scanvexa-seo' ) }
+				{ __( 'API key', 'scanvexa-seo' ) }
 			</label>
-			<div className="scvx-st-input-wrap">
-				<input
-					id={ id }
-					className="scvx-st-input"
-					type={ shown ? 'text' : 'password' }
-					autoComplete="off"
-					spellCheck="false"
-					value={ value }
-					onChange={ ( event ) => onChange( event.target.value ) }
-				/>
-				<button
-					type="button"
-					className="scvx-st-input-wrap__btn"
-					onClick={ () => setShown( ! shown ) }
-					aria-pressed={ shown }
-				>
-					{ shown ? __( 'Hide', 'scanvexa-seo' ) : __( 'Show', 'scanvexa-seo' ) }
-				</button>
-			</div>
+			<input
+				id={ id }
+				ref={ input }
+				className="scvx-st-input"
+				type="password"
+				autoComplete="new-password"
+				spellCheck="false"
+				disabled={ disabled }
+				onChange={ ( event ) => onChange( event.target.value ) }
+			/>
 			<Hint>
 				{ __(
 					'Checked with the provider when you save, then stored encrypted.',
 					'scanvexa-seo'
 				) }
 			</Hint>
-			{ onCancel && (
-				<div>
-					<Button ghost onClick={ onCancel }>
-						{ __( 'Keep the saved key', 'scanvexa-seo' ) }
-					</Button>
-				</div>
-			) }
 		</div>
 	);
 }
 
-function ProviderCard( {
+function ModelField( { providerId, value, onChange } ) {
+	// Reopening a provider reads its cached model list from the server.
+	const { data, error } = useFetch( `ai/providers/${ providerId }/models` );
+	const models = data?.models || [];
+	const options = [
+		{ value: '', label: __( 'Provider default', 'scanvexa-seo' ) },
+		...models.map( ( model ) => ( { value: model.id, label: model.label } ) ),
+	];
+	if ( value && ! models.some( ( model ) => model.id === value ) ) {
+		options.push( { value, label: value } );
+	}
+	return (
+		<SelectField
+			label={ __( 'Model', 'scanvexa-seo' ) }
+			value={ value }
+			options={ options }
+			onChange={ onChange }
+			disabled={ ! data }
+			help={ error || undefined }
+		/>
+	);
+}
+
+function ProviderAccordion( {
 	provider,
 	index,
 	active,
+	open,
+	onToggle,
+	saving,
 	keyValue,
 	model,
 	onKey,
@@ -78,136 +92,84 @@ function ProviderCard( {
 	onActive,
 	onRemove,
 } ) {
-	const [ replacing, setReplacing ] = useState( false );
-	const [ models, setModels ] = useState( null );
-	const [ modelsError, setModelsError ] = useState( null );
-	const [ busy, setBusy ] = useState( false );
-
-	const loadModels = () => {
-		setBusy( true );
-		setModelsError( null );
-		return api
-			.get( `ai/providers/${ provider.id }/models` )
-			.then( ( data ) => setModels( data.models ) )
-			.catch( ( error ) => setModelsError( error.message ) )
-			.finally( () => setBusy( false ) );
-	};
-
-	useEffect( () => {
-		if ( provider.has_key ) {
-			loadModels();
-		} else {
-			setModels( null );
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ provider.id, provider.has_key ] );
-
-	// A saved replacement arrives as a new masked hint: leave "replace" mode.
-	useEffect( () => {
-		setReplacing( false );
-	}, [ provider.masked ] );
-
-	const options = [
-		{ value: '', label: __( 'Provider default', 'scanvexa-seo' ) },
-		...( models || [] ).map( ( m ) => ( { value: m.id, label: m.label } ) ),
-	];
-	if ( model && models && ! models.some( ( m ) => m.id === model ) ) {
-		options.push( { value: model, label: model } );
-	}
+	const panelId = useUid( 'scvx-provider' );
 
 	return (
 		<div className={ `scvx-st-provider ${ active ? 'is-active' : '' }` }>
-			<div className="scvx-st-provider__head">
-				<span
-					className={ `scvx-st-avatar scvx-st-avatar--${ index % 5 }` }
-					aria-hidden="true"
+			<div className="scvx-st-provider__header">
+				<button
+					type="button"
+					className="scvx-st-provider__head"
+					aria-expanded={ open }
+					aria-controls={ panelId }
+					onClick={ onToggle }
 				>
-					{ ( provider.label || '?' ).charAt( 0 ).toUpperCase() }
-				</span>
-				<div className="scvx-st-provider__titles">
-					<h4 className="scvx-st-provider__name">{ provider.label }</h4>
-					<div className="scvx-st-provider__tags">
-						{ provider.has_key ? (
-							<span className="scvx-st-tag scvx-st-tag--ok">
-								<CheckIcon size={ 12 } />
-								{ __( 'Connected', 'scanvexa-seo' ) }
-							</span>
+					<span
+						className={ `scvx-st-avatar scvx-st-avatar--${ provider.logo_url ? 'brand' : index % 5 }` }
+						aria-hidden="true"
+					>
+						{ provider.logo_url ? (
+							<img src={ provider.logo_url } alt="" width="24" height="24" />
 						) : (
-							<span className="scvx-st-tag">
-								{ __( 'Not connected', 'scanvexa-seo' ) }
-							</span>
+							( provider.label || '?' ).charAt( 0 ).toUpperCase()
 						) }
-						{ active && (
-							<span className="scvx-st-tag scvx-st-tag--active">
-								{ __( 'Active', 'scanvexa-seo' ) }
-							</span>
-						) }
-					</div>
-				</div>
+					</span>
+					<span className="scvx-st-provider__titles">
+						<span className="scvx-st-provider__name">{ provider.label }</span>
+						<span className="scvx-st-provider__tags">
+							{ provider.has_key ? (
+								<span className="scvx-st-tag scvx-st-tag--ok">
+									<CheckIcon size={ 12 } />
+									{ __( 'Connected', 'scanvexa-seo' ) }
+								</span>
+							) : (
+								<span className="scvx-st-tag">
+									{ __( 'Not connected', 'scanvexa-seo' ) }
+								</span>
+							) }
+							{ active && (
+								<span className="scvx-st-tag scvx-st-tag--active">
+									{ __( 'Active', 'scanvexa-seo' ) }
+								</span>
+							) }
+						</span>
+					</span>
+					<ChevronIcon size={ 18 } className="scvx-st-provider__chevron" />
+				</button>
+				{ provider.has_key && ! active && (
+					<Button className="scvx-st-provider__activate" onClick={ onActive } disabled={ saving }>
+						{ __( 'Use as active provider', 'scanvexa-seo' ) }
+					</Button>
+				) }
 			</div>
 
-			{ provider.has_key && ! replacing ? (
-				<div className="scvx-st-keysaved">
-					<LockIcon size={ 16 } />
-					<span>{ __( 'Key saved', 'scanvexa-seo' ) }</span>
-					<code aria-label={ __( 'Saved key (hidden)', 'scanvexa-seo' ) }>
-						{ provider.masked }
-					</code>
-					<Button ghost onClick={ () => setReplacing( true ) }>
-						{ __( 'Replace', 'scanvexa-seo' ) }
-					</Button>
-				</div>
-			) : (
-				<KeyInput
-					value={ keyValue }
-					onChange={ onKey }
-					hasKey={ provider.has_key }
-					onCancel={
-						provider.has_key
-							? () => {
-									onKey( '' );
-									setReplacing( false );
-							  }
-							: undefined
-					}
-				/>
-			) }
-
-			{ provider.has_key && (
-				<>
-					<div className="scvx-st-field">
-						<SelectField
-							label={ __( 'Model', 'scanvexa-seo' ) }
-							value={ model }
-							options={ options }
-							onChange={ onModel }
-							disabled={ ! models }
-							help={ modelsError || undefined }
-						/>
-						<div>
-							<Button ghost loading={ busy } onClick={ loadModels }>
-								{ __( 'Refresh model list', 'scanvexa-seo' ) }
-							</Button>
+			<div id={ panelId } className="scvx-st-provider__panel" hidden={ ! open }>
+				{ provider.has_key ? (
+					<div className="scvx-st-key-row">
+						<div className="scvx-st-key-mask">
+							<LockIcon size={ 16 } />
+							<code>{ provider.masked }</code>
 						</div>
-					</div>
-					<div className="scvx-st-provider__foot">
-						{ active ? (
-							<span className="scvx-st-tag scvx-st-tag--active">
-								{ __( 'Active provider', 'scanvexa-seo' ) }
-							</span>
-						) : (
-							<Button onClick={ onActive }>
-								{ __( 'Use as active provider', 'scanvexa-seo' ) }
-							</Button>
-						) }
 						<ConfirmButton
 							label={ __( 'Remove key', 'scanvexa-seo' ) }
 							confirmLabel={ __( 'Yes, remove key', 'scanvexa-seo' ) }
 							onConfirm={ onRemove }
+							busy={ saving }
+							disabled={ saving }
 						/>
 					</div>
-				</>
-			) }
+				) : (
+					<KeyInput
+						value={ keyValue }
+						disabled={ saving }
+						onChange={ onKey }
+					/>
+				) }
+
+				{ open && provider.has_key && (
+					<ModelField providerId={ provider.id } value={ model } onChange={ onModel } />
+				) }
+			</div>
 		</div>
 	);
 }
@@ -217,11 +179,11 @@ export default function AiTab() {
 	const { data, error, reload } = useFetch( 'ai/providers' );
 	const [ server, setServer ] = useState( null );
 	const [ keys, setKeys ] = useState( {} );
+	const [ openProvider, setOpenProvider ] = useState( null );
 	const [ models, setModels ] = useState( {} );
 	const [ active, setActive ] = useState( '' );
 	const [ limit, setLimit ] = useState( '0' );
 	const [ saving, setSaving ] = useState( false );
-	const assistants = useModuleSection( 'abilities' );
 
 	const adopt = ( next ) => {
 		setServer( next );
@@ -242,8 +204,6 @@ export default function AiTab() {
 		  String( parseInt( limit || '0', 10 ) ) !== String( server.monthly_limit ) ||
 		  server.providers.some( ( p ) => p.has_key && ( models[ p.id ] || '' ) !== p.model )
 		: false;
-
-	const anyDirty = dirty || assistants.dirty;
 
 	// Warn before leaving with unsaved edits.
 	useEffect( () => {
@@ -293,30 +253,29 @@ export default function AiTab() {
 		}
 	};
 
-	const saveAll = async () => {
-		if ( dirty ) {
-			await save();
-		}
-		if ( assistants.dirty ) {
-			await assistants.save();
-		}
-	};
-
 	const discard = () => {
 		setKeys( {} );
 		adopt( server );
-		assistants.reset();
 	};
 
 	const remove = async ( provider ) => {
+		if ( saving ) {
+			return;
+		}
+		setSaving( true );
 		try {
 			adopt( await api.del( `ai/providers/${ provider.id }/key` ) );
+			setKeys( ( prev ) => ( { ...prev, [ provider.id ]: '' } ) );
 			toast.success( __( 'API key removed.', 'scanvexa-seo' ) );
 		} catch ( err ) {
 			toast.error( err.message );
+		} finally {
+			setSaving( false );
 		}
 	};
 
+	const initialProvider = server.providers.find( ( provider ) => provider.has_key && provider.id === server.active_provider );
+	const expandedProvider = openProvider ?? initialProvider?.id ?? server.providers[ 0 ]?.id;
 	const usage = server.usage;
 	const limitNum = Number( server.monthly_limit ) || 0;
 	const used = Number( server.month_requests ) || 0;
@@ -330,10 +289,10 @@ export default function AiTab() {
 
 	return (
 		<SettingsForm
-			onSubmit={ saveAll }
+			onSubmit={ save }
 			onReset={ discard }
-			dirty={ anyDirty }
-			saving={ saving || assistants.saving }
+			dirty={ dirty }
+			saving={ saving }
 		>
 			<p className="scvx-st-section-label">{ __( 'Providers', 'scanvexa-seo' ) }</p>
 			<Hint>
@@ -344,11 +303,14 @@ export default function AiTab() {
 			</Hint>
 			<div className="scvx-st-providers">
 				{ server.providers.map( ( provider, index ) => (
-					<ProviderCard
+					<ProviderAccordion
 						key={ provider.id }
 						provider={ provider }
 						index={ index }
-						active={ active === provider.id }
+						active={ provider.has_key && active === provider.id }
+						open={ expandedProvider === provider.id }
+						onToggle={ () => setOpenProvider( expandedProvider === provider.id ? '' : provider.id ) }
+						saving={ saving }
 						keyValue={ keys[ provider.id ] || '' }
 						model={ models[ provider.id ] || '' }
 						onKey={ ( value ) =>
@@ -443,17 +405,6 @@ export default function AiTab() {
 					/>
 				</FieldGrid>
 			</SettingsCard>
-
-			<p className="scvx-st-section-label">
-				{ __( 'AI assistants and MCP', 'scanvexa-seo' ) }
-			</p>
-			<Hint>
-				{ __(
-					'Let tools such as Claude Code connect to this site and fix SEO issues. Your API keys above are never shared with them.',
-					'scanvexa-seo'
-				) }
-			</Hint>
-			<AssistantSections s={ assistants } />
 		</SettingsForm>
 	);
 }

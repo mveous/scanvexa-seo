@@ -33,7 +33,9 @@ scvx_test(
 		assert_true( false === strpos( serialize( $GLOBALS['scvx_options'] ), 'sk-live-abcdef123456' ), 'no plaintext anywhere' );
 		assert_same( 'sk-live-abcdef123456', scvx_read_key( $m, 'openai' ) );
 		assert_true( $m->has_api_key( 'openai' ) );
-		assert_same( 'sk-••••••3456', $m->get_masked_key( 'openai' ) );
+		assert_same( '**********3456', $m->get_masked_key( 'openai' ) );
+		assert_true( scvx_write_key( $m, 'openai', '1234' ) );
+		assert_same( '**********', $m->get_masked_key( 'openai' ) );
 	}
 );
 
@@ -82,6 +84,7 @@ scvx_test(
 		scvx_write_key( $m, 'openai', 'sk-new-222222' );
 		$m->delete_api_key( 'openai' );
 		assert_true( ! $m->has_api_key( 'openai' ) );
+		assert_same( null, $m->get_masked_key( 'openai' ) );
 		assert_same( array(), get_option( SCVX_LEGACY_OPT ) );
 	}
 );

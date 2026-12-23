@@ -30,7 +30,7 @@ final class AbilitiesSettings {
 	public function add_tab( $tabs ): array {
 		$tabs              = is_array( $tabs ) ? $tabs : array();
 		$tabs[ self::TAB ] = array(
-			'label'  => __( 'AI assistants (MCP)', 'scanvexa-seo' ),
+			'label'  => __( 'MCP', 'scanvexa-seo' ),
 			'icon'   => 'superhero',
 			'desc'   => __( 'Connect Claude Code (or another MCP client) to your site so it can read your SEO issues and, if you allow it, fix them.', 'scanvexa-seo' ),
 			'render' => array( $this, 'render' ),

@@ -62,9 +62,8 @@ const MOVED = {
 	social: 'site-representation',
 	schema: 'site-representation',
 	output: 'crawl-optimization',
-	abilities: 'ai',
 };
-const HIDDEN = [ 'content', 'seo', 'titles', 'social', 'schema', 'output', 'abilities' ];
+const HIDDEN = [ 'content', 'seo', 'titles', 'social', 'schema', 'output' ];
 /* Pages laid out as separate cards (the others keep the two-column blocks), plus every content type and taxonomy page. */
 const CARD_PAGES = [
 	'general',
@@ -248,7 +247,7 @@ function buildGroups( phpGroups, meta ) {
 					...tab,
 					label: __( 'AI providers', 'scanvexa-seo' ),
 					desc: __(
-						'Connect an AI provider and manage usage limits and MCP access.',
+						'Connect an AI provider and manage models and usage limits.',
 						'scanvexa-seo'
 					),
 				} ) ),

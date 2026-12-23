@@ -84,6 +84,18 @@ final class AIProviderManager {
 		return $labels;
 	}
 
+	/** Use the logo packaged with each built-in WordPress provider. */
+	public function get_logo_url( string $provider_id ): string {
+		if ( ! in_array( $provider_id, array( 'openai', 'gemini', 'anthropic' ), true ) ) {
+			return '';
+		}
+
+		$connector = self::connector_id( $provider_id );
+		$path      = 'includes/ai-providers/vendor/wordpress/ai-provider-for-' . $connector . '/assets/images/' . $connector . '.svg';
+
+		return is_readable( SCVX_DIR . $path ) ? SCVX_URL . $path : '';
+	}
+
 	/**
 	 * @return array<string,string> model id => label, for a given provider.
 	 */
@@ -173,22 +185,15 @@ final class AIProviderManager {
 	}
 
 	/**
-	 * A masked preview of the stored key, safe to expose in the admin UI
-	 * (e.g. "sk-...a1B2"). Never returns the plaintext key.
+	 * Show only the last four characters of a saved key. Very short keys stay fully masked.
 	 */
 	public function get_masked_key( string $provider_id ): ?string {
 		$key = $this->get_api_key( $provider_id );
-
 		if ( null === $key ) {
 			return null;
 		}
 
-		$len = strlen( $key );
-		if ( $len <= 8 ) {
-			return str_repeat( '•', max( 4, $len ) );
-		}
-
-		return substr( $key, 0, 3 ) . str_repeat( '•', 6 ) . substr( $key, -4 );
+		return '**********' . ( mb_strlen( $key ) > 4 ? mb_substr( $key, -4 ) : '' );
 	}
 
 	/**

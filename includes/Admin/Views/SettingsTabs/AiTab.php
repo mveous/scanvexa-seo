@@ -47,23 +47,43 @@ final class AiTab implements View {
 					$masked    = $providers->get_masked_key( $provider_id );
 					$models    = $has_key ? $providers->get_models( $provider_id ) : array();
 					$is_active = $active_provider === $provider_id;
+					$logo_url  = $providers->get_logo_url( $provider_id );
 					?>
-					<div class="scvx-provider-card <?php echo $is_active ? 'is-active' : ''; ?>" data-provider="<?php echo esc_attr( $provider_id ); ?>">
-						<div class="scvx-provider-card__header">
-							<h3><?php echo esc_html( $label ); ?> API Key</h3>
+					<details class="scvx-provider-card <?php echo $is_active ? 'is-active' : ''; ?>" name="scvx-ai-providers" data-provider="<?php echo esc_attr( $provider_id ); ?>" <?php echo $is_active ? 'open' : ''; ?>>
+						<summary class="scvx-provider-card__header">
+							<?php if ( '' !== $logo_url ) : ?>
+								<img src="<?php echo esc_url( $logo_url ); ?>" alt="" width="24" height="24" />
+							<?php endif; ?>
+							<span class="scvx-provider-card__name"><?php echo esc_html( $label ); ?></span>
 							<?php if ( $has_key ) : ?>
 								<span class="scvx-badge scvx-badge--success"><?php esc_html_e( 'Connected', 'scanvexa-seo' ); ?></span>
+							<?php else : ?>
+								<span class="scvx-badge"><?php esc_html_e( 'Not connected', 'scanvexa-seo' ); ?></span>
 							<?php endif; ?>
 							<?php if ( $is_active ) : ?>
 								<span class="scvx-badge scvx-badge--active"><?php esc_html_e( 'Active', 'scanvexa-seo' ); ?></span>
 							<?php endif; ?>
-						</div>
+						</summary>
+
+						<?php if ( $has_key ) : ?>
+							<div class="scvx-field">
+								<label class="scvx-radio">
+									<input type="radio" name="active_provider" value="<?php echo esc_attr( $provider_id ); ?>" <?php checked( $is_active ); ?> />
+									<?php esc_html_e( 'Use as active provider', 'scanvexa-seo' ); ?>
+								</label>
+							</div>
+						<?php endif; ?>
 
 						<div class="scvx-field">
 							<?php if ( $has_key ) : ?>
-								<input type="text" value="<?php echo esc_attr( $masked ); ?>" disabled readonly />
+								<div class="scvx-provider-card__key">
+									<code><?php echo esc_html( (string) $masked ); ?></code>
+									<button type="button" class="scvx-link scvx-link--danger scvx-remove-key" data-provider="<?php echo esc_attr( $provider_id ); ?>">
+										<?php esc_html_e( 'Remove key', 'scanvexa-seo' ); ?>
+									</button>
+								</div>
 							<?php else : ?>
-								<input type="password" name="keys[<?php echo esc_attr( $provider_id ); ?>]" autocomplete="off" placeholder="<?php esc_attr_e( 'API key', 'scanvexa-seo' ); ?>" />
+								<input type="password" name="keys[<?php echo esc_attr( $provider_id ); ?>]" autocomplete="new-password" aria-label="<?php esc_attr_e( 'API key', 'scanvexa-seo' ); ?>" placeholder="<?php esc_attr_e( 'API key', 'scanvexa-seo' ); ?>" />
 							<?php endif; ?>
 						</div>
 
@@ -80,18 +100,7 @@ final class AiTab implements View {
 							</div>
 						<?php endif; ?>
 
-						<?php if ( $has_key ) : ?>
-							<div class="scvx-provider-card__footer">
-								<label class="scvx-radio">
-									<input type="radio" name="active_provider" value="<?php echo esc_attr( $provider_id ); ?>" <?php checked( $is_active ); ?> />
-									<?php esc_html_e( 'Use as active provider', 'scanvexa-seo' ); ?>
-								</label>
-								<button type="button" class="scvx-link scvx-link--danger scvx-remove-key" data-provider="<?php echo esc_attr( $provider_id ); ?>">
-									<?php esc_html_e( 'Remove key', 'scanvexa-seo' ); ?>
-								</button>
-							</div>
-						<?php endif; ?>
-					</div>
+					</details>
 				<?php endforeach; ?>
 			</div>
 
