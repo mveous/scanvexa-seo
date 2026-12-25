@@ -1,36 +1,17 @@
 /**
- * Card-style search appearance pieces (Homepage, content types, taxonomies).
+ * Search appearance pieces (Homepage, content types, taxonomies, archives).
  *
- *   <HeadSwitch label checked onChange>   A compact labelled switch for a card heading.
- *   <Preview title description ...>        "Search result preview" box filled with sample values.
- *   <Templates tools ...>                  Title + description template fields and variable chips.
+ *   <Appearance heading description? templates preview />  Template card beside the search preview card.
+ *   <Indexing label? help? checked onChange />             "Show in search results" card.
+ *   <Preview title description ...>        The sample search result (used alone inside accordions).
+ *   <Templates tools ...>                  Title + description template fields and variable buttons.
  */
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { Hint, useUid } from '../parts';
+import { Hint, ToggleRow, useUid } from '../parts';
 import { DESC_MAX, TemplateInput, fill } from '../tabs/titles';
-
-export function HeadSwitch( { label, checked, onChange } ) {
-	const id = useUid( 'scvx-gp-hs' );
-	return (
-		<div className="scvx-gp-hswitch">
-			<span id={ id } className="scvx-gp-hswitch__label">
-				{ label }
-			</span>
-			<button
-				type="button"
-				role="switch"
-				className="scvx-st-switch"
-				aria-checked={ !! checked }
-				aria-labelledby={ id }
-				onClick={ () => onChange( ! checked ) }
-			>
-				<span className="scvx-st-switch__knob" />
-			</button>
-		</div>
-	);
-}
+import { Panel } from './panel';
 
 export function Preview( { title, description, sep, url, sample, fallback } ) {
 	return (
@@ -39,9 +20,6 @@ export function Preview( { title, description, sep, url, sample, fallback } ) {
 			role="group"
 			aria-label={ __( 'Search result preview', 'scanvexa-seo' ) }
 		>
-			<span className="scvx-gp-serp__kicker" aria-hidden="true">
-				{ __( 'Search result preview', 'scanvexa-seo' ) }
-			</span>
 			<span className="scvx-gp-serp__url">{ url }</span>
 			<span className="scvx-gp-serp__title">{ fill( title, sep, sample ) }</span>
 			<p className="scvx-gp-serp__desc">
@@ -51,7 +29,61 @@ export function Preview( { title, description, sep, url, sample, fallback } ) {
 	);
 }
 
-/** Variable chips: the featured ones first, the rest behind "Show all". */
+export function Appearance( { heading, description, templates, preview } ) {
+	return (
+		<div className="scvx-settings-appearance">
+			<Panel title={ heading } description={ description }>
+				<Templates { ...templates } />
+			</Panel>
+			<Panel
+				title={ __( 'Search preview', 'scanvexa-seo' ) }
+				description={ __(
+					'Example of how these settings could appear in search.',
+					'scanvexa-seo'
+				) }
+			>
+				<Preview { ...preview } />
+			</Panel>
+		</div>
+	);
+}
+
+export function Indexing( { checked, onChange } ) {
+	return (
+		<Panel
+			title={ __( 'Indexing', 'scanvexa-seo' ) }
+			description={ __( 'Choose whether search engines can list these pages.', 'scanvexa-seo' ) }
+		>
+			<ToggleRow
+				label={ __( 'Show in search results', 'scanvexa-seo' ) }
+				help={ __(
+					'Turning this off adds noindex to this type of page and leaves it out of the sitemap. Visitors can still open it.',
+					'scanvexa-seo'
+				) }
+				checked={ checked }
+				onChange={ onChange }
+			/>
+		</Panel>
+	);
+}
+
+/** Short button names for common variables; the rest show the variable itself. */
+const VARIABLE_LABELS = {
+	title: __( 'Title', 'scanvexa-seo' ),
+	sitename: __( 'Site name', 'scanvexa-seo' ),
+	sep: __( 'Separator', 'scanvexa-seo' ),
+	page: __( 'Page number', 'scanvexa-seo' ),
+	tagline: __( 'Tagline', 'scanvexa-seo' ),
+	excerpt: __( 'Excerpt', 'scanvexa-seo' ),
+	author: __( 'Author', 'scanvexa-seo' ),
+	category: __( 'Category', 'scanvexa-seo' ),
+	term: __( 'Term name', 'scanvexa-seo' ),
+	term_description: __( 'Term description', 'scanvexa-seo' ),
+	search: __( 'Search words', 'scanvexa-seo' ),
+	date: __( 'Date', 'scanvexa-seo' ),
+};
+
+/** Variable buttons: the featured ones first, the rest behind "Show all". */
 function Chips( { tools, featured } ) {
 	const [ all, setAll ] = useState( false );
 	const listId = useUid( 'scvx-gp-vars' );
@@ -99,7 +131,7 @@ function Chips( { tools, featured } ) {
 						<button
 							type="button"
 							className="scvx-gp-chip"
-							title={ v.description }
+							title={ `%${ v.name }%: ${ v.description }` }
 							aria-label={ sprintf(
 								/* translators: 1: variable such as %title%, 2: what it inserts */ __(
 									'Insert %1$s: %2$s',
@@ -111,8 +143,7 @@ function Chips( { tools, featured } ) {
 							onMouseDown={ ( event ) => event.preventDefault() }
 							onClick={ () => tools.insert( v.name ) }
 						>
-							<span aria-hidden="true">+ </span>
-							{ `%${ v.name }%` }
+							{ VARIABLE_LABELS[ v.name ] || `%${ v.name }%` }
 						</button>
 					</li>
 				) ) }
@@ -133,22 +164,25 @@ export function Templates( {
 	placeholder,
 	onChange,
 	featured = [],
-	titleLabel,
-	descLabel,
 	descPlaceholder,
+	titleHelp = __( 'Shown in browser tabs and as the headline in search results.', 'scanvexa-seo' ),
+	descHelp = __( 'A short summary that can appear under the title in search results.', 'scanvexa-seo' ),
 } ) {
 	return (
 		<div className="scvx-gp-tpl">
 			<TemplateInput
-				label={ titleLabel || __( 'SEO title template', 'scanvexa-seo' ) }
+				label={ __( 'SEO title', 'scanvexa-seo' ) }
+				help={ titleHelp }
 				value={ title || '' }
 				placeholder={ placeholder }
 				max={ 0 }
+				preselect
 				onChange={ ( v ) => onChange( 'title', v ) }
 				active={ tools.active }
 			/>
 			<TemplateInput
-				label={ descLabel || __( 'Meta description template', 'scanvexa-seo' ) }
+				label={ __( 'Meta description', 'scanvexa-seo' ) }
+				help={ descHelp }
 				value={ description || '' }
 				placeholder={ descPlaceholder }
 				multiline

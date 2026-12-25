@@ -792,6 +792,7 @@
 
 .scvx-settings-content {
 	padding: 0;
+	min-inline-size: 0;
 	overflow: hidden;
 }
 .scvx-settings-head {
@@ -1136,7 +1137,7 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 
 @media (max-width: 960px) {
 	.scvx-settings-layout {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.scvx-settings-nav {
 		position: static;

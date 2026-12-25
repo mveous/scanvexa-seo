@@ -1,104 +1,65 @@
-/** Site basics: names, tagline, separator (with a live preview), and fallback image. */
+/** Global search and sharing defaults. */
+import { useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { TextField } from '../../../components/ui';
-import { Segmented } from '../parts';
+import { Button, TextField } from '../../../components/ui';
 import { SettingsForm, useMulti } from '../useSection';
 import ImageField from '../yoast/ImageField';
 import { Grid, Panel } from '../yoast/panel';
 
-const SEPARATORS = [ '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' ];
+export default function SiteBasics( { meta, onSeparator } ) {
+	const form = useMulti( [ 'seo', 'social' ] );
+	const [ seo, social ] = form.states;
+	const siteName = meta?.site_name || window.location.hostname;
+	const separator = ( seo.values?.title_separator || '' ).trim() || '-';
 
-export default function SiteBasics() {
-	const m = useMulti( [ 'seo', 'social' ] );
-	const [ seo, social ] = m.states;
-	const siteName = ( seo.values?.site_name || '' ).trim() || window.location.hostname;
-	const sep = seo.values?.title_separator || '-';
+	// The search previews on the other pages use the separator as it was saved.
+	const saved = seo.values && ! seo.dirty ? seo.values.title_separator : '';
+	useEffect( () => {
+		if ( saved ) {
+			onSeparator( saved );
+		}
+	}, [ saved, onSeparator ] );
 
 	return (
-		<SettingsForm state={ m }>
+		<SettingsForm state={ form }>
 			<Panel
-				lead
-				title={ __( 'Site basics', 'scanvexa-seo' ) }
-				description={ __(
-					'The names and defaults used in your title templates and social previews. Tagline and separator can be used as replacement variables.',
-					'scanvexa-seo'
-				) }
+				title={ __( 'Site defaults', 'scanvexa-seo' ) }
+				description={ __( 'Used across your site in page titles, link previews and structured data.', 'scanvexa-seo' ) }
 			>
-				<div className="scvx-gp-fields">
-					<Grid>
-						<TextField
-							label={ __( 'Website name', 'scanvexa-seo' ) }
-							placeholder={ window.location.hostname }
-							{ ...seo.bind( 'site_name' ) }
-						/>
-						<TextField
-							label={ __( 'Alternate website name (optional)', 'scanvexa-seo' ) }
-							placeholder={ __( 'Short name or acronym', 'scanvexa-seo' ) }
-							{ ...seo.bind( 'alt_site_name' ) }
-						/>
-					</Grid>
+				<Grid>
 					<TextField
-						label={ __( 'Tagline', 'scanvexa-seo' ) }
-						placeholder={ __(
-							'A short sentence describing what your site is about',
-							'scanvexa-seo'
-						) }
-						help={ __(
-							'This updates the tagline in your WordPress General Settings.',
-							'scanvexa-seo'
-						) }
-						{ ...seo.bind( 'tagline' ) }
+						label={ __( 'Alternate site name', 'scanvexa-seo' ) }
+						help={ __( 'An acronym or shorter name search engines can use.', 'scanvexa-seo' ) }
+						{ ...seo.bind( 'alt_site_name' ) }
 					/>
-				</div>
-
-				<div className="scvx-gp-section">
-					<div className="scvx-gp-section__head">
-						<div>
-							<p className="scvx-yo-label">
-								{ __( 'Title separator', 'scanvexa-seo' ) }
-							</p>
-							<p className="scvx-gp__desc">
-								{ __(
-									'Placed between the page title and your site name in browser tabs and search results.',
-									'scanvexa-seo'
-								) }
-							</p>
-						</div>
-						<p className="scvx-gp-preview" aria-live="polite">
-							{ __( 'Preview:', 'scanvexa-seo' ) }{ ' ' }
-							<strong>
-								{ sprintf(
-									/* translators: 1: separator character, 2: site name */ __(
-										'Sample Page %1$s %2$s',
-										'scanvexa-seo'
-									),
-									sep,
-									siteName
-								) }
-							</strong>
-						</p>
-					</div>
-					<Segmented
+					<TextField
 						label={ __( 'Title separator', 'scanvexa-seo' ) }
-						options={ SEPARATORS.map( ( v ) => ( { value: v, label: v } ) ) }
+						help={ sprintf( /* translators: 1: separator, 2: site name. */ __( 'Goes between the page title and site name. Example: Sample page %1$s %2$s', 'scanvexa-seo' ), separator, siteName ) }
+						placeholder="-"
+						maxLength={ 10 }
 						{ ...seo.bind( 'title_separator' ) }
 					/>
-				</div>
-
-				<div className="scvx-gp-section">
-					<ImageField
-						label={ __( 'Default social & site image', 'scanvexa-seo' ) }
-						help={ __(
-							'Used for posts and pages that have no image of their own. Recommended size: 1200 × 675px.',
-							'scanvexa-seo'
-						) }
-						value={ social.values?.default_og_image }
-						onChange={ ( v ) => social.setValue( 'default_og_image', v ) }
-					/>
-				</div>
+				</Grid>
+				<ImageField
+					label={ __( 'Default social image', 'scanvexa-seo' ) }
+					help={ __( 'The picture shown when someone shares a page that has no image of its own, for example on Facebook or WhatsApp.', 'scanvexa-seo' ) }
+					value={ social.values?.default_og_image }
+					onChange={ ( value ) => social.setValue( 'default_og_image', value ) }
+				/>
 			</Panel>
-
+			<Panel
+				title={ __( 'WordPress site information', 'scanvexa-seo' ) }
+				description={ __( 'Your site title and tagline are managed in WordPress General Settings.', 'scanvexa-seo' ) }
+			>
+				<ul className="scvx-settings-site-information">
+					<li>{ sprintf( /* translators: %s: site title. */ __( 'Site title: %s', 'scanvexa-seo' ), siteName ) }</li>
+					{ seo.values?.tagline && <li>{ sprintf( /* translators: %s: site tagline. */ __( 'Tagline: %s', 'scanvexa-seo' ), seo.values.tagline ) }</li> }
+				</ul>
+				<Button href={ new URL( 'options-general.php', window.scvxApp.adminUrl ).href }>
+					{ __( 'WordPress General Settings', 'scanvexa-seo' ) }
+				</Button>
+			</Panel>
 		</SettingsForm>
 	);
 }

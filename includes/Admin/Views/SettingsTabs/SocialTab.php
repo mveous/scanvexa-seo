@@ -35,11 +35,6 @@ final class SocialTab implements View {
 			</div>
 
 			<div class="scvx-field">
-				<label for="facebook_app_id"><?php esc_html_e( 'Facebook App ID', 'scanvexa-seo' ); ?></label>
-				<input type="text" name="settings[facebook_app_id]" id="facebook_app_id" value="<?php echo esc_attr( $social['facebook_app_id'] ); ?>" />
-			</div>
-
-			<div class="scvx-field">
 				<label for="twitter_username"><?php esc_html_e( 'X (Twitter) username', 'scanvexa-seo' ); ?></label>
 				<input type="text" name="settings[twitter_username]" id="twitter_username" value="<?php echo esc_attr( $social['twitter_username'] ); ?>" placeholder="yourhandle" />
 			</div>

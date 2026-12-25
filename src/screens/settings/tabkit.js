@@ -3,7 +3,7 @@
  * (tools, content, schema, sitemap, breadcrumbs, llms, privacy, compatibility,
  * advanced, extras, local, reports, multilingual, abilities, woocommerce).
  *
- * Presentation only: Section (card with icon heading), ToggleRow (label + help
+ * Presentation only: Section (card with heading), ToggleRow (label + help
  * left, switch right), FieldGrid, PillGroup (multi-select chips), Advanced
  * (collapsed options), StatusBanner, KeyValues, CodePanel, SaveFoot.
  * `useModuleSection( path )` is the shared loader/saver for the module REST
@@ -111,21 +111,12 @@ export function TabPage( { children } ) {
 	return <div className="scvx-tkpage">{ children }</div>;
 }
 
-/** Card with an icon in the heading and a one-line help text. */
-export function Section( { icon, title, help, actions, className, children } ) {
+/** Card with a heading and a one-line help text. Add-on tabs may still pass `icon`; cards no longer show one. */
+export function Section( { title, help, actions, className, children } ) {
 	return (
 		<Card
 			className={ cx( 'scvx-tk-card', className ) }
-			title={
-				<span className="scvx-tk-title">
-					{ icon && (
-						<span className="scvx-tk-title__icon">
-							<Icon name={ icon } size={ 18 } />
-						</span>
-					) }
-					{ title }
-				</span>
-			}
+			title={ title }
 			description={ help }
 			actions={ actions }
 		>
@@ -202,12 +193,16 @@ export function PillGroup( { legend, help, items, value, onChange } ) {
 	);
 }
 
-/** Rarely used options, collapsed by default. */
-export function Advanced( { title, defaultOpen = false, children } ) {
+/** Rarely used options, collapsed by default. `description` shows even while closed; `defaultOpen` only decides the first render. */
+export function Advanced( { title, description, defaultOpen = false, children } ) {
+	const [ initiallyOpen ] = useState( defaultOpen );
 	return (
-		<details className="scvx-tk-adv" open={ defaultOpen || undefined }>
+		<details className="scvx-tk-adv" open={ initiallyOpen || undefined }>
 			<summary>
-				<span>{ title || __( 'Advanced options', 'scanvexa-seo' ) }</span>
+				<span className="scvx-tk-adv__titles">
+					<span>{ title || __( 'Advanced options', 'scanvexa-seo' ) }</span>
+					{ description && <span className="scvx-tk-adv__desc">{ description }</span> }
+				</span>
 				<Icon name="chevron" size={ 16 } />
 			</summary>
 			<div className="scvx-tk-adv__body">{ children }</div>

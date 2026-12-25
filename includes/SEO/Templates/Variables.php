@@ -17,6 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class Variables {
 
 	/**
+	 * Separators that rarely belong to a title. tidy() also drops these when they
+	 * are typed straight into a template, as in "%title% - %sitename%".
+	 */
+	private const COMMON_SEPARATORS = array( '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' );
+
+	/**
 	 * @return array<string,string> Variable name => description (for the settings help text).
 	 */
 	public static function documented(): array {
@@ -24,7 +30,7 @@ final class Variables {
 			'title'            => __( 'Title of the post, page, term or archive', 'scanvexa-seo' ),
 			'sitename'         => __( 'Site title', 'scanvexa-seo' ),
 			'tagline'          => __( 'Site tagline', 'scanvexa-seo' ),
-			'sep'              => __( 'Title separator (SEO tab)', 'scanvexa-seo' ),
+			'sep'              => __( 'Title separator (Site basics)', 'scanvexa-seo' ),
 			'excerpt'          => __( 'Excerpt or start of the content', 'scanvexa-seo' ),
 			'date'             => __( 'Publish date', 'scanvexa-seo' ),
 			'modified'         => __( 'Last modified date', 'scanvexa-seo' ),
@@ -47,6 +53,14 @@ final class Variables {
 			return trim( $template );
 		}
 
+		// Any other separator could also be part of a title or site name ("by" in
+		// "Derby"), so a stand-in character marks the ones that came from %sep%.
+		$sep  = (string) ( $vars['sep'] ?? '' );
+		$mark = '' === $sep || in_array( $sep, self::COMMON_SEPARATORS, true ) ? $sep : "\x1F";
+		if ( isset( $vars['sep'] ) ) {
+			$vars['sep'] = $mark;
+		}
+
 		$out = (string) preg_replace_callback(
 			'/%%?([a-z_]+)%%?/i',
 			static function ( array $m ) use ( $vars ) {
@@ -57,7 +71,7 @@ final class Variables {
 			$template
 		);
 
-		return self::tidy( $out, (string) ( $vars['sep'] ?? '' ) );
+		return str_replace( $mark, $sep, self::tidy( $out, $mark ) );
 	}
 
 	/**

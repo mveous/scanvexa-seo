@@ -11,21 +11,9 @@ import './style.css';
 
 const TOTAL = 4;
 
-function siteTypes() {
-	return [
-		[ 'blog', __( 'Blog', 'scanvexa-seo' ) ],
-		[ 'business', __( 'Business', 'scanvexa-seo' ) ],
-		[ 'shop', __( 'Online shop', 'scanvexa-seo' ) ],
-		[ 'portfolio', __( 'Portfolio', 'scanvexa-seo' ) ],
-		[ 'news', __( 'News or magazine', 'scanvexa-seo' ) ],
-		[ 'other', __( 'Something else', 'scanvexa-seo' ) ],
-	];
-}
-
 function Wizard( { init } ) {
 	const [ step, setStep ] = useState( Math.min( init.step, TOTAL ) );
 	const [ form, setForm ] = useState( {
-		siteType: init.siteType,
 		orgName: init.orgName,
 		sitemap: init.sitemap,
 		schema: init.schema,
@@ -45,7 +33,7 @@ function Wizard( { init } ) {
 
 	const data = ( n ) => {
 		if ( n === 2 ) {
-			return { site_type: form.siteType, org_name: form.orgName };
+			return { org_name: form.orgName };
 		}
 		if ( n === 4 ) {
 			return { sitemap: form.sitemap, schema: form.schema };
@@ -188,25 +176,6 @@ function Wizard( { init } ) {
 									) }
 								</p>
 							) }
-							<fieldset className="scvx-wizard__fieldset">
-								<legend>
-									{ __( 'What kind of site is this?', 'scanvexa-seo' ) }
-								</legend>
-								<div className="scvx-wizard__choices">
-									{ siteTypes().map( ( [ value, label ] ) => (
-										<label key={ value } className="scvx-wizard__choice">
-											<input
-												type="radio"
-												name="site_type"
-												value={ value }
-												checked={ form.siteType === value }
-												onChange={ () => set( { siteType: value } ) }
-											/>
-											<span>{ label }</span>
-										</label>
-									) ) }
-								</div>
-							</fieldset>
 							<div className="scvx-wizard__field">
 								<TextField
 									label={ __( 'Site or organisation name', 'scanvexa-seo' ) }

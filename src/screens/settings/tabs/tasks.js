@@ -3,9 +3,10 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
 import { Icon } from '../../../components/icons';
-import { Badge, Disclosure, ErrorBox, Loading } from '../../../components/ui';
+import { Badge, ErrorBox, Loading } from '../../../components/ui';
 import { Link, adminUrl } from '../../../app/router';
-import { Meter } from '../parts';
+import { Meter, SettingsStack } from '../parts';
+import { Advanced } from '../tabkit';
 import { Panel } from '../yoast/panel';
 
 function Action( { task, primary } ) {
@@ -47,7 +48,7 @@ export default function Tasks() {
 	const allDone = tasks.length > 0 && open.length === 0;
 
 	return (
-		<>
+		<SettingsStack>
 			<Panel
 				lead
 				title={ __( 'SEO setup checklist', 'scanvexa-seo' ) }
@@ -91,6 +92,7 @@ export default function Tasks() {
 						),
 						open.length
 					) }
+					description={ __( 'Steps you have not finished yet. Open one to complete it.', 'scanvexa-seo' ) }
 				>
 					<ul className="scvx-gp-tasks">
 						{ open.map( ( task, i ) => (
@@ -134,7 +136,7 @@ export default function Tasks() {
 			) }
 
 			{ closed.length > 0 && (
-				<Disclosure
+				<Advanced
 					title={ sprintf(
 						/* translators: %d: number of completed tasks */ __(
 							'Completed (%d)',
@@ -142,6 +144,7 @@ export default function Tasks() {
 						),
 						closed.length
 					) }
+					description={ __( 'Steps you have already finished.', 'scanvexa-seo' ) }
 				>
 					<ul className="scvx-gp-tasks">
 						{ closed.map( ( task ) => (
@@ -159,8 +162,8 @@ export default function Tasks() {
 							</li>
 						) ) }
 					</ul>
-				</Disclosure>
+				</Advanced>
 			) }
-		</>
+		</SettingsStack>
 	);
 }

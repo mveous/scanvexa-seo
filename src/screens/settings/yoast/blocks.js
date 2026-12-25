@@ -1,5 +1,5 @@
 /**
- * Yoast-style settings page building blocks.
+ * Shared settings controls and template helpers.
  *
  *   <Block title description?>   One settings section: title + help on the left,
  *                                the fields on the right, a hairline between blocks.
@@ -41,8 +41,8 @@ export function useTemplateTools( meta ) {
 		setNoTarget( false );
 		const { el } = target;
 		const token = `%${ name }%`;
-		const start = el.selectionStart ?? el.value.length;
-		const end = el.selectionEnd ?? start;
+		const start = target.untouched ? el.value.length : el.selectionStart ?? el.value.length;
+		const end = target.untouched ? start : el.selectionEnd ?? start;
 		target.onChange( el.value.slice( 0, start ) + token + el.value.slice( end ) );
 		window.requestAnimationFrame( () => {
 			el.focus();

@@ -30,31 +30,13 @@ final class SeoTab implements View {
 
 			<div class="scvx-field">
 				<label for="title_separator"><?php esc_html_e( 'Title separator', 'scanvexa-seo' ); ?></label>
-				<select name="settings[title_separator]" id="title_separator">
-					<?php foreach ( array( '-', '|', '·', '•', '—' ) as $sep ) : ?>
-						<option value="<?php echo esc_attr( $sep ); ?>" <?php selected( $seo['title_separator'], $sep ); ?>><?php echo esc_html( $sep ); ?></option>
-					<?php endforeach; ?>
-				</select>
+				<input type="text" name="settings[title_separator]" id="title_separator" maxlength="10" size="6" value="<?php echo esc_attr( $seo['title_separator'] ); ?>" />
 			</div>
 
 			<div class="scvx-field scvx-field--checkbox">
 				<label>
 					<input type="checkbox" name="settings[noindex_paginated]" value="1" <?php checked( ! empty( $seo['noindex_paginated'] ) ); ?> />
 					<?php esc_html_e( 'Noindex paginated archives (page 2, 3, …)', 'scanvexa-seo' ); ?>
-				</label>
-			</div>
-
-			<div class="scvx-field scvx-field--checkbox">
-				<label>
-					<input type="checkbox" name="settings[noindex_archives]" value="1" <?php checked( ! empty( $seo['noindex_archives'] ) ); ?> />
-					<?php esc_html_e( 'Noindex date and author archives', 'scanvexa-seo' ); ?>
-				</label>
-			</div>
-
-			<div class="scvx-field scvx-field--checkbox">
-				<label>
-					<input type="checkbox" name="settings[strip_category_base]" value="1" <?php checked( ! empty( $seo['strip_category_base'] ) ); ?> />
-					<?php esc_html_e( 'Remove /category/ base from category URLs', 'scanvexa-seo' ); ?>
 				</label>
 			</div>
 

@@ -17,7 +17,7 @@ import {
 	Loading,
 } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
-import { Rows, Section, StatusBanner, TabPage, ToggleRow } from '../tabkit';
+import { Advanced, Rows, Section, TabPage, ToggleRow } from '../tabkit';
 
 /** One service row; what it can receive opens in a full-width row below it. */
 function Destination( { row, index, open, onToggle } ) {
@@ -92,14 +92,13 @@ function Destinations( { rows } ) {
 			return next;
 		} );
 	return (
-		<Section
-			icon="shield"
-			title={ __( 'Where your data can go', 'scanvexa-seo' ) }
-			help={ __(
-				'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.',
-				'scanvexa-seo'
-			) }
-		>
+		<>
+			<p className="scvx-tk-hint">
+				{ __(
+					'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. Your AI provider is contacted only when you use an AI feature, save an API key or open the AI providers page. Google is contacted only if you connect it or run a PageSpeed test. Nothing is sent to Scanvexa.',
+					'scanvexa-seo'
+				) }
+			</p>
 			{ rows.length === 0 ? (
 				<Empty icon="shield" title={ __( 'No outside services', 'scanvexa-seo' ) }>
 					{ __( 'Nothing can leave your server right now.', 'scanvexa-seo' ) }
@@ -150,7 +149,7 @@ function Destinations( { rows } ) {
 					</div>
 				</>
 			) }
-		</Section>
+		</>
 	);
 }
 
@@ -169,12 +168,11 @@ function RequestLog( { entries, total, onCleared } ) {
 	};
 
 	return (
-		<Section
-			icon="list"
-			title={ __( 'Recent outbound requests', 'scanvexa-seo' ) }
-			help={
-				entries.length > 0
-					? sprintf(
+		<>
+			{ entries.length > 0 && (
+				<div className="scvx-tk-actions">
+					<span className="scvx-tk-hint">
+						{ sprintf(
 							/* translators: 1: entries shown, 2: entries kept */
 							_n(
 								'Showing %1$d of %2$d logged request.',
@@ -184,20 +182,16 @@ function RequestLog( { entries, total, onCleared } ) {
 							),
 							entries.length,
 							total
-					  )
-					: undefined
-			}
-			actions={
-				entries.length > 0 && (
+						) }
+					</span>
 					<ConfirmButton
 						label={ __( 'Clear log', 'scanvexa-seo' ) }
 						confirmLabel={ __( 'Yes, clear the log', 'scanvexa-seo' ) }
 						busy={ busy }
 						onConfirm={ clear }
 					/>
-				)
-			}
-		>
+				</div>
+			) }
 			{ entries.length === 0 ? (
 				<Empty icon="check" title={ __( 'Nothing has been sent yet', 'scanvexa-seo' ) }>
 					{ __(
@@ -250,7 +244,7 @@ function RequestLog( { entries, total, onCleared } ) {
 					] }
 				/>
 			) }
-		</Section>
+		</>
 	);
 }
 
@@ -260,36 +254,23 @@ export default function Tab() {
 	const excluded = s.values?.ai_exclude || [];
 	const dataTypes = info.data?.data_types || [];
 
-	const toggleType = ( id, on ) =>
-		s.setValue( 'ai_exclude', on ? [ ...excluded, id ] : excluded.filter( ( x ) => x !== id ) );
+	// Stored as opt-outs; the switches show what is shared.
+	const setShared = ( id, on ) =>
+		s.setValue( 'ai_exclude', on ? excluded.filter( ( x ) => x !== id ) : [ ...excluded, id ] );
 
 	return (
 		<TabPage>
-			<StatusBanner
-				tone="ok"
-				icon="lock"
-				title={ __( 'Nothing is sent to Scanvexa', 'scanvexa-seo' ) }
-				text={ __(
-					'Only the AI provider you configure can receive data, and only when you use an AI feature or save an API key.',
-					'scanvexa-seo'
-				) }
-			/>
-
-			{ info.loading && ! info.data && <Loading /> }
-			{ info.error && <ErrorBox message={ info.error } onRetry={ info.reload } /> }
-			{ info.data && <Destinations rows={ info.data.destinations } /> }
-
 			<SettingsForm state={ s }>
 				<Section
-					icon="eye"
-					title={ __( 'Opt out of sending', 'scanvexa-seo' ) }
+					title={ __( 'Share with AI providers', 'scanvexa-seo' ) }
 					help={ __(
-						'Switch a data type on to stop it being included in requests to AI providers. Nothing is switched on by default, so existing behavior is unchanged. AI results may be less accurate without the data.',
+						'Choose which data a connected provider may receive. Turning an item off can make AI results less accurate.',
 						'scanvexa-seo'
 					) }
 				>
-					{ dataTypes.length === 0 && info.loading && <Loading inline /> }
-					<div className="scvx-tk-rows scvx-tk-rows--grid">
+					{ info.loading && ! info.data && <Loading inline /> }
+					{ info.error && <ErrorBox message={ info.error } onRetry={ info.reload } /> }
+					<Rows>
 						{ dataTypes.map( ( type ) => (
 							<ToggleRow
 								key={ type.id }
@@ -307,11 +288,11 @@ export default function Tab() {
 									</>
 								}
 								help={ type.description }
-								checked={ excluded.includes( type.id ) }
-								onChange={ ( on ) => toggleType( type.id, on ) }
+								checked={ ! excluded.includes( type.id ) }
+								onChange={ ( on ) => setShared( type.id, on ) }
 							/>
 						) ) }
-					</div>
+					</Rows>
 					<p className="scvx-tk-hint">
 						{ __(
 							'Prompts written by add-ons rather than by Scanvexa SEO itself cannot be filtered field by field; they are logged as “unclassified”.',
@@ -320,34 +301,36 @@ export default function Tab() {
 					</p>
 				</Section>
 
-				<Section
-					icon="clock"
-					title={ __( 'Request log', 'scanvexa-seo' ) }
-					help={ __(
-						'A local record of what was sent, so you can check it at any time.',
-						'scanvexa-seo'
-					) }
-				>
-					<Rows>
-						<ToggleRow
-							label={ __( 'Keep a log of outbound requests', 'scanvexa-seo' ) }
-							help={ __(
-								'The log records the time, endpoint, purpose, outcome and the size of each data type sent. It never stores page content, prompts, API keys, URLs, author names or user IDs. The latest 200 entries from the last 30 days are kept.',
-								'scanvexa-seo'
-							) }
-							{ ...s.bindToggle( 'log_enabled' ) }
-						/>
-					</Rows>
-				</Section>
-			</SettingsForm>
+				{ info.data && (
+					<Advanced
+						title={ __( 'Where data can go', 'scanvexa-seo' ) }
+						description={ __( 'The outside services Scanvexa can contact, and what each one receives.', 'scanvexa-seo' ) }
+					>
+						<Destinations rows={ info.data.destinations } />
+					</Advanced>
+				) }
 
-			{ info.data && (
-				<RequestLog
-					entries={ info.data.entries }
-					total={ info.data.total }
-					onCleared={ info.reload }
-				/>
-			) }
+				<Advanced
+					title={ __( 'Request log', 'scanvexa-seo' ) }
+					description={ __( 'A list of recent requests from Scanvexa to outside services.', 'scanvexa-seo' ) }
+				>
+					<ToggleRow
+						label={ __( 'Keep an outbound request log', 'scanvexa-seo' ) }
+						help={ __(
+							'The log records the time, endpoint, purpose, outcome and the size of each data type sent. It never stores page content, prompts, API keys, URLs, author names or user IDs. The latest 200 entries from the last 30 days are kept.',
+							'scanvexa-seo'
+						) }
+						{ ...s.bindToggle( 'log_enabled' ) }
+					/>
+					{ info.data && (
+						<RequestLog
+							entries={ info.data.entries }
+							total={ info.data.total }
+							onCleared={ info.reload }
+						/>
+					) }
+				</Advanced>
+			</SettingsForm>
 		</TabPage>
 	);
 }

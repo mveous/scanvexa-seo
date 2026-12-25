@@ -24,14 +24,23 @@ final class Settings implements Registrable {
 
 	public const OPTION = 'scvx_settings';
 
+	private const EDITOR_TOOLS = array(
+		'seo_analysis', 'readability_analysis', 'cornerstone', 'insights',
+		'link_counter', 'inclusive_language', 'admin_bar',
+	);
+
 	/**
 	 * Fields the classic (&classic=1) forms have no input for. A save that does
 	 * not send one keeps its stored value; without this, a missing field would
 	 * look like an emptied text box or an unticked checkbox.
+	 *
+	 * strip_category_base and facebook_app_id are on no screen at all: nothing
+	 * uses them yet. Show them again once they have an effect.
 	 */
 	private const NOT_ON_CLASSIC_FORMS = array(
-		'seo'         => array( 'site_name', 'alt_site_name', 'site_image', 'restrict_advanced' ),
-		'social'      => array( 'mastodon_url' ),
+		'seo'         => array( 'site_name', 'alt_site_name', 'site_image', 'restrict_advanced', 'noindex_archives', 'strip_category_base' ),
+		'general'     => array( 'site_type' ),
+		'social'      => array( 'mastodon_url', 'facebook_app_id' ),
 		'breadcrumbs' => array( 'prefix', 'archive_prefix', 'search_prefix', 'not_found_label' ),
 		'titles'      => array( 'noindex_author', 'noindex_date', 'disable_format_archives' ),
 		'output'      => array(
@@ -260,7 +269,26 @@ final class Settings implements Registrable {
 			$stored = array();
 		}
 
-		return array_replace_recursive( self::defaults(), $stored );
+		$settings = array_replace_recursive( self::defaults(), $stored );
+
+		// Keep the old fallback until it can be saved in the current image field.
+		if ( '' === $settings['social']['default_og_image'] && '' !== $settings['seo']['site_image'] ) {
+			$settings['social']['default_og_image'] = $settings['seo']['site_image'];
+		}
+		$settings['seo']['site_image'] = '';
+
+		// The old switch covered both archive types. Each current switch can be edited independently.
+		if ( ! empty( $settings['seo']['noindex_archives'] ) ) {
+			$settings['titles']['noindex_author'] = true;
+			$settings['titles']['noindex_date']   = true;
+			$settings['seo']['noindex_archives']  = false;
+		}
+
+		$settings['features'] = array_replace( $settings['features'], array_fill_keys( self::EDITOR_TOOLS, true ) );
+		$settings['features']['no_controls_types'] = array();
+		$settings['content']['focus_keyword_enabled'] = true;
+
+		return $settings;
 	}
 
 	public function get( string $section, string $key, $default = null ) {
@@ -288,8 +316,7 @@ final class Settings implements Registrable {
 		// Classic tabs can host controls from different option sections.
 		$part = isset( $_POST['settings_part'] ) ? sanitize_key( wp_unslash( $_POST['settings_part'] ) ) : '';
 		$parts = array(
-			'editor_analysis' => array( 'features', 'features', array( 'seo_analysis', 'readability_analysis', 'cornerstone' ) ),
-			'focus_keyword'   => array( 'content', 'features', array( 'focus_keyword_enabled' ) ),
+			'feature_output'  => array( 'features', 'features', array( 'open_graph', 'twitter_card', 'slack_sharing', 'schema_endpoint', 'rest_endpoint' ) ),
 			'editor_access'   => array( 'seo', 'extras', array( 'restrict_advanced' ) ),
 			'robots_txt'      => array( 'tools', 'output', array( 'robots_txt_enabled', 'robots_txt' ) ),
 			'uninstall'       => array( 'advanced', 'tools', array( 'remove_data_on_uninstall' ) ),
@@ -537,6 +564,10 @@ final class Settings implements Registrable {
 	 * Whether a Site features toggle is on (defaults apply when never saved).
 	 */
 	public static function feature( string $key ): bool {
+		if ( in_array( $key, self::EDITOR_TOOLS, true ) ) {
+			return true;
+		}
+
 		$stored   = get_option( self::OPTION, array() );
 		$defaults = self::defaults()['features'];
 		$value    = is_array( $stored ) && isset( $stored['features'][ $key ] ) ? $stored['features'][ $key ] : ( $defaults[ $key ] ?? false );
@@ -557,13 +588,13 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_features( array $raw ): array {
-		$clean = array();
-		foreach ( array( 'seo_analysis', 'readability_analysis', 'cornerstone', 'insights', 'link_counter', 'inclusive_language', 'open_graph', 'twitter_card', 'slack_sharing', 'admin_bar', 'rest_endpoint', 'schema_endpoint' ) as $flag ) {
-			$clean[ $flag ] = ! empty( $raw[ $flag ] );
+		$clean = array_fill_keys( self::EDITOR_TOOLS, true );
+		foreach ( array( 'open_graph', 'twitter_card', 'slack_sharing', 'rest_endpoint', 'schema_endpoint' ) as $flag ) {
+			$clean[ $flag ] = array_key_exists( $flag, $raw ) ? ! empty( $raw[ $flag ] ) : self::feature( $flag );
 		}
 
 		$types                     = $this->public_post_types();
-		$clean['no_controls_types'] = array_values( array_intersect( $types, array_map( 'sanitize_key', (array) ( $raw['no_controls_types'] ?? array() ) ) ) );
+		$clean['no_controls_types'] = array();
 
 		$article_choices = array( '', 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle', 'None' );
 		$clean['article_types'] = array();
@@ -682,11 +713,8 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_seo( array $raw ): array {
-		$separators = array( '-', '–', '—', ':', '·', '•', '*', '⋆', '|', '~', '«', '»', '>', '<' );
-		$sep        = $raw['title_separator'] ?? '-';
-
 		return array(
-			'title_separator'     => in_array( $sep, $separators, true ) ? $sep : '-',
+			'title_separator'     => $this->sanitize_separator( $raw['title_separator'] ?? '' ),
 			'site_name'           => isset( $raw['site_name'] ) ? mb_substr( sanitize_text_field( $raw['site_name'] ), 0, 100 ) : '',
 			'alt_site_name'       => isset( $raw['alt_site_name'] ) ? mb_substr( sanitize_text_field( $raw['alt_site_name'] ), 0, 100 ) : '',
 			'site_image'          => isset( $raw['site_image'] ) ? esc_url_raw( $raw['site_image'] ) : '',
@@ -697,9 +725,26 @@ final class Settings implements Registrable {
 		);
 	}
 
+	/**
+	 * Short text between the page title and the site name; blank means "-".
+	 * "<" is only kept on its own: followed by anything else it would be read as
+	 * an HTML tag and cut the page title short.
+	 *
+	 * @param mixed $value
+	 */
+	private function sanitize_separator( $value ): string {
+		$value = is_string( $value ) ? trim( $value ) : '';
+		if ( '<' !== $value ) {
+			$value = str_replace( '<', '', wp_strip_all_tags( $value ) );
+			$value = trim( mb_substr( sanitize_text_field( $value ), 0, 10 ) );
+		}
+
+		return '' !== $value ? $value : '-';
+	}
+
 	private function sanitize_content( array $raw ): array {
 		return array(
-			'focus_keyword_enabled' => ! empty( $raw['focus_keyword_enabled'] ),
+			'focus_keyword_enabled' => true,
 		);
 	}
 

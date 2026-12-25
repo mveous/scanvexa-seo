@@ -259,11 +259,6 @@ final class MetaboxManager implements Registrable {
 		$post_types = get_post_types( array( 'public' => true ), 'names' );
 		unset( $post_types['attachment'] );
 
-		// Site features > "Enable SEO controls" per content type.
-		$stored   = get_option( \Scvx\Admin\Settings::OPTION, array() );
-		$disabled = is_array( $stored ) ? (array) ( $stored['features']['no_controls_types'] ?? array() ) : array();
-		$post_types = array_diff( $post_types, $disabled );
-
 		/**
 		 * Filters which post types get SEO metadata fields.
 		 *

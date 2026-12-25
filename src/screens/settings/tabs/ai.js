@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../../api';
-import { CheckIcon, ChevronIcon, LockIcon } from '../../../components/icons';
+import { ChevronIcon, LockIcon } from '../../../components/icons';
 import { useToast } from '../../../components/toasts';
 import {
 	Button,
@@ -18,8 +18,9 @@ import {
 	Stat,
 	TextField,
 } from '../../../components/ui';
-import { FieldGrid, Hint, Meter, SettingsCard, useUid } from '../parts';
+import { Hint, Meter, useUid } from '../parts';
 import { SettingsForm } from '../useSection';
+import { Panel } from '../yoast/panel';
 
 function KeyInput( { value, onChange, disabled } ) {
 	const id = useUid( 'scvx-st-key' );
@@ -55,6 +56,14 @@ function KeyInput( { value, onChange, disabled } ) {
 	);
 }
 
+/** What a provider is, shown under its name. */
+const about = ( id ) =>
+	( {
+		openai: __( 'Uses GPT models through your own OpenAI account.', 'scanvexa-seo' ),
+		gemini: __( 'Uses Gemini models through your own Google account.', 'scanvexa-seo' ),
+		anthropic: __( 'Uses Claude models through your own Anthropic account.', 'scanvexa-seo' ),
+	} )[ id ] || __( 'Uses your own account with this provider.', 'scanvexa-seo' );
+
 function ModelField( { providerId, value, onChange } ) {
 	// Reopening a provider reads its cached model list from the server.
 	const { data, error } = useFetch( `ai/providers/${ providerId }/models` );
@@ -73,7 +82,10 @@ function ModelField( { providerId, value, onChange } ) {
 			options={ options }
 			onChange={ onChange }
 			disabled={ ! data }
-			help={ error || undefined }
+			help={
+				error ||
+				__( 'The model that writes your suggestions. Not sure? Keep Provider default.', 'scanvexa-seo' )
+			}
 		/>
 	);
 }
@@ -93,9 +105,13 @@ function ProviderAccordion( {
 	onRemove,
 } ) {
 	const panelId = useUid( 'scvx-provider' );
+	let status = __( 'Not connected', 'scanvexa-seo' );
+	if ( provider.has_key ) {
+		status = active ? __( 'Active', 'scanvexa-seo' ) : __( 'Connected', 'scanvexa-seo' );
+	}
 
 	return (
-		<div className={ `scvx-st-provider ${ active ? 'is-active' : '' }` }>
+		<div className="scvx-st-provider">
 			<div className="scvx-st-provider__header">
 				<button
 					type="button"
@@ -116,48 +132,39 @@ function ProviderAccordion( {
 					</span>
 					<span className="scvx-st-provider__titles">
 						<span className="scvx-st-provider__name">{ provider.label }</span>
-						<span className="scvx-st-provider__tags">
-							{ provider.has_key ? (
-								<span className="scvx-st-tag scvx-st-tag--ok">
-									<CheckIcon size={ 12 } />
-									{ __( 'Connected', 'scanvexa-seo' ) }
-								</span>
-							) : (
-								<span className="scvx-st-tag">
-									{ __( 'Not connected', 'scanvexa-seo' ) }
-								</span>
-							) }
-							{ active && (
-								<span className="scvx-st-tag scvx-st-tag--active">
-									{ __( 'Active', 'scanvexa-seo' ) }
-								</span>
-							) }
+						<span
+							className={ `scvx-st-tag ${ provider.has_key ? 'scvx-st-tag--active' : '' }` }
+						>
+							{ status }
 						</span>
+						<span className="scvx-st-provider__desc">{ about( provider.id ) }</span>
 					</span>
 					<ChevronIcon size={ 18 } className="scvx-st-provider__chevron" />
 				</button>
-				{ provider.has_key && ! active && (
-					<Button className="scvx-st-provider__activate" onClick={ onActive } disabled={ saving }>
-						{ __( 'Use as active provider', 'scanvexa-seo' ) }
-					</Button>
-				) }
 			</div>
 
 			<div id={ panelId } className="scvx-st-provider__panel" hidden={ ! open }>
 				{ provider.has_key ? (
-					<div className="scvx-st-key-row">
+					<>
 						<div className="scvx-st-key-mask">
 							<LockIcon size={ 16 } />
 							<code>{ provider.masked }</code>
 						</div>
-						<ConfirmButton
-							label={ __( 'Remove key', 'scanvexa-seo' ) }
-							confirmLabel={ __( 'Yes, remove key', 'scanvexa-seo' ) }
-							onConfirm={ onRemove }
-							busy={ saving }
-							disabled={ saving }
-						/>
-					</div>
+						<div className="scvx-tk-actions">
+							{ ! active && (
+								<Button onClick={ onActive } disabled={ saving }>
+									{ __( 'Use as active provider', 'scanvexa-seo' ) }
+								</Button>
+							) }
+							<ConfirmButton
+								label={ __( 'Remove key', 'scanvexa-seo' ) }
+								confirmLabel={ __( 'Yes, remove key', 'scanvexa-seo' ) }
+								onConfirm={ onRemove }
+								busy={ saving }
+								disabled={ saving }
+							/>
+						</div>
+					</>
 				) : (
 					<KeyInput
 						value={ keyValue }
@@ -294,13 +301,6 @@ export default function AiTab() {
 			dirty={ dirty }
 			saving={ saving }
 		>
-			<p className="scvx-st-section-label">{ __( 'Providers', 'scanvexa-seo' ) }</p>
-			<Hint>
-				{ __(
-					'Add your own API key for one or more providers, then pick which one is active.',
-					'scanvexa-seo'
-				) }
-			</Hint>
 			<div className="scvx-st-providers">
 				{ server.providers.map( ( provider, index ) => (
 					<ProviderAccordion
@@ -325,14 +325,19 @@ export default function AiTab() {
 				) ) }
 			</div>
 
-			<SettingsCard
-				icon="chart"
-				title={ __( 'Usage and limits', 'scanvexa-seo' ) }
-				description={ __(
-					'Requests are counted by this plugin. Costs are a rough estimate, not a bill.',
-					'scanvexa-seo'
-				) }
+			<Panel
+				title={ __( 'Usage limit', 'scanvexa-seo' ) }
+				description={ __( 'Set a maximum number of requests per month.', 'scanvexa-seo' ) }
 			>
+				<TextField
+					type="number"
+					min="0"
+					step="1"
+					label={ __( 'Monthly AI request limit', 'scanvexa-seo' ) }
+					help={ __( '0 means unlimited.', 'scanvexa-seo' ) }
+					value={ limit }
+					onChange={ setLimit }
+				/>
 				<div className="scvx-st-usage">
 					<div className="scvx-st-usage__top">
 						<span>
@@ -389,22 +394,7 @@ export default function AiTab() {
 							.join( ' · ' ) }
 					</Hint>
 				) }
-
-				<FieldGrid>
-					<TextField
-						type="number"
-						min="0"
-						step="1"
-						label={ __( 'Monthly AI request limit', 'scanvexa-seo' ) }
-						help={ __(
-							'0 = unlimited. Since you use your own API key, this is a self-imposed guardrail, not a plugin-enforced quota.',
-							'scanvexa-seo'
-						) }
-						value={ limit }
-						onChange={ setLimit }
-					/>
-				</FieldGrid>
-			</SettingsCard>
+			</Panel>
 		</SettingsForm>
 	);
 }

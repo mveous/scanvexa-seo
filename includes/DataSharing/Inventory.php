@@ -122,7 +122,7 @@ final class Inventory {
 	public static function destinations(): array {
 		$ai_types = array( 'page_title', 'content_excerpt', 'page_body', 'focus_keyword', 'site_identity', 'page_url', 'author_name', 'dates', 'file_name' );
 		/* translators: shown for each AI provider */
-		$ai_trigger = __( 'Only when an admin or editor clicks an AI action (generate title, description, ALT text, keywords or schema), or when an add-on runs an AI task. Saving or checking an API key also contacts the provider. Never during scans.', 'scanvexa-seo' );
+		$ai_trigger = __( 'Only when an admin or editor clicks an AI action (generate title, description, ALT text, keywords or schema), or when an add-on runs an AI task. Saving or checking an API key, or opening the AI providers page, also contacts the provider. Never during scans.', 'scanvexa-seo' );
 		$ai_cred    = __( 'Your own API key, sent to the provider to authenticate. It is stored encrypted and is never written to the log.', 'scanvexa-seo' );
 
 		$destinations = array(

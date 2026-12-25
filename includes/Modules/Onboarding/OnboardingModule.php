@@ -27,16 +27,6 @@ final class OnboardingModule implements Registrable {
 	public const STATE_OPTION = 'scvx_onboarding';
 	public const TOTAL_STEPS  = 4;
 
-	/** Wizard site type => value stored in general.site_type. */
-	public const SITE_TYPES = array(
-		'blog'      => 'blog',
-		'business'  => 'business',
-		'shop'      => 'ecommerce',
-		'portfolio' => 'portfolio',
-		'news'      => 'news',
-		'other'     => 'business',
-	);
-
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_page' ) );
 		add_action( 'admin_notices', array( $this, 'maybe_render_notice' ) );
@@ -261,12 +251,6 @@ final class OnboardingModule implements Registrable {
 			$conflicts = ( new \Scvx\Compatibility\SeoPluginDetector() )->get_active_conflicts();
 		}
 
-		$stored = get_option( self::STATE_OPTION, array() );
-		$type   = is_array( $stored ) && isset( $stored['site_type'], self::SITE_TYPES[ $stored['site_type'] ] ) ? $stored['site_type'] : '';
-		if ( '' === $type ) {
-			$type = (string) ( array_search( $all['general']['site_type'] ?? 'business', self::SITE_TYPES, true ) ?: 'business' );
-		}
-
 		return new \WP_REST_Response(
 			array(
 				'success' => true,
@@ -274,7 +258,6 @@ final class OnboardingModule implements Registrable {
 					'step'         => $state['completed'] ? 1 : $state['step'],
 					'total'        => self::TOTAL_STEPS,
 					'completed'    => $state['completed'],
-					'siteType'     => $type,
 					'orgName'      => (string) ( $all['schema']['organization_name'] ?? '' ),
 					'hidden'       => '0' === (string) get_option( 'blog_public', '1' ),
 					'sitemap'      => ! empty( $all['sitemap']['enabled'] ),
@@ -304,22 +287,15 @@ final class OnboardingModule implements Registrable {
 	// -----------------------------------------------------------------
 
 	private function apply_identity( array $data ): void {
-		$type = isset( $data['site_type'] ) ? sanitize_key( (string) $data['site_type'] ) : '';
-		$type = isset( self::SITE_TYPES[ $type ] ) ? $type : 'business';
 		$name = isset( $data['org_name'] ) ? mb_substr( sanitize_text_field( (string) $data['org_name'] ), 0, 120 ) : '';
 
 		$this->update_settings(
 			array(
-				'general' => array( 'site_type' => self::SITE_TYPES[ $type ] ),
-				'schema'  => array(
+				'schema' => array(
 					'organization_name' => $name,
 				),
 			)
 		);
-
-		$state              = self::get_state();
-		$state['site_type'] = $type;
-		self::save_state( $state );
 	}
 
 	private function apply_essentials( array $data ): void {

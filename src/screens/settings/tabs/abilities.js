@@ -5,10 +5,11 @@
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { Badge, Button, Chip, DataTable, Empty } from '../../../components/ui';
+import { Badge, Button, DataTable, Empty } from '../../../components/ui';
 import { api } from '../../../api';
 import { SettingsForm } from '../useSection';
 import {
+	Advanced,
 	CodePanel,
 	Rows,
 	Section,
@@ -96,6 +97,7 @@ function ConnectSteps( { mcp, enabled, writes } ) {
 				<Rows>
 					<ToggleRow
 						label={ __( 'Allow SEO changes with the new token', 'scanvexa-seo' ) }
+						help={ __( 'Leave off to create a read-only token.', 'scanvexa-seo' ) }
 						checked={ allowWrite }
 						disabled={ busy }
 						onChange={ setAllowWrite }
@@ -105,7 +107,7 @@ function ConnectSteps( { mcp, enabled, writes } ) {
 			{ ( ( enabled && mcp.secure ) || expires ) && (
 				<div className="scvx-tk-actions">
 					{ enabled && mcp.secure && (
-						<Button type="button" disabled={ busy } onClick={ () => changeCredential( false ) }>
+						<Button primary type="button" disabled={ busy } onClick={ () => changeCredential( false ) }>
 							{ active ? __( 'Rotate token', 'scanvexa-seo' ) : __( 'Create token', 'scanvexa-seo' ) }
 						</Button>
 					) }
@@ -141,60 +143,29 @@ function AssistantSections( { s } ) {
 
 	return (
 		<>
-			{ s.payload && (
+			{ s.payload && ! hasApi && (
 				<StatusBanner
-					tone={ ! hasApi ? 'warn' : saved.enabled ? 'ok' : 'off' }
-					icon="bolt"
-					title={
-						! hasApi
-							? __( 'Abilities API not available', 'scanvexa-seo' )
-							: saved.enabled
-							? __( 'AI assistants can read your SEO data', 'scanvexa-seo' )
-							: __( 'Not exposed to AI assistants', 'scanvexa-seo' )
-					}
-					text={
-						! hasApi
-							? __(
-									'This version of WordPress does not include the Abilities API, so nothing is exposed. The settings below take effect after you update WordPress.',
-									'scanvexa-seo'
-							  )
-							: __(
-									'Every ability checks the signed-in user’s permissions first.',
-									'scanvexa-seo'
-							  )
-					}
-				>
-					<Chip tone={ hasApi ? 'ok' : 'warn' } icon={ hasApi ? 'check' : 'alert' }>
-						{ hasApi
-							? __( 'API available', 'scanvexa-seo' )
-							: __( 'API missing', 'scanvexa-seo' ) }
-					</Chip>
-					<Chip tone={ saved.enabled ? 'ok' : 'off' }>
-						{ saved.enabled
-							? __( 'Read access on', 'scanvexa-seo' )
-							: __( 'Read access off', 'scanvexa-seo' ) }
-					</Chip>
-					<Chip tone={ saved.allow_writes ? 'warn' : 'off' }>
-						{ saved.allow_writes
-							? __( 'Writes allowed', 'scanvexa-seo' )
-							: __( 'Read-only', 'scanvexa-seo' ) }
-					</Chip>
-				</StatusBanner>
+					tone="warn"
+					title={ __( 'Abilities API not available', 'scanvexa-seo' ) }
+					text={ __(
+						'This version of WordPress does not include the Abilities API, so nothing is exposed. The settings below take effect after you update WordPress.',
+						'scanvexa-seo'
+					) }
+				/>
 			) }
 
 			<Section
-				icon="bolt"
-				title={ __( 'Abilities for AI assistants', 'scanvexa-seo' ) }
+				title={ __( 'MCP connection', 'scanvexa-seo' ) }
 				help={ __(
-					'WordPress can publish a list of things an AI assistant (for example one connected over MCP) is allowed to do on your site. Turning this on lists the Scanvexa SEO abilities below. An assistant can only use them when it is signed in as a WordPress user, and every ability checks that user’s permissions first.',
+					'Save these settings before creating a token. Tokens start read-only.',
 					'scanvexa-seo'
 				) }
 			>
 				<Rows>
 					<ToggleRow
-						label={ __( 'Expose SEO abilities to AI assistants', 'scanvexa-seo' ) }
+						label={ __( 'Expose SEO abilities to assistants', 'scanvexa-seo' ) }
 						help={ __(
-							'Read-only: health score, issues, post SEO fields and post text.',
+							'Health score, issues, post SEO fields and post text. Each ability checks the signed-in user’s permissions.',
 							'scanvexa-seo'
 						) }
 						checked={ !! v.enabled }
@@ -206,12 +177,19 @@ function AssistantSections( { s } ) {
 						} }
 					/>
 					<ToggleRow
-						label={ __(
-							'Also allow AI assistants to make SEO changes',
+						label={ __( 'Enable Scanvexa MCP', 'scanvexa-seo' ) }
+						help={ __(
+							'Opens the endpoint for clients with a Scanvexa MCP token. Needs the option above.',
 							'scanvexa-seo'
 						) }
+						checked={ !! v.mcp_enabled }
+						disabled={ ! v.enabled }
+						onChange={ ( on ) => s.setValue( 'mcp_enabled', on ) }
+					/>
+					<ToggleRow
+						label={ __( 'Allow SEO changes', 'scanvexa-seo' ) }
 						help={ __(
-							'Lets a signed-in user update the SEO title, description, focus keyword, noindex and canonical URL and dismiss issues through an assistant. Off by default. Needs the option above.',
+							'Lets an assistant update SEO titles, descriptions, focus keywords, noindex and canonical URLs, and dismiss issues. Over MCP, a write-enabled token is also required.',
 							'scanvexa-seo'
 						) }
 						checked={ !! v.allow_writes }
@@ -221,46 +199,41 @@ function AssistantSections( { s } ) {
 				</Rows>
 			</Section>
 
-			{ s.payload && (
+			{ s.payload?.mcp && (
 				<Section
-					icon="bolt"
-					title={ __( 'Connect Claude Code (MCP)', 'scanvexa-seo' ) }
+					title={ __( 'Connection token', 'scanvexa-seo' ) }
 					help={ __(
-						'Save the MCP setting, then create a token scoped to this connection. Creating a new token revokes the previous one. If you connected with a WordPress application password, update your client to use this token.',
+						'Connect Claude Code or another MCP client. Creating a new token revokes the previous one.',
 						'scanvexa-seo'
 					) }
 				>
-					<Rows>
-						<ToggleRow
-							label={ __( 'Turn on the MCP connection', 'scanvexa-seo' ) }
-							help={ __(
-								'Enables the endpoint for clients with a Scanvexa MCP token. Save this setting before creating a token.',
+					{ ! saved.mcp_enabled && (
+						<p className="scvx-tk-hint">
+							{ __(
+								'Turn on Scanvexa MCP and save before creating a token.',
 								'scanvexa-seo'
 							) }
-							checked={ !! v.mcp_enabled }
-							disabled={ ! v.enabled }
-							onChange={ ( on ) => s.setValue( 'mcp_enabled', on ) }
-						/>
-					</Rows>
-					{ s.payload.mcp && (
-						<ConnectSteps
-							mcp={ s.payload.mcp }
-							enabled={ !! saved.mcp_enabled }
-							writes={ !! saved.allow_writes }
-						/>
+						</p>
 					) }
+					<ConnectSteps
+						mcp={ s.payload.mcp }
+						enabled={ !! saved.mcp_enabled }
+						writes={ !! saved.allow_writes }
+					/>
 				</Section>
 			) }
 
 			{ s.payload && (
-				<Section
-					icon="list"
-					title={ __( 'What is exposed, and to whom', 'scanvexa-seo' ) }
-					help={ __(
-						'API keys, passwords, tokens and Google connection details are never included. Nothing is sent anywhere until an authorised assistant asks for it, and then the data goes to whichever AI service that assistant uses.',
-						'scanvexa-seo'
-					) }
+				<Advanced
+					title={ __( 'Available SEO tools', 'scanvexa-seo' ) }
+					description={ __( 'What an assistant can read or change, and who may use each tool.', 'scanvexa-seo' ) }
 				>
+					<p className="scvx-tk-hint">
+						{ __(
+							'API keys, passwords, tokens and Google connection details are never included. Nothing is sent anywhere until an authorised assistant asks for it, and then the data goes to whichever AI service that assistant uses.',
+							'scanvexa-seo'
+						) }
+					</p>
 					<DataTable
 						rows={ rows.map( ( row ) => ( { ...row, id: row.name } ) ) }
 						columns={ [
@@ -300,7 +273,7 @@ function AssistantSections( { s } ) {
 							</Empty>
 						}
 					/>
-				</Section>
+				</Advanced>
 			) }
 		</>
 	);

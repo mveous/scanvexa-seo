@@ -49,14 +49,13 @@ final class TasksModule extends AbstractController implements Registrable {
 			$verify = $verify || '' !== trim( (string) $get( 'output', $key ) );
 		}
 
-		$ai       = Plugin::instance()->get( 'ai.providers' );
 		$auditor  = Plugin::instance()->get( 'seo.auditor' );
 		$summary  = $auditor ? $auditor->get_latest_summary() : null;
 		$missing  = $this->count_missing_descriptions();
 		$tasks    = array(
 			array(
 				'id'      => 'representation',
-				'title'   => __( 'Tell search engines who is behind this site', 'scanvexa-seo' ),
+				'title'   => __( 'Set site identity', 'scanvexa-seo' ),
 				'why'     => __( 'Set whether the site represents an organization or a person, with a name. This feeds your structured data.', 'scanvexa-seo' ),
 				'done'    => '' !== trim( (string) $get( 'schema', 'organization_name' ) ) || (int) $get( 'schema', 'person_user' ) > 0,
 				'tab'     => 'site-representation',
@@ -72,7 +71,7 @@ final class TasksModule extends AbstractController implements Registrable {
 			),
 			array(
 				'id'      => 'home_description',
-				'title'   => __( 'Write a homepage meta description', 'scanvexa-seo' ),
+				'title'   => __( 'Write a homepage description', 'scanvexa-seo' ),
 				'why'     => __( 'It is often the text under your link in search results.', 'scanvexa-seo' ),
 				'done'    => '' !== trim( (string) $get( 'titles', 'home_description' ) ),
 				'tab'     => 'homepage',
@@ -96,19 +95,11 @@ final class TasksModule extends AbstractController implements Registrable {
 			),
 			array(
 				'id'      => 'verify',
-				'title'   => __( 'Verify the site with a search engine', 'scanvexa-seo' ),
+				'title'   => __( 'Verify site ownership', 'scanvexa-seo' ),
 				'why'     => __( 'Lets you use Google Search Console or Bing Webmaster Tools.', 'scanvexa-seo' ),
 				'done'    => $verify,
 				'tab'     => 'site-connections',
 				'minutes' => 5,
-			),
-			array(
-				'id'      => 'ai',
-				'title'   => __( 'Connect an AI provider', 'scanvexa-seo' ),
-				'why'     => __( 'Add your own API key to generate titles and descriptions and to let Claude Code fix issues.', 'scanvexa-seo' ),
-				'done'    => $ai && method_exists( $ai, 'is_configured' ) ? (bool) $ai->is_configured() : false,
-				'tab'     => 'ai',
-				'minutes' => 3,
 			),
 			array(
 				'id'      => 'scan',

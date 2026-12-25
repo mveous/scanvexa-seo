@@ -1,123 +1,23 @@
-/** Crawl optimization: crawler rules, metadata cleanup, feeds, and external links. */
-import { __, sprintf } from '@wordpress/i18n';
+/** Crawling & feeds: robots.txt, page markup and external links, one view each ( `arg` ). */
+import { __ } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
-import { Badge, ErrorBox, Notice, TextArea } from '../../../components/ui';
-import { SettingsForm, useMulti } from '../useSection';
+import { Button, ErrorBox, Notice, TextArea } from '../../../components/ui';
+import { SettingsForm, useSection } from '../useSection';
+import { Hint } from '../parts';
 import { Switch } from '../yoast/blocks';
-import { Panel } from '../yoast/panel';
+import { Panel, Switches } from '../yoast/panel';
 
-/** "3 of 8 on" badge, counted from the saved/edited values. */
-function Count( { values, keys } ) {
-	const on = keys.filter( ( k ) => !! values[ k ] ).length;
-	return (
-		<Badge tone={ on ? 'ok' : 'off' }>
-			{ sprintf(
-				/* translators: 1: switches turned on, 2: switches in the group */ __(
-					'%1$d of %2$d on',
-					'scanvexa-seo'
-				),
-				on,
-				keys.length
-			) }
-		</Badge>
-	);
-}
-
-function Tiles( { s, items } ) {
-	return (
-		<div className="scvx-gp-switchgrid">
-			{ items.map( ( [ key, label, help ] ) => (
-				<Switch key={ key } label={ label } help={ help } { ...s.bindToggle( key ) } />
-			) ) }
-		</div>
-	);
-}
-
-export default function CrawlOptimization() {
-	const form = useMulti( [ 'output', 'tools' ] );
-	const [ s, tools ] = form.states;
+function Robots() {
+	const s = useSection( 'tools' );
 	const status = useFetch( 'tools/status' );
-	const v = s.values || {};
-	const meta = [
-		[
-			'clean_shortlink',
-			__( 'Remove shortlinks', 'scanvexa-seo' ),
-			__( 'The ?p=123 link in the head and HTTP headers.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_rest_link',
-			__( 'Remove REST API links', 'scanvexa-seo' ),
-			__( 'The API stays available; only the links are removed.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_wlw_rsd',
-			__( 'Remove RSD / WLW links', 'scanvexa-seo' ),
-			__( 'Used by old desktop blogging tools.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_oembed',
-			__( 'Remove oEmbed links', 'scanvexa-seo' ),
-			__( 'Discovery links other sites use to embed your posts.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_generator',
-			__( 'Remove generator tag', 'scanvexa-seo' ),
-			__( 'Hides the WordPress version from the page source.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_feed_links',
-			__( 'Remove feed links from the head', 'scanvexa-seo' ),
-			__( 'Feeds keep working; browsers just are not told about them.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_pingback',
-			__( 'Remove pingback HTTP header', 'scanvexa-seo' ),
-			__( 'The X-Pingback header on every page.', 'scanvexa-seo' ),
-		],
-		[
-			'clean_powered_by',
-			__( 'Remove powered by HTTP header', 'scanvexa-seo' ),
-			__( 'The X-Powered-By header, when your server sends it.', 'scanvexa-seo' ),
-		],
-	];
-	const feeds = [
-		[
-			'disable_feed_global',
-			__( 'Global post feed', 'scanvexa-seo' ),
-			__( 'The main feed of your latest posts.', 'scanvexa-seo' ),
-		],
-		[
-			'disable_comment_feeds',
-			__( 'Global comment feed', 'scanvexa-seo' ),
-			__( 'Also covers the comment feed of each post.', 'scanvexa-seo' ),
-		],
-		[ 'disable_feed_author', __( 'Post authors feeds', 'scanvexa-seo' ) ],
-		[ 'disable_feed_post_types', __( 'Post type feeds', 'scanvexa-seo' ) ],
-		[ 'disable_feed_categories', __( 'Category feeds', 'scanvexa-seo' ) ],
-		[ 'disable_feed_tags', __( 'Tag feeds', 'scanvexa-seo' ) ],
-		[ 'disable_feed_custom_tax', __( 'Custom taxonomy feeds', 'scanvexa-seo' ) ],
-		[ 'disable_feed_search', __( 'Search results feeds', 'scanvexa-seo' ) ],
-	];
-
+	const url = status.data?.robots_url;
 	return (
-		<SettingsForm state={ form }>
+		<SettingsForm state={ s }>
 			<Panel
-				lead
-				title={ __( 'Remove unwanted metadata', 'scanvexa-seo' ) }
+				title={ __( 'robots.txt', 'scanvexa-seo' ) }
 				description={ __(
-					'WordPress adds links and tags to every page that most sites never use. Removing them reduces what crawlers have to read; visitors see no difference.',
-					'scanvexa-seo'
-				) }
-				actions={ <Count values={ v } keys={ meta.map( ( m ) => m[ 0 ] ) } /> }
-			>
-				<Tiles s={ s } items={ meta } />
-			</Panel>
-
-			<Panel
-				title={ __( 'robots.txt editor', 'scanvexa-seo' ) }
-				description={ __(
-					'Tell crawlers what they may visit. Leave this off to keep the WordPress default.',
+					'Manage crawler access. Review rules before changing a live site.',
 					'scanvexa-seo'
 				) }
 			>
@@ -130,80 +30,140 @@ export default function CrawlOptimization() {
 						) }
 					</Notice>
 				) }
-				<div className="scvx-gp-switches">
-					<Switch
-						label={ __(
-							'Use the rules below instead of the WordPress default',
+				<Switch
+					label={ __( 'Use custom rules', 'scanvexa-seo' ) }
+					help={ __( 'When off, WordPress serves its default rules.', 'scanvexa-seo' ) }
+					{ ...s.bindToggle( 'robots_txt_enabled' ) }
+				/>
+				<div className="scvx-tk-mono">
+					<TextArea
+						rows={ 7 }
+						label={ __( 'Custom robots.txt rules', 'scanvexa-seo' ) }
+						placeholder={
+							'User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php'
+						}
+						help={ __(
+							'Your XML sitemap link is added automatically when the sitemap is enabled.',
 							'scanvexa-seo'
 						) }
-						{ ...tools.bindToggle( 'robots_txt_enabled' ) }
+						spellCheck={ false }
+						disabled={ ! s.values?.robots_txt_enabled }
+						{ ...s.bind( 'robots_txt' ) }
 					/>
 				</div>
-				{ tools.values?.robots_txt_enabled && (
-					<div className="scvx-tk-mono">
-						<TextArea
-							rows={ 9 }
-							label={ __( 'robots.txt rules', 'scanvexa-seo' ) }
-							placeholder={
-								'User-agent: *\nDisallow: /wp-admin/\nAllow: /wp-admin/admin-ajax.php'
-							}
-							help={ __(
-								'Your XML sitemap link is added automatically when the sitemap is enabled.',
-								'scanvexa-seo'
-							) }
-							spellCheck={ false }
-							{ ...tools.bind( 'robots_txt' ) }
-						/>
+				{ url && (
+					<div className="scvx-tk-actions">
+						<Button href={ url } target="_blank" rel="noopener noreferrer">
+							{ __( 'Open robots.txt', 'scanvexa-seo' ) }
+							<span className="screen-reader-text">
+								{ __( '(opens in a new tab)', 'scanvexa-seo' ) }
+							</span>
+						</Button>
+						{ s.dirty && (
+							<Hint>
+								{ __( 'Save your changes before opening it.', 'scanvexa-seo' ) }
+							</Hint>
+						) }
 					</div>
 				) }
 			</Panel>
+		</SettingsForm>
+	);
+}
 
+const MARKUP = [
+	[
+		'clean_generator',
+		__( 'WordPress generator version', 'scanvexa-seo' ),
+		__( 'Hides the WordPress version from the page source.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_wlw_rsd',
+		__( 'RSD and WLW links', 'scanvexa-seo' ),
+		__( 'Used by old desktop blogging tools.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_shortlink',
+		__( 'Shortlink tags', 'scanvexa-seo' ),
+		__( 'The ?p=123 link in the head and HTTP headers.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_feed_links',
+		__( 'Feed discovery links', 'scanvexa-seo' ),
+		__( 'Feeds keep working; browsers just are not told about them.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_rest_link',
+		__( 'REST API links', 'scanvexa-seo' ),
+		__( 'The API stays available; only the links are removed.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_oembed',
+		__( 'oEmbed links', 'scanvexa-seo' ),
+		__( 'Discovery links other sites use to embed your posts.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_pingback',
+		__( 'Pingback links', 'scanvexa-seo' ),
+		__( 'The X-Pingback header on every page.', 'scanvexa-seo' ),
+	],
+	[
+		'clean_powered_by',
+		__( 'Powered-by headers', 'scanvexa-seo' ),
+		__( 'The X-Powered-By header, when your server sends it.', 'scanvexa-seo' ),
+	],
+];
+
+function Markup() {
+	const s = useSection( 'output' );
+	return (
+		<SettingsForm state={ s }>
 			<Panel
-				title={ __( 'Disable unwanted content formats', 'scanvexa-seo' ) }
+				title={ __( 'Remove unwanted metadata', 'scanvexa-seo' ) }
 				description={ __(
-					'Feeds give crawlers more URLs to spend time on. Switched-off feeds redirect to the home page.',
+					'Turn a switch on to remove that item from your pages. Visitors see no difference.',
 					'scanvexa-seo'
 				) }
-				actions={
-					! v.disable_feeds && (
-						<Count values={ v } keys={ feeds.map( ( m ) => m[ 0 ] ) } />
-					)
-				}
 			>
-				<div className="scvx-gp-switches">
-					<Switch
-						label={ __( 'Remove all feeds', 'scanvexa-seo' ) }
-						help={ __(
-							'Turns off every RSS and Atom feed. Only do this if nobody subscribes to your feeds.',
-							'scanvexa-seo'
-						) }
-						{ ...s.bindToggle( 'disable_feeds' ) }
-					/>
-				</div>
-				{ ! v.disable_feeds && <Tiles s={ s } items={ feeds } /> }
-			</Panel>
-
-			<Panel
-				title={ __( 'External links', 'scanvexa-seo' ) }
-				description={ __(
-					'How links to other sites behave in post content.',
-					'scanvexa-seo'
-				) }
-			>
-				<Tiles
-					s={ s }
-					items={ [
-						[
-							'external_nofollow',
-							__( 'Add rel="nofollow" to external links', 'scanvexa-seo' ),
-						],
-						[
-							'external_new_tab',
-							__( 'Open external links in a new tab', 'scanvexa-seo' ),
-						],
-					] }
-				/>
+				<Switches>
+					{ MARKUP.map( ( [ key, label, help ] ) => (
+						<Switch key={ key } label={ label } help={ help } { ...s.bindToggle( key ) } />
+					) ) }
+				</Switches>
 			</Panel>
 		</SettingsForm>
 	);
+}
+
+function ExternalLinks() {
+	const s = useSection( 'output' );
+	return (
+		<SettingsForm state={ s }>
+			<Panel
+				title={ __( 'External links', 'scanvexa-seo' ) }
+				description={ __(
+					'These rules apply to links in your post content.',
+					'scanvexa-seo'
+				) }
+			>
+				<Switches>
+					<Switch
+						label={ __( 'Add nofollow to external links', 'scanvexa-seo' ) }
+						help={ __( 'Asks search engines not to count your links to other sites.', 'scanvexa-seo' ) }
+						{ ...s.bindToggle( 'external_nofollow' ) }
+					/>
+					<Switch
+						label={ __( 'Open external links in a new tab', 'scanvexa-seo' ) }
+						help={ __( 'Keeps your page open when visitors follow a link to another site.', 'scanvexa-seo' ) }
+						{ ...s.bindToggle( 'external_new_tab' ) }
+					/>
+				</Switches>
+			</Panel>
+		</SettingsForm>
+	);
+}
+
+export default function Crawling( { arg } ) {
+	const View = { markup: Markup, external: ExternalLinks }[ arg ] || Robots;
+	return <View />;
 }

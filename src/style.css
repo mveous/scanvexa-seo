@@ -3,6 +3,32 @@
 .scvx-app .scvx-topbar__tag {
 	display: none;
 }
+.scvx-app[data-screen="settings"] .scvx-topbar {
+	margin-block-start: 0;
+	padding-block: 15px;
+	background: var(--scvx-card);
+	border: 0;
+	border-block-end: 1px solid var(--scvx-border);
+	border-radius: 0;
+	box-shadow: none;
+	backdrop-filter: none;
+}
+.scvx-app[data-screen="settings"] .scvx-topbar__title,
+.scvx-app[data-screen="settings"] .scvx-topbar__title strong {
+	color: var(--scvx-ink);
+	font-size: 17px;
+	font-weight: 720;
+}
+@media (max-width: 782px) {
+	.scvx-app[data-screen="settings"] .scvx-topbar {
+		margin-right: 10px; /* Overrides the margin-right of .scvx-topbar in admin.css. */
+	}
+}
+@media (max-width: 680px) {
+	.scvx-app[data-screen="settings"] .scvx-topbar {
+		padding-block: 11px;
+	}
+}
 .scvx-loading {
 	display: flex;
 	align-items: center;

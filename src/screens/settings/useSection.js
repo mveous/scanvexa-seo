@@ -29,7 +29,7 @@
  *
  * <SettingsForm state onSubmit? onReset? dirty? saving? saveLabel?> renders the loading
  * and error states, a <form> with a vertical stack for your cards and ONE sticky
- * SaveBar (Save disabled until dirty, Discard when dirty). Without onSubmit it
+ * SaveBar (Save and Discard become available when edited). Without onSubmit it
  * calls state.save(). See ./parts.js for the card/row building blocks.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
@@ -42,8 +42,71 @@ import { SaveBar } from './parts';
 
 const same = ( a, b ) => JSON.stringify( a ) === JSON.stringify( b );
 
+// Settings pages reuse option sections. Store edits by page and apply only changed fields.
+const drafts = new Map();
+const DRAFTS_EVENT = 'scvx:drafts';
+
+function setDraft( key, draft ) {
+	const had = drafts.has( key );
+	if ( draft ) {
+		drafts.set( key, draft );
+	} else {
+		drafts.delete( key );
+	}
+	if ( had !== !! draft ) {
+		window.dispatchEvent( new Event( DRAFTS_EVENT ) );
+	}
+}
+
+/** Tab keys that hold unsaved edits, for the markers in the settings navigation. */
+export function useDraftTabs() {
+	const read = () => [ ...new Set( [ ...drafts.keys() ].map( ( key ) => key.slice( 0, key.lastIndexOf( '/' ) ) ) ) ];
+	const [ tabs, setTabs ] = useState( read );
+	useEffect( () => {
+		const update = () => setTabs( read() );
+		window.addEventListener( DRAFTS_EVENT, update );
+		return () => window.removeEventListener( DRAFTS_EVENT, update );
+	}, [] );
+	return tabs;
+}
+
+function restoreDraft( saved, draft ) {
+	if ( ! draft ) {
+		return saved;
+	}
+	const merged = { ...saved };
+	for ( const [ key, value ] of Object.entries( draft.values ) ) {
+		const previous = draft.saved[ key ];
+		if ( same( previous, value ) ) {
+			continue;
+		}
+		if ( value && typeof value === 'object' && ! Array.isArray( value ) ) {
+			const next = { ...saved[ key ] };
+			for ( const item of new Set( [ ...Object.keys( previous || {} ), ...Object.keys( value ) ] ) ) {
+				if ( ! Object.hasOwn( value, item ) ) {
+					delete next[ item ];
+				} else if ( ! same( value[ item ], previous?.[ item ] ) ) {
+					next[ item ] = value[ item ];
+				}
+			}
+			merged[ key ] = next;
+		} else if ( key.startsWith( 'noindex_' ) && Array.isArray( value ) ) {
+			const before = previous || [];
+			merged[ key ] = [ ...new Set( [
+				...( saved[ key ] || [] ).filter( ( item ) => ! before.includes( item ) || value.includes( item ) ),
+				...value.filter( ( item ) => ! before.includes( item ) ),
+			] ) ];
+		} else {
+			merged[ key ] = value;
+		}
+	}
+	return merged;
+}
+
 export function useSection( section, seed ) {
 	const toast = useToast();
+	const route = useRef( new URLSearchParams( window.location.search ).get( 'tab' ) || '' ).current;
+	const draftKey = route + '/' + section;
 	const [ saved, setSaved ] = useState( null );
 	const [ values, setValuesState ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
@@ -67,7 +130,7 @@ export function useSection( section, seed ) {
 		}
 		if ( seed ) {
 			setSaved( seed );
-			setValuesState( seed );
+			setValuesState( restoreDraft( seed, drafts.get( draftKey ) ) );
 			setLoading( false );
 			return undefined;
 		}
@@ -77,7 +140,7 @@ export function useSection( section, seed ) {
 			.then( ( data ) => {
 				if ( current ) {
 					setSaved( data );
-					setValuesState( data );
+					setValuesState( restoreDraft( data, drafts.get( draftKey ) ) );
 					setLoading( false );
 				}
 			} )
@@ -90,9 +153,17 @@ export function useSection( section, seed ) {
 		return () => {
 			current = false;
 		};
-	}, [ section, tick, seed ] ); // eslint-disable-line react-hooks/exhaustive-deps
+	}, [ section, tick, seed, draftKey ] );
 
 	const dirty = useMemo( () => values !== null && ! same( values, saved ), [ values, saved ] );
+
+	useEffect( () => {
+		if ( dirty && saved ) {
+			setDraft( draftKey, { values, saved } );
+		} else if ( saved && values ) {
+			setDraft( draftKey, null );
+		}
+	}, [ dirty, draftKey, values, saved ] );
 
 	// Warn before leaving with unsaved edits.
 	useEffect( () => {
@@ -119,7 +190,13 @@ export function useSection( section, seed ) {
 	const save = useCallback( async () => {
 		setSaving( true );
 		try {
-			const data = await api.post( `settings/${ section }`, { values } );
+			const posted = { ...values };
+			// Site basics displays the WordPress tagline, which is edited on a separate screen.
+			if ( section === 'seo' && posted.tagline === saved?.tagline ) {
+				delete posted.tagline;
+			}
+			const data = await api.post( `settings/${ section }`, { values: posted } );
+			setDraft( draftKey, null );
 			if ( alive.current ) {
 				setSaved( data );
 				setValuesState( data );
@@ -135,9 +212,12 @@ export function useSection( section, seed ) {
 				setSaving( false );
 			}
 		}
-	}, [ section, values, toast ] );
+	}, [ section, values, saved, toast, draftKey ] );
 
-	const reset = useCallback( () => setValuesState( saved ), [ saved ] );
+	const reset = useCallback( () => {
+		setDraft( draftKey, null );
+		setValuesState( saved );
+	}, [ draftKey, saved ] );
 	const reload = useCallback( () => setTick( ( n ) => n + 1 ), [] );
 
 	const bind = useCallback(
@@ -166,8 +246,8 @@ export function useSection( section, seed ) {
 }
 
 /**
- * Several settings sections behind one form and one Save button (Yoast-style
- * pages that edit more than one stored section). `names` must not change
+ * Several settings sections behind one form and one Save button.
+ * `names` must not change
  * between renders. Returns the per-section states in `states` (same order) and
  * a combined state that SettingsForm understands.
  */

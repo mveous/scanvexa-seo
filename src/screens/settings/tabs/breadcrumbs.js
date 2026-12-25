@@ -8,6 +8,7 @@ import { useFetch } from '../../../api';
 import { Button, ErrorBox, Loading, SelectField, TextField } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
 import { Hint } from '../parts';
+import { Advanced } from '../tabkit';
 import { Grid, Panel } from '../yoast/panel';
 
 const SHORTCODE = '[scvx_breadcrumbs]';
@@ -21,33 +22,22 @@ function limit( trail, depth ) {
 	return [ trail[ 0 ], ...trail.slice( -( Math.max( 2, max ) - 1 ) ) ];
 }
 
-function Trail( { label, prefix, sep, items } ) {
+function Trail( { prefix, sep, items } ) {
 	return (
-		<div className="scvx-gp-crumbs__row">
-			<span className="scvx-gp-crumbs__label">{ label }</span>
-			<span className="scvx-gp-crumbs__trail">
-				{ prefix && <span className="scvx-gp-crumbs__prefix">{ prefix } </span> }
-				{ items.map( ( item, i ) => (
-					<span key={ i }>
-						{ i > 0 && (
-							<span className="scvx-gp-crumbs__sep" aria-hidden="true">
-								{ ' ' }
-								{ sep }{ ' ' }
-							</span>
-						) }
-						<span
-							className={
-								i < items.length - 1
-									? 'scvx-gp-crumbs__link'
-									: 'scvx-gp-crumbs__current'
-							}
-						>
-							{ item }
+		<p className="scvx-gp-crumbs__trail">
+			{ prefix && <span className="scvx-gp-crumbs__prefix">{ prefix } </span> }
+			{ items.map( ( item, i ) => (
+				<span key={ i }>
+					{ i > 0 && (
+						<span className="scvx-gp-crumbs__sep" aria-hidden="true">
+							{ ' ' }
+							{ sep }{ ' ' }
 						</span>
-					</span>
-				) ) }
-			</span>
-		</div>
+					) }
+					{ item }
+				</span>
+			) ) }
+		</p>
 	);
 }
 
@@ -119,24 +109,40 @@ export default function Tab() {
 	return (
 		<SettingsForm state={ s }>
 			<Panel
-				lead
-				title={ __( 'Breadcrumbs', 'scanvexa-seo' ) }
+				title={ __( 'Breadcrumb text', 'scanvexa-seo' ) }
 				description={ __(
-					'A trail of links above your content that shows where a page sits on your site. Add the shortcode to your theme or to a Shortcode block where the trail should appear. The same trail is used for the BreadcrumbList schema.',
+					'Breadcrumbs are a trail of links, such as Home › News › Article, that shows visitors where they are.',
 					'scanvexa-seo'
 				) }
 			>
-				<Copy />
+				<Grid>
+					<TextField
+						label={ __( 'Separator', 'scanvexa-seo' ) }
+						help={ __( 'The character shown between links.', 'scanvexa-seo' ) }
+						maxLength={ 10 }
+						{ ...s.bind( 'separator' ) }
+					/>
+					<TextField
+						label={ __( 'Home label', 'scanvexa-seo' ) }
+						help={ __( 'The first link in the trail. Leave blank for Home.', 'scanvexa-seo' ) }
+						placeholder={ __( 'Home', 'scanvexa-seo' ) }
+						maxLength={ 60 }
+						{ ...s.bind( 'home_label' ) }
+					/>
+				</Grid>
+				<TextField
+					label={ __( 'Trail prefix', 'scanvexa-seo' ) }
+					help={ __( 'Text shown before the first link. Leave blank for none.', 'scanvexa-seo' ) }
+					placeholder={ __( 'You are here:', 'scanvexa-seo' ) }
+					maxLength={ 60 }
+					{ ...s.bind( 'prefix' ) }
+				/>
 				<div
 					className="scvx-gp-crumbs"
 					role="group"
 					aria-label={ __( 'Breadcrumb preview', 'scanvexa-seo' ) }
 				>
-					<span className="scvx-gp-serp__kicker" aria-hidden="true">
-						{ __( 'Preview', 'scanvexa-seo' ) }
-					</span>
 					<Trail
-						label={ __( 'On a post', 'scanvexa-seo' ) }
 						prefix={ prefix }
 						sep={ sep }
 						items={ limit(
@@ -144,71 +150,41 @@ export default function Tab() {
 							v.max_depth
 						) }
 					/>
-					<Trail
-						label={ __( 'On a category archive', 'scanvexa-seo' ) }
-						prefix={ prefix }
-						sep={ sep }
-						items={ limit(
-							[ home, join( ( v.archive_prefix || '' ).trim(), category ) ],
-							v.max_depth
-						) }
-					/>
-					<Trail
-						label={ __( 'On a 404 page', 'scanvexa-seo' ) }
-						prefix={ prefix }
-						sep={ sep }
-						items={ [
-							home,
-							( v.not_found_label || '' ).trim() ||
-								__( 'Page not found', 'scanvexa-seo' ),
-						] }
-					/>
 				</div>
+				<Hint>
+					{ __(
+						'Add this shortcode to your theme or a Shortcode block where the trail should appear:',
+						'scanvexa-seo'
+					) }
+				</Hint>
+				<Copy />
 			</Panel>
 
-			<Panel
-				title={ __( 'Appearance', 'scanvexa-seo' ) }
+			<Advanced
+				title={ __( 'Archive and error labels', 'scanvexa-seo' ) }
 				description={ __(
-					'Defaults for every breadcrumb trail. Attributes set on the shortcode itself (separator, max_depth, home_label, taxonomy) override these.',
+					'Wording for archive, search and 404 pages, and how long a trail can be.',
 					'scanvexa-seo'
 				) }
 			>
 				<Grid>
 					<TextField
-						label={ __( 'Separator', 'scanvexa-seo' ) }
-						help={ __(
-							'Shown between crumbs only, never after the last one.',
-							'scanvexa-seo'
-						) }
-						maxLength={ 10 }
-						{ ...s.bind( 'separator' ) }
-					/>
-					<TextField
-						label={ __( 'Home label', 'scanvexa-seo' ) }
-						placeholder={ __( 'Home', 'scanvexa-seo' ) }
-						maxLength={ 60 }
-						{ ...s.bind( 'home_label' ) }
-					/>
-					<TextField
-						label={ __( 'Prefix for the breadcrumb path', 'scanvexa-seo' ) }
-						placeholder={ __( 'You are here:', 'scanvexa-seo' ) }
-						maxLength={ 60 }
-						{ ...s.bind( 'prefix' ) }
-					/>
-					<TextField
-						label={ __( 'Prefix for archive breadcrumbs', 'scanvexa-seo' ) }
+						label={ __( 'Archive prefix', 'scanvexa-seo' ) }
+						help={ __( 'Shown before the name of a category, tag or archive.', 'scanvexa-seo' ) }
 						placeholder={ __( 'Archives for', 'scanvexa-seo' ) }
 						maxLength={ 60 }
 						{ ...s.bind( 'archive_prefix' ) }
 					/>
 					<TextField
-						label={ __( 'Prefix for search page breadcrumbs', 'scanvexa-seo' ) }
+						label={ __( 'Search prefix', 'scanvexa-seo' ) }
+						help={ __( 'Shown before “Search results for …” on search pages.', 'scanvexa-seo' ) }
 						placeholder={ __( 'You searched for', 'scanvexa-seo' ) }
 						maxLength={ 60 }
 						{ ...s.bind( 'search_prefix' ) }
 					/>
 					<TextField
-						label={ __( 'Breadcrumb for 404 pages', 'scanvexa-seo' ) }
+						label={ __( '404 page label', 'scanvexa-seo' ) }
+						help={ __( 'Shown when a page does not exist.', 'scanvexa-seo' ) }
 						placeholder={ __( 'Page not found', 'scanvexa-seo' ) }
 						maxLength={ 60 }
 						{ ...s.bind( 'not_found_label' ) }
@@ -219,18 +195,41 @@ export default function Tab() {
 						max={ 20 }
 						label={ __( 'Maximum depth', 'scanvexa-seo' ) }
 						help={ __(
-							'Maximum number of crumbs including Home and the current page (0 = no limit). The oldest middle crumbs are dropped first.',
+							'Counts Home and the current page. 0 means no limit.',
 							'scanvexa-seo'
 						) }
 						{ ...s.bind( 'max_depth' ) }
 					/>
 				</Grid>
-			</Panel>
+				<div
+					className="scvx-gp-crumbs"
+					role="group"
+					aria-label={ __( 'Archive and 404 preview', 'scanvexa-seo' ) }
+				>
+					<Trail
+						prefix={ prefix }
+						sep={ sep }
+						items={ limit(
+							[ home, join( ( v.archive_prefix || '' ).trim(), category ) ],
+							v.max_depth
+						) }
+					/>
+					<Trail
+						prefix={ prefix }
+						sep={ sep }
+						items={ [
+							home,
+							( v.not_found_label || '' ).trim() ||
+								__( 'Page not found', 'scanvexa-seo' ),
+						] }
+					/>
+				</div>
+			</Advanced>
 
-			<Panel
-				title={ __( 'Taxonomy crumb per post type', 'scanvexa-seo' ) }
+			<Advanced
+				title={ __( 'Taxonomy by content type', 'scanvexa-seo' ) }
 				description={ __(
-					'Pick which taxonomy appears in the trail for each post type. Default keeps the built-in behavior: the first category for posts, the archive link for other types. A chosen taxonomy uses the post’s primary term (Yoast SEO / Rank Math) when set, otherwise its first assigned term; with no term it falls back to the default.',
+					'Choose the taxonomy to show in each trail. Scanvexa uses the primary term when available.',
 					'scanvexa-seo'
 				) }
 			>
@@ -245,6 +244,11 @@ export default function Tab() {
 							<SelectField
 								key={ type.name }
 								label={ type.label }
+								help={
+									type.name === 'post'
+										? __( 'Default uses the first category.', 'scanvexa-seo' )
+										: __( 'Default links to the archive page, if there is one.', 'scanvexa-seo' )
+								}
 								value={ chosen[ type.name ] || '' }
 								onChange={ ( value ) => setTaxonomy( type.name, value ) }
 								options={ [
@@ -258,7 +262,7 @@ export default function Tab() {
 						) ) }
 					</Grid>
 				) }
-			</Panel>
+			</Advanced>
 		</SettingsForm>
 	);
 }

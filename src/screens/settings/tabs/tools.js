@@ -142,6 +142,7 @@ function ImportRow( { item, onChanged } ) {
 			<div className="scvx-tk-actions">
 				<Checkbox
 					label={ __( 'Overwrite existing', 'scanvexa-seo' ) }
+					help={ __( 'Also replaces fields you already filled in here.', 'scanvexa-seo' ) }
 					checked={ overwrite }
 					disabled={ running }
 					onChange={ setOverwrite }
@@ -166,7 +167,6 @@ function Imports( { status } ) {
 	const items = status.data.imports || [];
 	return (
 		<Section
-			icon="upload"
 			title={ __( 'Import from another SEO plugin', 'scanvexa-seo' ) }
 			help={ __(
 				'Copies titles, descriptions, canonical URLs, noindex/nofollow, focus keywords and social fields. The other plugin’s data is not changed or deleted. Fields you already filled in here are kept unless you tick “overwrite”.',
@@ -176,7 +176,7 @@ function Imports( { status } ) {
 			{ items.length === 0 ? (
 				<Empty icon="plug" title={ __( 'No other SEO plugin data found', 'scanvexa-seo' ) }>
 					{ __(
-						'When posts carry SEO data from Yoast SEO, Rank Math or similar plugins, you can copy it over from here.',
+						'This site has no SEO metadata from another plugin to import.',
 						'scanvexa-seo'
 					) }
 				</Empty>
@@ -244,10 +244,9 @@ function ExportImport( { onImported } ) {
 
 	return (
 		<Section
-			icon="download"
-			title={ __( 'Export and import settings', 'scanvexa-seo' ) }
+			title={ __( 'Settings backup', 'scanvexa-seo' ) }
 			help={ __(
-				'Move your configuration to another site or keep a backup. API keys and AI provider choices are never included.',
+				'Move your configuration to another site or keep a backup. Not included: API keys, AI providers, header and footer code, role access and MCP settings.',
 				'scanvexa-seo'
 			) }
 		>
@@ -255,7 +254,7 @@ function ExportImport( { onImported } ) {
 				<div className="scvx-tk-tile">
 					<h4 className="scvx-tk-tile__title">{ __( 'Export', 'scanvexa-seo' ) }</h4>
 					<p className="scvx-tk-hint">
-						{ __( 'Download all settings as a JSON file.', 'scanvexa-seo' ) }
+						{ __( 'Download your settings as a JSON file.', 'scanvexa-seo' ) }
 					</p>
 					{ exporter.error && <Notice status="error">{ exporter.error }</Notice> }
 					<Button loading={ exporter.busy } onClick={ doExport }>
@@ -265,10 +264,14 @@ function ExportImport( { onImported } ) {
 				</div>
 				<div className="scvx-tk-tile">
 					<h4 className="scvx-tk-tile__title">{ __( 'Import', 'scanvexa-seo' ) }</h4>
+					<p className="scvx-tk-hint">
+						{ __( 'Load an exported file. Its settings replace your current ones.', 'scanvexa-seo' ) }
+					</p>
 					<div className="scvx-tk-mono">
 						<TextArea
 							rows={ 5 }
 							label={ __( 'Settings JSON', 'scanvexa-seo' ) }
+							help={ __( 'The text inside the file you exported.', 'scanvexa-seo' ) }
 							placeholder={ __(
 								'Paste an exported settings file here',
 								'scanvexa-seo'
@@ -315,12 +318,15 @@ export default function Tab() {
 				} }
 			/>
 
-			<Advanced title={ __( 'Uninstall', 'scanvexa-seo' ) }>
-				<SettingsForm state={ uninstall }>
+			<SettingsForm state={ uninstall }>
+				<Advanced
+					title={ __( 'Uninstall', 'scanvexa-seo' ) }
+					description={ __( 'Choose what happens to your Scanvexa data if you delete the plugin.', 'scanvexa-seo' ) }
+				>
 					<Rows>
 						<ToggleRow
 							label={ __(
-								'Remove all plugin data when the plugin is deleted',
+								'Remove Scanvexa data on uninstall',
 								'scanvexa-seo'
 							) }
 							help={ __(
@@ -330,8 +336,8 @@ export default function Tab() {
 							{ ...uninstall.bindToggle( 'remove_data_on_uninstall' ) }
 						/>
 					</Rows>
-				</SettingsForm>
-			</Advanced>
+				</Advanced>
+			</SettingsForm>
 		</TabPage>
 	);
 }

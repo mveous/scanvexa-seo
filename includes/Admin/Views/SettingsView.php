@@ -88,7 +88,7 @@ final class SettingsView implements View {
 							}
 							?>
 							<a class="scvx-settings-nav__link <?php echo $current === $key ? 'is-active' : ''; ?>"
-								href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG . '&tab=' . $key ) ); ?>"
+								href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG . '&classic=1&tab=' . $key ) ); ?>"
 								<?php echo $current === $key ? 'aria-current="page"' : ''; ?>>
 								<span class="dashicons dashicons-<?php echo esc_attr( $this->meta()[ $key ]['icon'] ?? 'admin-generic' ); ?>" aria-hidden="true"></span>
 								<span class="scvx-settings-nav__label"><?php echo esc_html( $tabs[ $key ]['label'] ); ?></span>

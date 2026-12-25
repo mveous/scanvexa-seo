@@ -2,30 +2,55 @@
  * Compatibility: choose which plugin outputs each SEO area when another SEO
  * plugin is active.
  */
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
 import { Chip } from '../../../components/ui';
-import { SettingsForm, useSection } from '../useSection';
-import { Rows, Section, StatusBanner, TabPage, ToggleRow } from '../tabkit';
+import { SettingsForm, useMulti } from '../useSection';
+import { Advanced, Rows, Section, StatusBanner, TabPage, ToggleRow } from '../tabkit';
 
 export default function Tab() {
-	const s = useSection( 'compatibility' );
+	const form = useMulti( [ 'compatibility', 'general' ] );
+	const [ s, general ] = form.states;
 	const found = useFetch( 'compatibility/conflicts' );
 	const conflicts = found.data?.conflicts || [];
 
 	const areas = [
-		[ 'titles', __( 'SEO titles', 'scanvexa-seo' ) ],
-		[ 'meta', __( 'Meta descriptions', 'scanvexa-seo' ) ],
-		[ 'canonical', __( 'Canonical URLs', 'scanvexa-seo' ) ],
-		[ 'opengraph', __( 'Open Graph / Twitter cards', 'scanvexa-seo' ) ],
-		[ 'schema', __( 'Schema (JSON-LD)', 'scanvexa-seo' ) ],
-		[ 'sitemap', __( 'XML sitemap', 'scanvexa-seo' ) ],
+		[
+			'titles',
+			__( 'SEO titles', 'scanvexa-seo' ),
+			__( 'The title shown in browser tabs and search results.', 'scanvexa-seo' ),
+		],
+		[
+			'meta',
+			__( 'Meta descriptions', 'scanvexa-seo' ),
+			__( 'The summary for search engines, and the noindex rules.', 'scanvexa-seo' ),
+		],
+		[
+			'canonical',
+			__( 'Canonical URLs', 'scanvexa-seo' ),
+			__( 'The main address of a page when several show the same content.', 'scanvexa-seo' ),
+		],
+		[
+			'opengraph',
+			__( 'Open Graph and X cards', 'scanvexa-seo' ),
+			__( 'The title, text and image shown when a link is shared.', 'scanvexa-seo' ),
+		],
+		[
+			'schema',
+			__( 'Structured data', 'scanvexa-seo' ),
+			__( 'Details about your content that search engines can read.', 'scanvexa-seo' ),
+		],
+		[
+			'sitemap',
+			__( 'XML sitemap', 'scanvexa-seo' ),
+			__( 'The list of your pages at /sitemap.xml.', 'scanvexa-seo' ),
+		],
 	];
 
 	return (
 		<TabPage>
-			<SettingsForm state={ s }>
+			<SettingsForm state={ form }>
 				{ found.data && conflicts.length > 0 && (
 					<StatusBanner
 						tone="warn"
@@ -43,39 +68,43 @@ export default function Tab() {
 						) ) }
 					</StatusBanner>
 				) }
-				{ found.data && conflicts.length === 0 && (
-					<StatusBanner
-						tone="ok"
-						title={ __( 'No conflicts detected', 'scanvexa-seo' ) }
-						text={ __(
-							'No other active SEO plugin detected. Scanvexa SEO controls all areas below by default.',
-							'scanvexa-seo'
-						) }
-					/>
-				) }
-
 				<Section
-					icon="plug"
-					title={ __( 'Who controls what', 'scanvexa-seo' ) }
-					help={ __(
-						'Turn an area off to let another active SEO plugin output it instead.',
-						'scanvexa-seo'
-					) }
+					title={ __( 'SEO output ownership', 'scanvexa-seo' ) }
+					help={
+						found.data && conflicts.length === 0
+							? __(
+									'No other SEO plugin is active, so Scanvexa can handle everything below.',
+									'scanvexa-seo'
+							  )
+							: __(
+									'If another SEO plugin is active, choose which output Scanvexa handles.',
+									'scanvexa-seo'
+							  )
+					}
 				>
 					<Rows>
-						{ areas.map( ( [ area, label ] ) => (
+						{ areas.map( ( [ area, label, help ] ) => (
 							<ToggleRow
 								key={ area }
-								label={ sprintf(
-									/* translators: %s: output area, e.g. "SEO titles" */
-									__( 'Scanvexa SEO controls %s', 'scanvexa-seo' ),
-									label
-								) }
+								label={ label }
+								help={ help }
 								{ ...s.bindToggle( `control_${ area }` ) }
 							/>
 						) ) }
 					</Rows>
 				</Section>
+				<Advanced
+					title={ __( 'Conflict notices', 'scanvexa-seo' ) }
+					description={ __( 'The warning you see when another SEO plugin is active.', 'scanvexa-seo' ) }
+				>
+					<Rows>
+						<ToggleRow
+							label={ __( 'Hide notices about other SEO plugins', 'scanvexa-seo' ) }
+							help={ __( 'Hides the warning on Scanvexa screens and the Plugins page.', 'scanvexa-seo' ) }
+							{ ...general.bindToggle( 'disable_seo_plugin_notices' ) }
+						/>
+					</Rows>
+				</Advanced>
 			</SettingsForm>
 		</TabPage>
 	);

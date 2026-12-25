@@ -22,7 +22,10 @@ import {
 	Toggle,
 } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
-import { FieldGrid, Rows as SwitchRows, ToggleRow } from '../tabkit';
+import { Hint } from '../parts';
+import { Advanced, ToggleRow } from '../tabkit';
+import { Grid, Panel } from '../yoast/panel';
+import { Link } from '../../../app/router';
 import { SignInOrSetup, useGoogleStart } from '../../google/GoogleSignInButton';
 
 const pct = ( n, d = 1 ) => `${ Number( ( n || 0 ) * 100 ).toFixed( d ) }%`;
@@ -438,125 +441,151 @@ export default function GoogleTab() {
 	const errors = Object.entries( data.errors || {} );
 	const refreshed = data.refreshed ? new Date( data.refreshed * 1000 ).toLocaleString() : '';
 	const pagespeedOn = !! s.values?.pagespeed_enabled;
+	const runPageSpeed = () =>
+		act(
+			'pagespeed',
+			{ url: psiUrl || g.home_url, strategy },
+			__( 'PageSpeed test finished.', 'scanvexa-seo' )
+		);
 
 	return (
-		<>
-			{ g.site_kit ? (
-				<>
-					<Notice status="success">
-						{ __(
-							'Using Google data from the Site Kit plugin. No separate Google sign-in is needed; Site Kit stays in charge of the connection.',
+		<div className="scvx-st-stack">
+			<Panel
+				title={ __( 'Google connection', 'scanvexa-seo' ) }
+				description={ __(
+					'Read Search Console and Analytics data through the Site Kit plugin. No separate Google sign-in is needed.',
+					'scanvexa-seo'
+				) }
+			>
+				<div>
+					<span className={ `scvx-st-tag ${ g.site_kit ? 'scvx-st-tag--active' : '' }` }>
+						{ g.site_kit
+							? __( 'Connected through Site Kit', 'scanvexa-seo' )
+							: __( 'Not connected', 'scanvexa-seo' ) }
+					</span>
+				</div>
+				{ ! g.site_kit && g.site_kit_cta?.text && <Hint>{ g.site_kit_cta.text }</Hint> }
+				{ g.site_kit && (
+					<div className="scvx-tk-actions">
+						<Button
+							isBusy={ busy === 'refresh' }
+							disabled={ !! busy }
+							onClick={ () =>
+								act( 'refresh', {}, __( 'Google data refreshed.', 'scanvexa-seo' ) )
+							}
+						>
+							{ __( 'Refresh data now', 'scanvexa-seo' ) }
+						</Button>
+					</div>
+				) }
+				{ ! g.site_kit && g.site_kit_cta?.url && (
+					<div className="scvx-tk-actions">
+						<Button primary href={ g.site_kit_cta.url }>
+							{ g.site_kit_cta.label }
+						</Button>
+					</div>
+				) }
+				<p className="scvx-st-hint">
+					{ __( 'Need to prove site ownership?', 'scanvexa-seo' ) }{ ' ' }
+					<Link params={ { tab: 'site-connections' } }>
+						{ __( 'Open Site verification', 'scanvexa-seo' ) }
+					</Link>
+				</p>
+			</Panel>
+
+			<SettingsForm state={ s }>
+				<Panel
+					title={ __( 'Properties', 'scanvexa-seo' ) }
+					description={ __(
+						'Choose which Search Console and Analytics data Scanvexa reads.',
+						'scanvexa-seo'
+					) }
+				>
+					<Grid>
+						<SelectField
+							label={ __( 'Search Console property', 'scanvexa-seo' ) }
+							help={ __(
+								'The site to read search data for. Leave empty to use the one in Site Kit.',
+								'scanvexa-seo'
+							) }
+							options={ scOptions }
+							{ ...s.bind( 'sc_property' ) }
+						/>
+						<SelectField
+							label={ __( 'Analytics 4 property', 'scanvexa-seo' ) }
+							help={ __(
+								'Filled automatically from Site Kit. Leave empty to use its property.',
+								'scanvexa-seo'
+							) }
+							options={ gaOptions }
+							{ ...s.bind( 'ga4_property' ) }
+						/>
+					</Grid>
+					<ToggleRow
+						label={ __( 'Enable Google data reporting', 'scanvexa-seo' ) }
+						help={ __(
+							'Updates your Google data once a day. Always on while Site Kit is connected.',
 							'scanvexa-seo'
 						) }
-					</Notice>
-					<Button
-						isBusy={ busy === 'refresh' }
-						disabled={ !! busy }
-						onClick={ () =>
-							act( 'refresh', {}, __( 'Google data refreshed.', 'scanvexa-seo' ) )
-						}
-					>
-						{ __( 'Refresh data now', 'scanvexa-seo' ) }
-					</Button>
-				</>
-			) : (
-				<section
-					className="scvx-gconn"
-					aria-label={ __( 'Google connection', 'scanvexa-seo' ) }
-				>
-					<h3 className="scvx-gconn__title">
-						{ __( 'Google connection', 'scanvexa-seo' ) }{ ' ' }
-						<Badge tone="off">{ __( 'Not connected', 'scanvexa-seo' ) }</Badge>
-					</h3>
-					{ g.site_kit_cta && g.site_kit_cta.text && (
-						<p className="scvx-field__help scvx-gconn__text">{ g.site_kit_cta.text }</p>
-					) }
-					{ g.site_kit_cta && g.site_kit_cta.url && (
-						<a className="scvx-button scvx-button--primary" href={ g.site_kit_cta.url }>
-							{ g.site_kit_cta.label }
-						</a>
-					) }
-				</section>
-			) }
-			<SettingsForm state={ s }>
-				<SwitchRows>
-					<ToggleRow
-						label={ __( 'Turn on Google integrations', 'scanvexa-seo' ) }
 						{ ...s.bindToggle( 'enabled' ) }
 					/>
-				</SwitchRows>
-				<FieldGrid>
-					<SelectField
-						label={ __( 'Search Console property', 'scanvexa-seo' ) }
-						options={ scOptions }
-						{ ...s.bind( 'sc_property' ) }
-					/>
-					<SelectField
-						label={ __( 'Google Analytics 4 property', 'scanvexa-seo' ) }
-						help={ __(
-							'Filled automatically from Site Kit. Leave empty to use its property.',
-							'scanvexa-seo'
-						) }
-						options={ gaOptions }
-						{ ...s.bind( 'ga4_property' ) }
-					/>
-				</FieldGrid>
-				<SwitchRows>
+				</Panel>
+				<Advanced
+					title={ __( 'PageSpeed', 'scanvexa-seo' ) }
+					description={ __( 'Test how fast a page loads with Google PageSpeed Insights.', 'scanvexa-seo' ) }
+				>
 					<ToggleRow
-						label={ __( 'Allow PageSpeed Insights tests', 'scanvexa-seo' ) }
+						label={ __( 'Allow PageSpeed tests', 'scanvexa-seo' ) }
 						help={ __(
-							'Google loads the page URL you test; only URLs on this site are accepted.',
+							'Google loads the page you test, which must be on this site. No Google account is needed, but Google data reporting must be on.',
 							'scanvexa-seo'
 						) }
 						{ ...s.bindToggle( 'pagespeed_enabled' ) }
 					/>
-				</SwitchRows>
-			</SettingsForm>
-
-			{ pagespeedOn && (
-				<>
-					<h3>{ __( 'PageSpeed Insights', 'scanvexa-seo' ) }</h3>
-					{ ! g.connected && (
-						<Notice status="info">
-							{ __(
-								'PageSpeed tests work without connecting a Google account.',
-								'scanvexa-seo'
-							) }
-						</Notice>
+					{ pagespeedOn && (
+						<>
+							<Grid>
+								<TextField
+									label={ __( 'Page URL', 'scanvexa-seo' ) }
+									help={ __( 'The page to test. It must be on this site.', 'scanvexa-seo' ) }
+									type="url"
+									value={ psiUrl || g.home_url }
+									onChange={ setPsiUrl }
+									onKeyDown={ ( event ) => {
+										// Enter runs the test instead of saving the page.
+										if ( event.key === 'Enter' ) {
+											event.preventDefault();
+											if ( ! busy ) {
+												runPageSpeed();
+											}
+										}
+									} }
+								/>
+								<SelectField
+									label={ __( 'Device', 'scanvexa-seo' ) }
+									help={ __( 'Test the page as a phone or a computer would load it.', 'scanvexa-seo' ) }
+									value={ strategy }
+									onChange={ setStrategy }
+									options={ [
+										{ value: 'mobile', label: __( 'Mobile', 'scanvexa-seo' ) },
+										{ value: 'desktop', label: __( 'Desktop', 'scanvexa-seo' ) },
+									] }
+								/>
+							</Grid>
+							<div className="scvx-tk-actions">
+								<Button
+									isBusy={ busy === 'pagespeed' }
+									disabled={ !! busy }
+									onClick={ runPageSpeed }
+								>
+									{ __( 'Run PageSpeed check', 'scanvexa-seo' ) }
+								</Button>
+							</div>
+							{ g.psi && <PageSpeed result={ g.psi } /> }
+						</>
 					) }
-					<form
-						className="scvx-row"
-						onSubmit={ ( event ) => {
-							event.preventDefault();
-							act(
-								'pagespeed',
-								{ url: psiUrl || g.home_url, strategy },
-								__( 'PageSpeed test finished.', 'scanvexa-seo' )
-							);
-						} }
-					>
-						<TextField
-							label={ __( 'Page URL', 'scanvexa-seo' ) }
-							type="url"
-							value={ psiUrl || g.home_url }
-							onChange={ setPsiUrl }
-						/>
-						<SelectField
-							label={ __( 'Device', 'scanvexa-seo' ) }
-							value={ strategy }
-							onChange={ setStrategy }
-							options={ [
-								{ value: 'mobile', label: __( 'Mobile', 'scanvexa-seo' ) },
-								{ value: 'desktop', label: __( 'Desktop', 'scanvexa-seo' ) },
-							] }
-						/>
-						<Button type="submit" isBusy={ busy === 'pagespeed' } disabled={ !! busy }>
-							{ __( 'Run test', 'scanvexa-seo' ) }
-						</Button>
-					</form>
-					{ g.psi && <PageSpeed result={ g.psi } /> }
-				</>
-			) }
+				</Advanced>
+			</SettingsForm>
 
 			{ hasData && (
 				<>
@@ -698,6 +727,6 @@ export default function GoogleTab() {
 					) }
 				</>
 			) }
-		</>
+		</div>
 	);
 }

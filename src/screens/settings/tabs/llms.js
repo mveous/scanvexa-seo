@@ -6,7 +6,6 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { api, useAction, useFetch } from '../../../api';
 import {
-	Badge,
 	Button,
 	Checkbox,
 	Chip,
@@ -15,13 +14,11 @@ import {
 	TextArea,
 	TextField,
 } from '../../../components/ui';
-import { Icon } from '../../../components/icons';
 import { SettingsForm, useSection } from '../useSection';
 import { Advanced, CodePanel, StatusBanner } from '../tabkit';
+import { typeHelp } from '../typeHelp';
 import { Switch } from '../yoast/blocks';
-import { HeadSwitch } from '../yoast/appearance';
-import { Grid, Panel } from '../yoast/panel';
-import { Toggles } from '../yoast/toggles';
+import { Panel, Switches } from '../yoast/panel';
 import './llms.css';
 
 function Status( { status, enabled } ) {
@@ -43,7 +40,7 @@ function Status( { status, enabled } ) {
 		);
 	}
 	if ( ! data.enabled ) {
-		// The heading badge already says "Disabled"; only explain the unsaved switch.
+		// The switch already shows it is off; only explain the unsaved change.
 		return enabled ? (
 			<StatusBanner
 				tone="info"
@@ -120,13 +117,7 @@ function Preview( { includeFull, dirty } ) {
 	};
 
 	return (
-		<Panel
-			title={ __( 'Preview and check', 'scanvexa-seo' ) }
-			description={ __(
-				'Builds the file from your saved settings and runs the structure check, without publishing anything.',
-				'scanvexa-seo'
-			) }
-		>
+		<>
 			{ dirty && (
 				<Notice status="info">
 					{ __(
@@ -136,8 +127,8 @@ function Preview( { includeFull, dirty } ) {
 				</Notice>
 			) }
 			<div className="scvx-tk-actions">
-				<Button primary loading={ busy } onClick={ generate }>
-					<Icon name="refresh" size={ 16 } /> { __( 'Generate preview', 'scanvexa-seo' ) }
+				<Button loading={ busy } onClick={ generate }>
+					{ __( 'Preview llms.txt', 'scanvexa-seo' ) }
 				</Button>
 				{ includeFull && (
 					<Checkbox
@@ -197,7 +188,7 @@ function Preview( { includeFull, dirty } ) {
 					</CodePanel>
 				</>
 			) }
-		</Panel>
+		</>
 	);
 }
 
@@ -218,92 +209,68 @@ export default function Tab() {
 		}
 	};
 
-	const on = !! v.enabled;
 	return (
-		<div className="scvx-gp-page">
-			<SettingsForm state={ s } onSubmit={ submit }>
-				<Panel
-					lead
-					title={ __( 'llms.txt', 'scanvexa-seo' ) }
-					description={ __(
-						'A Markdown index of your site for AI assistants (llmstxt.org), served at /llms.txt. AI tools that support the format can read it to find your main pages.',
-						'scanvexa-seo'
-					) }
-					actions={
-						<div className="scvx-gp-headrow">
-							<Badge tone={ on ? 'ok' : 'off' }>
-								{ on
-									? __( 'Enabled', 'scanvexa-seo' )
-									: __( 'Disabled', 'scanvexa-seo' ) }
-							</Badge>
-							<HeadSwitch
-								label={ __( 'Enable llms.txt', 'scanvexa-seo' ) }
-								checked={ on }
-								onChange={ ( x ) => s.setValue( 'enabled', x ) }
-							/>
-						</div>
-					}
-				>
-					<Status status={ status } enabled={ on } />
-				</Panel>
-
-				{ on && (
-					<Panel
-						title={ __( 'Content', 'scanvexa-seo' ) }
-						description={ __(
-							'Choose what is listed. Only published, public, non-password-protected, indexable content is included.',
-							'scanvexa-seo'
-						) }
-					>
-						{ types.loading && <Loading inline /> }
-						{ postTypes.length > 0 && (
-							<Toggles
-								legend={ __( 'Post types to include', 'scanvexa-seo' ) }
-								items={ postTypes.map( ( type ) => ( {
-									value: type.name,
-									label: type.label,
-								} ) ) }
-								value={ selected }
-								onChange={ ( list ) => s.setValue( 'post_types', list ) }
-							/>
-						) }
-						<TextArea
-							rows={ 2 }
-							label={ __( 'Summary (optional)', 'scanvexa-seo' ) }
-							help={ __(
-								'Shown as the blockquote under the title. Leave blank to use your site tagline.',
-								'scanvexa-seo'
-							) }
-							{ ...s.bind( 'summary' ) }
-						/>
-						<Advanced
-							title={ __( 'Advanced options', 'scanvexa-seo' ) }
-							defaultOpen={ !! v.include_full }
-						>
-							<Grid>
-								<TextField
-									type="number"
-									min={ 1 }
-									max={ 1000 }
-									label={ __( 'Maximum links per post type', 'scanvexa-seo' ) }
-									{ ...s.bind( 'max_links' ) }
-								/>
-							</Grid>
-							<div className="scvx-gp-switches">
-								<Switch
-									label={ __(
-										'Also generate llms-full.txt (page text inline)',
-										'scanvexa-seo'
-									) }
-									{ ...s.bindToggle( 'include_full' ) }
-								/>
-							</div>
-						</Advanced>
-					</Panel>
+		<SettingsForm state={ s } onSubmit={ submit }>
+			<Status status={ status } enabled={ !! v.enabled } />
+			<Panel
+				title={ __( 'Text index', 'scanvexa-seo' ) }
+				description={ __(
+					'Publish an llms.txt index of public, indexable content for AI assistants.',
+					'scanvexa-seo'
 				) }
-			</SettingsForm>
-
-			<Preview includeFull={ !! v.include_full } dirty={ s.dirty } />
-		</div>
+			>
+				{ types.loading && <Loading inline /> }
+				<Switches>
+					<Switch
+						label={ __( 'Enable llms.txt', 'scanvexa-seo' ) }
+						help={ __( 'Publishes the file at /llms.txt on your site.', 'scanvexa-seo' ) }
+						{ ...s.bindToggle( 'enabled' ) }
+					/>
+					{ postTypes.map( ( type ) => (
+						<Switch
+							key={ type.name }
+							label={ sprintf(
+								/* translators: %s: content type name, such as Posts */ __(
+									'Include %s',
+									'scanvexa-seo'
+								),
+								type.label
+							) }
+							help={ typeHelp( type.name ) }
+							checked={ selected.includes( type.name ) }
+							onChange={ ( on ) => {
+								const rest = selected.filter( ( name ) => name !== type.name );
+								s.setValue( 'post_types', on ? [ ...rest, type.name ] : rest );
+							} }
+						/>
+					) ) }
+				</Switches>
+				<TextArea
+					rows={ 3 }
+					label={ __( 'Site summary', 'scanvexa-seo' ) }
+					help={ __( 'Leave blank to use your site tagline.', 'scanvexa-seo' ) }
+					{ ...s.bind( 'summary' ) }
+				/>
+				<Preview includeFull={ !! v.include_full } dirty={ s.dirty } />
+			</Panel>
+			<Advanced
+				title={ __( 'Index limits', 'scanvexa-seo' ) }
+				description={ __( 'Set how much content the index holds.', 'scanvexa-seo' ) }
+			>
+				<TextField
+					type="number"
+					min={ 1 }
+					max={ 1000 }
+					label={ __( 'Maximum links per type', 'scanvexa-seo' ) }
+					help={ __( 'The most recently updated items are listed, up to this number.', 'scanvexa-seo' ) }
+					{ ...s.bind( 'max_links' ) }
+				/>
+				<Switch
+					label={ __( 'Include llms-full.txt', 'scanvexa-seo' ) }
+					help={ __( 'Also publishes the page text inline.', 'scanvexa-seo' ) }
+					{ ...s.bindToggle( 'include_full' ) }
+				/>
+			</Advanced>
+		</SettingsForm>
 	);
 }

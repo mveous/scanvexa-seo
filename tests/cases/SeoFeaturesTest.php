@@ -160,6 +160,41 @@ scvx_test(
 		assert_same( 'Site', Variables::replace( '%page% %sep% %sitename%', $v ), 'empty variable does not leave "- Site"' );
 		assert_same( 'Hello', Variables::replace( '%title% %sep% %page%', $v ), 'or a trailing separator' );
 		assert_same( 'Hello - Site', Variables::replace( '%title%  %sep%   %sitename%', $v ), 'whitespace collapsed' );
+		assert_same( 'Site', Variables::replace( '%page% - %sitename%', $v ), 'a common separator typed into the template is dropped too' );
+	}
+);
+
+scvx_test(
+	'Variables: a free-text separator is tidied only where %sep% was, never inside a title or site name',
+	function () {
+		$fill = static fn( string $sep, string $title, string $site, string $template = '%title% %sep% %sitename%' ) => Variables::replace( $template, array( 'title' => $title, 'sitename' => $site, 'sep' => $sep, 'page' => '' ) );
+
+		assert_same( 'Hello by Derby', $fill( 'by', 'Hello', 'Derby' ) );
+		assert_same( 'Stand by by Site', $fill( 'by', 'Stand by', 'Site' ) );
+		assert_same( 'Good food o Zoo', $fill( 'o', 'Good food', 'Zoo' ) );
+		assert_same( 'Hello . Acme Inc.', $fill( '.', 'Hello', 'Acme Inc.' ) );
+		assert_same( 'Derby', $fill( 'by', '', 'Derby' ), 'an empty title leaves no separator' );
+		assert_same( 'Stand by', $fill( 'by', 'Stand by', 'Site', '%title% %sep% %page%' ), 'nor does an empty page number' );
+		assert_same( 'A :: B', $fill( '::', 'A', 'B', '%title% %sep% %page% %sep% %sitename%' ), 'two in a row become one' );
+		assert_same( 'A $1 B', $fill( '$1', 'A', 'B', '%title% %sep% %page% %sep% %sitename%' ), 'and are never read as a pattern' );
+	}
+);
+
+scvx_test(
+	'Settings: the title separator is free text, safe to print, and "-" when blank',
+	function () {
+		scvx_reset_options();
+		$settings = new Settings();
+		$save     = static fn( $sep ) => $settings->save_section( 'seo', array( 'title_separator' => $sep ) )['title_separator'];
+
+		foreach ( array( '-', '–', '»', '<', '>', '/', '::', '->', '★', 'by', '0' ) as $sep ) {
+			assert_same( $sep, $save( $sep ) );
+		}
+		assert_same( '|', $save( '  |  ' ), 'the template adds the spaces around it' );
+		assert_same( str_repeat( '=', 10 ), $save( str_repeat( '=', 30 ) ), 'at most 10 characters' );
+		foreach ( array( '', '   ', null, array( '|' ), '<script>', '<3' ) as $sep ) {
+			assert_same( '-', $save( $sep ) );
+		}
 	}
 );
 
@@ -495,7 +530,7 @@ scvx_test(
 		$r = $settings->import_data( $hostile );
 		assert_true( in_array( 'ai', $r['ignored'], true ) && in_array( 'bogus', $r['ignored'], true ) && in_array( 'social', $r['ignored'], true ) );
 		$after = get_option( Settings::OPTION );
-		assert_same( '-', $after['seo']['title_separator'], 'value re-sanitized through the normal whitelist' );
+		assert_same( '-', $after['seo']['title_separator'], 'value re-sanitized on import' );
 		assert_true( ! isset( $after['ai']['active_provider'] ) || 'evil' !== $after['ai']['active_provider'] );
 
 		assert_true( is_wp_error( $settings->import_data( 'not json' ) ) );

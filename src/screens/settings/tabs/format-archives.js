@@ -17,16 +17,14 @@ export default function FormatArchives( { meta } ) {
 		<ArchiveCard
 			state={ s }
 			meta={ meta }
-			heading={ __( 'Format archives', 'scanvexa-seo' ) }
+			heading={ __( 'Post formats template', 'scanvexa-seo' ) }
 			intro={ __(
-				'Format archives list posts by their format, such as gallery or video. Most sites do not use them, and they duplicate content that exists elsewhere.',
+				'Applies to the pages that list posts by format, such as galleries or videos.',
 				'scanvexa-seo'
 			) }
-			enableLabel={ __( 'Enable format-based archives', 'scanvexa-seo' ) }
 			enabled={ ! v.disable_format_archives }
 			setEnabled={ ( on ) => s.setValue( 'disable_format_archives', ! on ) }
 			shown={ ! hidden }
-			showLabel={ __( 'Show format archives in search results', 'scanvexa-seo' ) }
 			setShown={ ( on ) => {
 				const rest = ( v.noindex_taxonomies || [] ).filter( ( x ) => x !== 'post_format' );
 				s.setValue( 'noindex_taxonomies', on ? rest : [ ...rest, 'post_format' ] );

@@ -1,11 +1,10 @@
 /** Site representation: organization or person, profiles and details (structured data). */
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
 
-import { ChevronIcon } from '../../../components/icons';
 import { SelectField, TextArea, TextField } from '../../../components/ui';
-import { Segmented } from '../parts';
+import { Advanced } from '../tabkit';
 import { SettingsForm, useMulti } from '../useSection';
 import ImageField from '../yoast/ImageField';
 import { Grid, Panel } from '../yoast/panel';
@@ -31,8 +30,6 @@ export default function SiteRepresentation() {
 	const person = s.values?.represents === 'person';
 	// Registry IDs start collapsed unless one is already filled in.
 	const hasIds = IDENTIFIERS.some( ( key ) => ( s.values?.[ key ] || '' ) !== '' );
-	const [ showIds, setShowIds ] = useState( null );
-	const idsOpen = showIds ?? hasIds;
 
 	useEffect( () => {
 		apiFetch( { path: '/wp/v2/users?context=edit&per_page=100&_fields=id,name' } )
@@ -47,36 +44,38 @@ export default function SiteRepresentation() {
 	return (
 		<SettingsForm state={ m }>
 			<Panel
-				lead
 				title={ __( 'Site representation', 'scanvexa-seo' ) }
 				description={ __(
-					'Choose whether this site represents an organization or a person. Search engines read this from your structured data (JSON-LD).',
+					'Tells search engines who is behind this site. Added as structured data to your posts and pages.',
 					'scanvexa-seo'
 				) }
-				actions={
-					<Segmented
+			>
+				<Grid>
+					<SelectField
 						label={ __( 'This site represents', 'scanvexa-seo' ) }
+						help={ __( 'Choose Person for a personal site or portfolio.', 'scanvexa-seo' ) }
 						options={ [
 							{ value: 'organization', label: __( 'Organization', 'scanvexa-seo' ) },
 							{ value: 'person', label: __( 'Person', 'scanvexa-seo' ) },
 						] }
 						{ ...s.bind( 'represents' ) }
 					/>
-				}
-			>
-				<Grid>
 					{ ! person &&
-						t( 'organization_name', __( 'Organization name', 'scanvexa-seo' ) ) }
+						t( 'organization_name', __( 'Organization name', 'scanvexa-seo' ), {
+							help: __( 'The public name of your business or group.', 'scanvexa-seo' ),
+						} ) }
 					{ ! person && (
 						<SelectField
 							label={ __( 'Organization type', 'scanvexa-seo' ) }
+							help={ __( 'Pick the closest match, or Organization if unsure.', 'scanvexa-seo' ) }
 							options={ TYPES.map( ( x ) => ( { value: x, label: x } ) ) }
 							{ ...s.bind( 'organization_type' ) }
 						/>
 					) }
 					{ person && (
 						<SelectField
-							label={ __( 'Select a user', 'scanvexa-seo' ) }
+							label={ __( 'WordPress user', 'scanvexa-seo' ) }
+							help={ __( 'The person behind this site. Their display name is used.', 'scanvexa-seo' ) }
 							options={ [
 								{ value: 0, label: __( '— Select —', 'scanvexa-seo' ) },
 								...users.map( ( u ) => ( { value: u.id, label: u.name } ) ),
@@ -85,84 +84,77 @@ export default function SiteRepresentation() {
 							onChange={ ( v ) => s.setValue( 'person_user', Number( v ) ) }
 						/>
 					) }
-					{ t(
-						'alt_name',
-						person
-							? __( 'Alternate name (optional)', 'scanvexa-seo' )
-							: __( 'Alternate organization name (optional)', 'scanvexa-seo' ),
-						{ placeholder: __( 'Short name or trading name', 'scanvexa-seo' ) }
-					) }
-					{ ! person && (
-						<ImageField
-							label={ __( 'Organization logo', 'scanvexa-seo' ) }
-							value={ s.values?.organization_logo }
-							onChange={ ( v ) => s.setValue( 'organization_logo', v ) }
-							help={ __(
-								'A square or wide image on your own domain works best.',
-								'scanvexa-seo'
-							) }
-						/>
-					) }
-					{ person && (
-						<ImageField
-							label={ __( 'Personal logo or avatar', 'scanvexa-seo' ) }
-							value={ s.values?.person_image }
-							onChange={ ( v ) => s.setValue( 'person_image', v ) }
-						/>
-					) }
+					{ t( 'alt_name', __( 'Alternate name', 'scanvexa-seo' ), {
+						placeholder: __( 'Short name or trading name', 'scanvexa-seo' ),
+						help: __( 'Another name people know you by.', 'scanvexa-seo' ),
+					} ) }
 				</Grid>
+				<ImageField
+					key={ person ? 'person' : 'organization' }
+					label={
+						person
+							? __( 'Personal image', 'scanvexa-seo' )
+							: __( 'Organization logo', 'scanvexa-seo' )
+					}
+					help={ __( 'Used in structured data.', 'scanvexa-seo' ) }
+					value={ person ? s.values?.person_image : s.values?.organization_logo }
+					onChange={ ( v ) =>
+						s.setValue( person ? 'person_image' : 'organization_logo', v )
+					}
+				/>
 			</Panel>
 
-			<Panel
-				title={ __( 'Social & web profiles', 'scanvexa-seo' ) }
-				description={ __(
-					'Your other profiles on the web. They are added as sameAs links in your structured data.',
-					'scanvexa-seo'
-				) }
+			<Advanced
+				title={ __( 'Social profiles', 'scanvexa-seo' ) }
+				description={ __( 'Links your official accounts to this site in your structured data.', 'scanvexa-seo' ) }
 			>
 				<Grid>
 					{ [
-						[ 'facebook_url', 'Facebook' ],
-						[ 'instagram_url', 'Instagram' ],
-						[ 'linkedin_url', 'LinkedIn' ],
-						[ 'youtube_url', 'YouTube' ],
-						[ 'pinterest_url', 'Pinterest' ],
-						[ 'mastodon_url', 'Mastodon' ],
-					].map( ( [ key, label ] ) => (
+						[ 'facebook_url', 'Facebook', 'https://facebook.com/yourpage' ],
+						[ 'instagram_url', 'Instagram', 'https://instagram.com/yourname' ],
+						[ 'linkedin_url', 'LinkedIn', 'https://linkedin.com/company/yourname' ],
+						[ 'youtube_url', 'YouTube', 'https://youtube.com/@yourname' ],
+						[ 'pinterest_url', 'Pinterest', 'https://pinterest.com/yourname' ],
+						[ 'mastodon_url', 'Mastodon', 'https://mastodon.social/@yourname' ],
+					].map( ( [ key, label, example ] ) => (
 						<TextField
 							key={ key }
 							type="url"
-							label={ label }
+							label={ sprintf(
+								/* translators: %s: social network name */ __(
+									'%s profile URL',
+									'scanvexa-seo'
+								),
+								label
+							) }
+							help={ sprintf(
+								/* translators: %s: example profile address */ __(
+									'For example, %s',
+									'scanvexa-seo'
+								),
+								example
+							) }
 							placeholder="https://"
 							{ ...social.bind( key ) }
 						/>
 					) ) }
 					<TextField
 						label={ __( 'X username', 'scanvexa-seo' ) }
+						help={ __( 'Added to X link previews and your structured data.', 'scanvexa-seo' ) }
 						placeholder="yourhandle"
 						{ ...social.bind( 'twitter_username' ) }
 					/>
-					<TextField
-						label={ __( 'Facebook App ID', 'scanvexa-seo' ) }
-						{ ...social.bind( 'facebook_app_id' ) }
-					/>
 				</Grid>
-			</Panel>
+			</Advanced>
 
-			<Panel
-				title={
-					person
-						? __( 'About this person', 'scanvexa-seo' )
-						: __( 'Additional organization info', 'scanvexa-seo' )
-				}
-				description={ __(
-					'Optional. Only filled-in fields are added to your structured data.',
-					'scanvexa-seo'
-				) }
+			<Advanced
+				title={ __( 'Additional details', 'scanvexa-seo' ) }
+				description={ __( 'Optional facts for your structured data, which search engines can read.', 'scanvexa-seo' ) }
 			>
 				<div className="scvx-gp-fields">
 					<TextArea
 						label={ __( 'Description', 'scanvexa-seo' ) }
+						help={ __( 'One or two sentences about who you are and what you do.', 'scanvexa-seo' ) }
 						rows={ 2 }
 						placeholder={
 							person
@@ -176,16 +168,24 @@ export default function SiteRepresentation() {
 					/>
 					{ ! person && (
 						<Grid>
-							{ t( 'email', __( 'Contact email', 'scanvexa-seo' ), {
+							{ t( 'email', __( 'Public contact email', 'scanvexa-seo' ), {
 								type: 'email',
+								help: __( 'Visible in your page source, so use a public address.', 'scanvexa-seo' ),
 							} ) }
-							{ t( 'phone', __( 'Phone number', 'scanvexa-seo' ), { type: 'tel' } ) }
-							{ t( 'legal_name', __( 'Legal name', 'scanvexa-seo' ) ) }
+							{ t( 'phone', __( 'Public phone number', 'scanvexa-seo' ), {
+								type: 'tel',
+								help: __( 'Visible in your page source. Include the country code.', 'scanvexa-seo' ),
+							} ) }
+							{ t( 'legal_name', __( 'Legal name', 'scanvexa-seo' ), {
+								help: __( 'Your registered business name, if it is different.', 'scanvexa-seo' ),
+							} ) }
 							{ t( 'founding_date', __( 'Founding date', 'scanvexa-seo' ), {
 								type: 'date',
+								help: __( 'The date your organization started.', 'scanvexa-seo' ),
 							} ) }
 							<SelectField
 								label={ __( 'Number of employees', 'scanvexa-seo' ) }
+								help={ __( 'The range that fits your organization.', 'scanvexa-seo' ) }
 								options={ EMPLOYEES.map( ( e ) => ( {
 									value: e,
 									label: e || __( '— Select —', 'scanvexa-seo' ),
@@ -195,40 +195,39 @@ export default function SiteRepresentation() {
 						</Grid>
 					) }
 				</div>
+			</Advanced>
 
-				{ ! person && (
-					<div className="scvx-gp-section">
-						<button
-							type="button"
-							className="scvx-gp-disclose"
-							aria-expanded={ idsOpen }
-							aria-controls="scvx-gp-ids"
-							onClick={ () => setShowIds( ! idsOpen ) }
-						>
-							<ChevronIcon
-								size={ 16 }
-								className={ idsOpen ? 'is-open' : undefined }
-							/>
-							{ idsOpen
-								? __( 'Hide official registry IDs', 'scanvexa-seo' )
-								: __(
-										'Show official registry IDs (VAT, Tax ID, DUNS, LEI, NAICS)',
-										'scanvexa-seo'
-								  ) }
-						</button>
-						<div id="scvx-gp-ids" hidden={ ! idsOpen }>
-							<Grid cols={ 3 }>
-								{ t( 'vat_id', __( 'VAT ID', 'scanvexa-seo' ) ) }
-								{ t( 'tax_id', __( 'Tax ID', 'scanvexa-seo' ) ) }
-								{ t( 'duns', __( 'DUNS', 'scanvexa-seo' ) ) }
-								{ t( 'iso6523', __( 'ISO 6523', 'scanvexa-seo' ) ) }
-								{ t( 'lei_code', __( 'LEI code', 'scanvexa-seo' ) ) }
-								{ t( 'naics', __( 'NAICS', 'scanvexa-seo' ) ) }
-							</Grid>
-						</div>
-					</div>
-				) }
-			</Panel>
+			{ ! person && (
+				<Advanced
+					title={ __( 'Organization registry IDs', 'scanvexa-seo' ) }
+					description={ __(
+						'Official numbers that identify your business in structured data. Fill in only the ones you have.',
+						'scanvexa-seo'
+					) }
+					defaultOpen={ hasIds }
+				>
+					<Grid>
+						{ t( 'vat_id', __( 'VAT ID', 'scanvexa-seo' ), {
+							help: __( 'Your value added tax number.', 'scanvexa-seo' ),
+						} ) }
+						{ t( 'tax_id', __( 'Tax ID', 'scanvexa-seo' ), {
+							help: __( 'Your business tax number, such as an EIN in the US.', 'scanvexa-seo' ),
+						} ) }
+						{ t( 'duns', __( 'DUNS', 'scanvexa-seo' ), {
+							help: __( 'The nine-digit number from Dun & Bradstreet.', 'scanvexa-seo' ),
+						} ) }
+						{ t( 'iso6523', __( 'ISO 6523', 'scanvexa-seo' ), {
+							help: __( 'Starts with a four-digit code, such as 0060:123456789.', 'scanvexa-seo' ),
+						} ) }
+						{ t( 'lei_code', __( 'LEI code', 'scanvexa-seo' ), {
+							help: __( 'Your 20-character Legal Entity Identifier.', 'scanvexa-seo' ),
+						} ) }
+						{ t( 'naics', __( 'NAICS', 'scanvexa-seo' ), {
+							help: __( 'The code for your industry in North America.', 'scanvexa-seo' ),
+						} ) }
+					</Grid>
+				</Advanced>
+			) }
 		</SettingsForm>
 	);
 }

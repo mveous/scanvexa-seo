@@ -216,11 +216,47 @@ scvx_test(
 		$settings = new Settings();
 
 		$saved = $settings->save_section( 'seo', array( 'title_separator' => '|' ) );
-		assert_same( $details, array_intersect_key( $saved, $details ) );
+		assert_same( array_replace( $details, array( 'site_image' => '' ) ), array_intersect_key( $saved, $details ) );
+		assert_same( $details['site_image'], $settings->get( 'social', 'default_og_image' ) );
 		assert_same( '|', $saved['title_separator'] );
 		assert_same( false, $saved['noindex_paginated'], 'an unchecked box on the form still saves as off' );
 
 		assert_same( '', $settings->save_section( 'seo', array( 'site_name' => '' ) )['site_name'], 'can still be cleared on purpose' );
+	}
+);
+
+scvx_test(
+	'Settings: a removed default social image stays removed',
+	function () {
+		scvx_reset_options();
+		update_option( Settings::OPTION, array( 'seo' => array( 'site_image' => 'http://example.test/old.png' ) ) );
+		$settings = new Settings();
+		assert_same( 'http://example.test/old.png', $settings->get( 'social', 'default_og_image' ), 'the image from the older setting is shown' );
+
+		$settings->save_section( 'social', array( 'default_og_image' => '' ) );
+		assert_same( '', ( new Settings() )->get( 'social', 'default_og_image' ), 'and does not come back after Remove' );
+	}
+);
+
+scvx_test(
+	'Settings: legacy archive indexing and editor switches migrate without disabling core tools',
+	function () {
+		scvx_reset_options();
+		update_option( Settings::OPTION, array(
+			'seo'      => array( 'noindex_archives' => true ),
+			'features' => array( 'seo_analysis' => false, 'no_controls_types' => array( 'page' ), 'rest_endpoint' => false ),
+			'content'  => array( 'focus_keyword_enabled' => false ),
+		) );
+		$settings = new Settings();
+		assert_same( true, Settings::feature( 'seo_analysis' ) );
+		assert_same( false, Settings::feature( 'rest_endpoint' ) );
+		assert_same( array(), $settings->get( 'features', 'no_controls_types' ) );
+		assert_same( true, $settings->get( 'content', 'focus_keyword_enabled' ) );
+		assert_same( true, $settings->get( 'titles', 'noindex_author' ) );
+		assert_same( true, $settings->get( 'titles', 'noindex_date' ) );
+		$settings->save_section( 'titles', array( 'noindex_author' => false ) );
+		assert_same( false, $settings->get( 'titles', 'noindex_author' ) );
+		assert_same( true, $settings->get( 'titles', 'noindex_date' ) );
 	}
 );
 
@@ -248,7 +284,8 @@ scvx_test(
 	function () {
 		scvx_reset_options();
 		$stored = array(
-			'social'      => array( 'mastodon_url' => 'https://example.test/@me' ),
+			'seo'         => array( 'strip_category_base' => true ),
+			'social'      => array( 'mastodon_url' => 'https://example.test/@me', 'facebook_app_id' => '12345' ),
 			'breadcrumbs' => array( 'prefix' => 'You are here', 'not_found_label' => 'Lost' ),
 			'output'      => array( 'verify_ahrefs' => 'abc123', 'disable_feed_author' => true, 'clean_generator' => true ),
 		);
@@ -257,6 +294,9 @@ scvx_test(
 
 		assert_same( 'https://example.test/@me', $settings->save_section( 'social', array() )['mastodon_url'] );
 		assert_same( '', $settings->save_section( 'social', array( 'mastodon_url' => '' ) )['mastodon_url'] );
+		// Hidden on every screen until something uses them: saving a page must not lose the stored value.
+		assert_same( '12345', $settings->save_section( 'social', array( 'twitter_username' => 'me' ) )['facebook_app_id'] );
+		assert_same( true, $settings->save_section( 'seo', array( 'title_separator' => '|' ) )['strip_category_base'] );
 		$bc = $settings->save_section( 'breadcrumbs', array( 'separator' => '>' ) );
 		assert_same( array( '>', 'You are here', 'Lost' ), array( $bc['separator'], $bc['prefix'], $bc['not_found_label'] ) );
 		$out = $settings->save_section( 'output', array() );

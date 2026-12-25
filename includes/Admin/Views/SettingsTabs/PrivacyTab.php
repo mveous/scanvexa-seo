@@ -35,9 +35,9 @@ final class PrivacyTab implements View {
 		?>
 		<h3><?php esc_html_e( 'Where your data can go', 'scanvexa-seo' ); ?></h3>
 		<p class="scvx-field__help">
-			<?php esc_html_e( 'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. The only requests Scanvexa SEO makes to outside services are to the AI provider you configure, and only when you use an AI feature or save an API key. Nothing is sent to Scanvexa.', 'scanvexa-seo' ); ?>
+			<?php esc_html_e( 'Scans, the sitemap, schema, llms.txt and breadcrumbs run entirely on your server. Your AI provider is contacted only when you use an AI feature, save an API key or open the AI providers page. Google is contacted only if you connect it or run a PageSpeed test. Nothing is sent to Scanvexa.', 'scanvexa-seo' ); ?>
 		</p>
-		<table class="widefat striped">
+		<div class="scvx-table-wrap"><table class="widefat striped">
 			<thead>
 				<tr>
 					<th><?php esc_html_e( 'Service', 'scanvexa-seo' ); ?></th>
@@ -66,7 +66,7 @@ final class PrivacyTab implements View {
 					</tr>
 				<?php endforeach; ?>
 			</tbody>
-		</table>
+		</table></div>
 
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-form">
 			<input type="hidden" name="action" value="scvx_save_settings" />
@@ -106,7 +106,7 @@ final class PrivacyTab implements View {
 		<?php if ( empty( $entries ) ) : ?>
 			<p class="scvx-field__help"><?php esc_html_e( 'Nothing has been sent yet.', 'scanvexa-seo' ); ?></p>
 		<?php else : ?>
-			<table class="widefat striped">
+			<div class="scvx-table-wrap"><table class="widefat striped">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Time', 'scanvexa-seo' ); ?></th>
@@ -142,7 +142,7 @@ final class PrivacyTab implements View {
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
-			</table>
+			</table></div>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="scvx_clear_sharing_log" />
 				<?php wp_nonce_field( 'scvx_settings' ); ?>

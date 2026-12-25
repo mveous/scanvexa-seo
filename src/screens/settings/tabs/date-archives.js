@@ -10,12 +10,8 @@ export default function DateArchives( { meta } ) {
 			kind="date"
 			enableKey="disable_date_archives"
 			noindexKey="noindex_date"
-			heading={ __( 'Date archives', 'scanvexa-seo' ) }
-			label={ __( 'Enable date archives', 'scanvexa-seo' ) }
-			intro={ __(
-				'Date archives list posts by month and year. Most sites do not need them in search results.',
-				'scanvexa-seo'
-			) }
+			heading={ __( 'Date archives template', 'scanvexa-seo' ) }
+			intro={ __( 'Applies to the pages that list posts by year, month or day.', 'scanvexa-seo' ) }
 			url={ `${ window.location.host }/${ new Date().getFullYear() }/…` }
 			sample={ { title: month } }
 			featured={ [ 'title', 'sep', 'sitename', 'page' ] }

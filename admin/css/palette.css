@@ -33,6 +33,47 @@
 	--scvx-ring: 0 0 0 3px rgba(var(--scvx-primary-rgb), 28%);
 }
 
+/* Settings uses the approved prototype palette. Other admin screens keep the shared palette. */
+.scvx-app[data-screen="settings"] {
+	--scvx-primary: #195b49;
+	--scvx-primary-dark: #114535;
+	--scvx-primary-ink: #114535;
+	--scvx-primary-soft: #e8f3ed;
+	--scvx-primary-rgb: 25, 91, 73;
+	--scvx-ink: #172b23;
+	--scvx-muted: #526458;
+	--scvx-border: #e5e7df;
+	--scvx-border-strong: #cdd7ce;
+	--scvx-settings-nav-border: #d3e7dc;
+	--scvx-settings-tab-border: #b8d8c7;
+	--scvx-settings-draft-border: #b0d1bf;
+	--scvx-settings-preview-blue: #214f78;
+	--scvx-settings-hover-border: #a5c7b5;
+	--scvx-settings-switch: #e4e9e2;
+	--scvx-settings-switch-border: #a9b7ac;
+	--scvx-warning: #825723;
+	--scvx-radius: 15px;
+	--scvx-radius-lg: 15px;
+	--scvx-radius-ctl: 8px;
+	--scvx-action-height: 37px;
+	--scvx-shadow-sm: 0 2px 4px #163a2310;
+	--scvx-shadow-brand: none;
+	--scvx-font: "Segoe UI", system-ui, sans-serif;
+	--scvx-fs-base: 15px;
+	--scvx-fs-md: 18px;
+	--scvx-lh-body: 1.5;
+	--scvx-ring: 0 0 0 2px var(--scvx-card), 0 0 0 4px var(--scvx-primary);
+}
+
+#wpcontent:has(.scvx-app[data-screen="settings"]) {
+	background-color: var(--scvx-card);
+}
+
+.scvx-app[data-screen="settings"] :is(.scvx-wrap, .scvx-page) {
+	--scvx-bg: var(--scvx-card);
+	--scvx-surface: #f7f9f5;
+}
+
 /* Keep WordPress component colors local to Scanvexa controls. */
 .scvx-wrap,
 .scvx-page,

@@ -1,7 +1,7 @@
 /**
- * Shared card page for archives that can be switched off (author, date, format):
- * a lead card with the on/off switch, then search appearance when it is on.
+ * Shared page for archives that can be switched off (author, date, format).
  *
+ *   heading / intro        Name of the template card, and which pages it applies to.
  *   enabled / setEnabled   On when the archive exists (off = 301 to the home page).
  *   shown / setShown       On when it may be indexed (off = noindex).
  *   title / description    Current templates; onTemplate( field, value ).
@@ -9,10 +9,9 @@
 import { __ } from '@wordpress/i18n';
 
 import { SettingsForm, useSection } from '../useSection';
-import { Hint } from '../parts';
+import { Advanced } from '../tabkit';
 import { Switch, useTemplateTools } from './blocks';
-import { HeadSwitch, Preview, Templates } from './appearance';
-import { Panel } from './panel';
+import { Appearance, Indexing } from './appearance';
 import { DEFAULT_TITLE } from '../tabs/titles';
 
 export function ArchiveCard( {
@@ -20,12 +19,10 @@ export function ArchiveCard( {
 	meta,
 	heading,
 	intro,
-	enableLabel,
 	enabled,
 	setEnabled,
 	shown,
 	setShown,
-	showLabel,
 	title,
 	description,
 	placeholder,
@@ -33,82 +30,52 @@ export function ArchiveCard( {
 	url,
 	sample,
 	featured,
-	fallback,
 } ) {
 	const tools = useTemplateTools( meta );
 	return (
 		<SettingsForm state={ state }>
-			<Panel
-				lead
-				title={ heading }
+			<Appearance
+				heading={ heading }
 				description={ intro }
-				actions={
-					<HeadSwitch label={ enableLabel } checked={ enabled } onChange={ setEnabled } />
-				}
+				templates={ {
+					tools,
+					title,
+					description,
+					placeholder,
+					featured,
+					onChange: onTemplate,
+				} }
+				preview={ {
+					url,
+					title: title || placeholder,
+					description,
+					sep: tools.sep,
+					sample,
+					fallback: __(
+						'No meta description template: none is added to these pages.',
+						'scanvexa-seo'
+					),
+				} }
+			/>
+			<Indexing checked={ shown } onChange={ setShown } />
+			<Advanced
+				title={ __( 'Archive availability', 'scanvexa-seo' ) }
+				description={ __(
+					'Keep these pages, or send visitors to your homepage instead.',
+					'scanvexa-seo'
+				) }
+				defaultOpen={ ! enabled }
 			>
-				{ ! enabled && (
-					<Hint>
-						{ __(
-							'Off: these archive URLs redirect (301) to your home page, so search engines drop them over time.',
-							'scanvexa-seo'
-						) }
-					</Hint>
-				) }
-				{ enabled && (
-					<div className="scvx-gp-section scvx-gp-section--flush">
-						<div className="scvx-gp-section__head">
-							<div>
-								<h3 className="scvx-gp__title">
-									{ __( 'Search appearance', 'scanvexa-seo' ) }
-								</h3>
-								<p className="scvx-gp__desc">
-									{ __(
-										'How these archive pages look in search results.',
-										'scanvexa-seo'
-									) }
-								</p>
-							</div>
-						</div>
-						<div className="scvx-gp-switches">
-							<Switch
-								label={
-									showLabel || __( 'Show in search results', 'scanvexa-seo' )
-								}
-								help={ __(
-									'When off, these pages get a noindex tag and are left out of the sitemap.',
-									'scanvexa-seo'
-								) }
-								checked={ shown }
-								onChange={ setShown }
-							/>
-						</div>
-						<Preview
-							url={ url }
-							title={ title || placeholder }
-							description={ description }
-							sep={ tools.sep }
-							sample={ sample }
-							fallback={
-								fallback ||
-								__(
-									'No meta description template: none is added to these pages.',
-									'scanvexa-seo'
-								)
-							}
-						/>
-						<Templates
-							tools={ tools }
-							title={ title }
-							description={ description }
-							placeholder={ placeholder }
-							titleLabel={ __( 'SEO title', 'scanvexa-seo' ) }
-							descLabel={ __( 'Meta description', 'scanvexa-seo' ) }
-							featured={ featured }
-							onChange={ onTemplate }
-						/>
-					</div>
-				) }
-			</Panel>
+				<Switch
+					label={ __( 'Show this archive', 'scanvexa-seo' ) }
+					help={ __(
+						'When off, these archive URLs redirect (301) to your home page and the settings above have no effect.',
+						'scanvexa-seo'
+					) }
+					checked={ enabled }
+					onChange={ setEnabled }
+				/>
+			</Advanced>
 		</SettingsForm>
 	);
 }
@@ -121,7 +88,6 @@ export function ArchivePage( {
 	noindexKey,
 	heading,
 	intro,
-	label,
 	url,
 	sample,
 	featured,
@@ -134,7 +100,6 @@ export function ArchivePage( {
 			meta={ meta }
 			heading={ heading }
 			intro={ intro }
-			enableLabel={ label }
 			enabled={ ! v[ enableKey ] }
 			setEnabled={ ( on ) => s.setValue( enableKey, ! on ) }
 			shown={ ! v[ noindexKey ] }

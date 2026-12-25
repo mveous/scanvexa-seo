@@ -82,7 +82,7 @@ final class BreadcrumbsTab implements View {
 						</select>
 					</p>
 				<?php endforeach; ?>
-				<p class="scvx-field__help"><?php esc_html_e( 'Default keeps the built-in behavior (first category for posts, the archive link for other types). A chosen taxonomy uses the post\'s primary term (Yoast SEO / Rank Math) when set, otherwise its first assigned term; with no term it falls back to the default.', 'scanvexa-seo' ); ?></p>
+				<p class="scvx-field__help"><?php esc_html_e( 'Choose which taxonomy appears in breadcrumbs. Scanvexa uses the primary term when available.', 'scanvexa-seo' ); ?></p>
 			</div>
 
 			<button type="submit" class="scvx-button scvx-button--primary"><?php esc_html_e( 'Save Changes', 'scanvexa-seo' ); ?></button>

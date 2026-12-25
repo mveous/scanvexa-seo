@@ -85,28 +85,6 @@ final class GeneralTab implements View {
 			<input type="hidden" name="tab" value="general" />
 			<?php wp_nonce_field( 'scvx_settings' ); ?>
 
-			<div class="scvx-field">
-				<label for="site_type"><?php esc_html_e( 'What kind of website is this?', 'scanvexa-seo' ); ?></label>
-				<select name="settings[site_type]" id="site_type">
-					<?php
-					$options = array(
-						'blog'      => __( 'Blog', 'scanvexa-seo' ),
-						'business'  => __( 'Business website', 'scanvexa-seo' ),
-						'ecommerce' => __( 'Online store', 'scanvexa-seo' ),
-						'portfolio' => __( 'Portfolio', 'scanvexa-seo' ),
-						'news'      => __( 'News / publisher', 'scanvexa-seo' ),
-						'local'     => __( 'Local business', 'scanvexa-seo' ),
-					);
-					foreach ( $options as $value => $label ) :
-						?>
-						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $general['site_type'], $value ); ?>>
-							<?php echo esc_html( $label ); ?>
-						</option>
-					<?php endforeach; ?>
-				</select>
-				<p class="scvx-field__help"><?php esc_html_e( 'Helps AI tailor recommendations and schema types to your site.', 'scanvexa-seo' ); ?></p>
-			</div>
-
 			<div class="scvx-field scvx-field--checkbox">
 				<label>
 					<input type="checkbox" name="settings[disable_seo_plugin_notices]" value="1" <?php checked( ! empty( $general['disable_seo_plugin_notices'] ) ); ?> />

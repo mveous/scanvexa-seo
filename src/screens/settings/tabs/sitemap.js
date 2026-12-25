@@ -1,145 +1,123 @@
 /**
  * XML sitemap settings.
  */
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
-import { Badge, ErrorBox, Loading } from '../../../components/ui';
-import { DashIcon } from '../../../components/icons';
+import { Button, ErrorBox, Loading } from '../../../components/ui';
 import { SettingsForm, useSection } from '../useSection';
 import { Hint } from '../parts';
+import { Advanced } from '../tabkit';
+import { taxonomyHelp, typeHelp } from '../typeHelp';
 import { Switch } from '../yoast/blocks';
-import { HeadSwitch } from '../yoast/appearance';
-import { Panel, Tile } from '../yoast/panel';
-import { Toggles } from '../yoast/toggles';
+import { Panel, Switches } from '../yoast/panel';
+
+const withItem = ( list, name, on ) => {
+	const rest = list.filter( ( item ) => item !== name );
+	return on ? [ ...rest, name ] : rest;
+};
 
 export default function Tab() {
 	const s = useSection( 'sitemap' );
 	const types = useFetch( 'tools/content-types' );
 	const v = s.values || {};
 	const url = types.data?.sitemap_url;
+	const excluded = v.exclude_post_types || [];
+	const included = v.include_taxonomies || [];
 
 	return (
 		<SettingsForm state={ s }>
 			<Panel
-				lead
 				title={ __( 'XML sitemap', 'scanvexa-seo' ) }
-				description={ __(
-					'A machine-readable list of your public pages, so search engines can discover all of them, including ones with few links pointing to them.',
-					'scanvexa-seo'
-				) }
-				actions={
-					<div className="scvx-gp-headrow">
-						<Badge tone={ v.enabled ? 'ok' : 'off' }>
-							{ v.enabled
-								? __( 'Enabled', 'scanvexa-seo' )
-								: __( 'Disabled', 'scanvexa-seo' ) }
-						</Badge>
-						<HeadSwitch
-							label={ __( 'Enable XML sitemap', 'scanvexa-seo' ) }
-							checked={ !! v.enabled }
-							onChange={ ( on ) => s.setValue( 'enabled', on ) }
-						/>
-					</div>
-				}
+				description={ __( 'A file that lists your pages so search engines can find them.', 'scanvexa-seo' ) }
 			>
-				{ ! v.enabled && (
-					<Hint>
-						{ __(
-							'Off: no sitemap is served. Turn it on so search engines can discover all your public pages.',
-							'scanvexa-seo'
+				<Switch
+					label={ __( 'Enable XML sitemap', 'scanvexa-seo' ) }
+					help={ __( 'Publish the sitemap for search engines.', 'scanvexa-seo' ) }
+					{ ...s.bindToggle( 'enabled' ) }
+				/>
+				{ v.enabled && url && (
+					<div className="scvx-tk-actions">
+						<Button href={ url } target="_blank" rel="noopener noreferrer">
+							{ __( 'Open sitemap', 'scanvexa-seo' ) }
+							<span className="screen-reader-text">
+								{ __( '(opens in a new tab)', 'scanvexa-seo' ) }
+							</span>
+						</Button>
+						{ s.dirty && (
+							<Hint>
+								{ __( 'Save your changes before opening it.', 'scanvexa-seo' ) }
+							</Hint>
 						) }
-					</Hint>
-				) }
-				{ v.enabled && (
-					<Tile className="scvx-gp-state is-on">
-						<DashIcon name="admin-links" size={ 20 } />
-						<div className="scvx-gp-state__body">
-							<p className="scvx-gp-state__title">
-								{ __( 'Your sitemap index', 'scanvexa-seo' ) }
-							</p>
-							{ types.loading && <Loading inline /> }
-							{ url && <code className="scvx-gp-state__code">{ url }</code> }
-							{ s.dirty && (
-								<p className="scvx-gp__desc">
-									{ __(
-										'Save your changes before opening it, so it reflects them.',
-										'scanvexa-seo'
-									) }
-								</p>
-							) }
-						</div>
-						{ url && (
-							<a
-								className="scvx-gp-status__link"
-								href={ url }
-								target="_blank"
-								rel="noopener noreferrer"
-							>
-								{ __( 'Open sitemap', 'scanvexa-seo' ) }
-								<span className="screen-reader-text">
-									{ __( '(opens in a new tab)', 'scanvexa-seo' ) }
-								</span>
-							</a>
-						) }
-					</Tile>
+					</div>
 				) }
 			</Panel>
 
-			{ v.enabled && (
-				<Panel
-					title={ __( 'What to include', 'scanvexa-seo' ) }
-					description={ __(
-						'Pages marked noindex are always left out. Click a content type to switch it.',
+			<Panel
+				title={ __( 'Included content', 'scanvexa-seo' ) }
+				description={ __( 'Pages marked noindex are always left out.', 'scanvexa-seo' ) }
+			>
+				{ types.loading && <Loading inline /> }
+				{ types.error && <ErrorBox message={ types.error } onRetry={ types.reload } /> }
+				{ types.data && (
+					<Switches>
+						{ types.data.post_types.map( ( item ) => (
+							<Switch
+								key={ item.name }
+								label={ sprintf(
+									/* translators: %s: content type name, such as Posts */ __(
+										'Include %s',
+										'scanvexa-seo'
+									),
+									item.label
+								) }
+								help={ typeHelp( item.name ) }
+								checked={ ! excluded.includes( item.name ) }
+								onChange={ ( on ) =>
+									s.setValue(
+										'exclude_post_types',
+										withItem( excluded, item.name, ! on )
+									)
+								}
+							/>
+						) ) }
+						{ types.data.taxonomies.map( ( item ) => (
+							<Switch
+								key={ item.name }
+								label={ sprintf(
+									/* translators: %s: taxonomy name, such as Categories */ __(
+										'Include %s archives',
+										'scanvexa-seo'
+									),
+									item.label
+								) }
+								help={ taxonomyHelp( item.name ) }
+								checked={ included.includes( item.name ) }
+								onChange={ ( on ) =>
+									s.setValue(
+										'include_taxonomies',
+										withItem( included, item.name, on )
+									)
+								}
+							/>
+						) ) }
+					</Switches>
+				) }
+			</Panel>
+
+			<Advanced
+				title={ __( 'Image sitemap', 'scanvexa-seo' ) }
+				description={ __( 'Helps search engines find the images on your pages.', 'scanvexa-seo' ) }
+			>
+				<Switch
+					label={ __( 'Include images', 'scanvexa-seo' ) }
+					help={ __(
+						'List each page’s featured and in-content images.',
 						'scanvexa-seo'
 					) }
-				>
-					{ types.loading && <Loading inline /> }
-					{ types.error && <ErrorBox message={ types.error } onRetry={ types.reload } /> }
-					{ types.data && (
-						<>
-							<Toggles
-								legend={ __( 'Exclude post types', 'scanvexa-seo' ) }
-								help={ __(
-									'Selected post types are left out of the sitemap.',
-									'scanvexa-seo'
-								) }
-								items={ types.data.post_types.map( ( item ) => ( {
-									value: item.name,
-									label: item.label,
-								} ) ) }
-								value={ v.exclude_post_types || [] }
-								onChange={ ( list ) => s.setValue( 'exclude_post_types', list ) }
-							/>
-							<Toggles
-								legend={ __( 'Also include taxonomy archives', 'scanvexa-seo' ) }
-								help={ __(
-									'Selected taxonomies get their archive pages listed.',
-									'scanvexa-seo'
-								) }
-								items={ types.data.taxonomies.map( ( item ) => ( {
-									value: item.name,
-									label: item.label,
-								} ) ) }
-								value={ v.include_taxonomies || [] }
-								onChange={ ( list ) => s.setValue( 'include_taxonomies', list ) }
-							/>
-						</>
-					) }
-					<div className="scvx-gp-section">
-						<div className="scvx-gp-switches">
-							<Switch
-								label={ __( 'Image sitemap', 'scanvexa-seo' ) }
-								help={ __(
-									'List each page’s images (featured and in-content) in the sitemap.',
-									'scanvexa-seo'
-								) }
-								{ ...s.bindToggle( 'include_images' ) }
-							/>
-						</div>
-					</div>
-				</Panel>
-			) }
+					{ ...s.bindToggle( 'include_images' ) }
+				/>
+			</Advanced>
 		</SettingsForm>
 	);
 }

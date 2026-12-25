@@ -4,7 +4,7 @@
  * Variable chips insert into the template field you last edited; each pair
  * shows a live SERP-style preview built from sample values.
  */
-import { useRef, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { useFetch } from '../../../api';
@@ -40,9 +40,17 @@ export function fill( template, sep, overrides = {} ) {
 		.trim();
 }
 
-export function TemplateInput( { label, value, onChange, placeholder, multiline, max, active } ) {
+export function TemplateInput( { label, help, value, onChange, placeholder, multiline, max, active, preselect = false } ) {
 	const id = useUid( 'scvx-st-tpl' );
 	const ref = useRef( null );
+	// Variables go into the last focused field, or the preselected one before any focus.
+	useEffect( () => {
+		if ( active.current?.el === ref.current ) {
+			active.current.onChange = onChange;
+		} else if ( preselect && ! active.current?.el?.isConnected ) {
+			active.current = { el: ref.current, onChange, untouched: true };
+		}
+	} );
 	const Tag = multiline ? 'textarea' : 'input';
 	const over = max > 0 && value.length > max;
 	return (
@@ -72,11 +80,17 @@ export function TemplateInput( { label, value, onChange, placeholder, multiline,
 				rows={ multiline ? 2 : undefined }
 				value={ value }
 				placeholder={ placeholder }
+				aria-describedby={ help ? `${ id }-h` : undefined }
 				onFocus={ () => {
 					active.current = { el: ref.current, onChange };
 				} }
 				onChange={ ( event ) => onChange( event.target.value ) }
 			/>
+			{ help && (
+				<p className="scvx-st-hint" id={ `${ id }-h` }>
+					{ help }
+				</p>
+			) }
 		</div>
 	);
 }

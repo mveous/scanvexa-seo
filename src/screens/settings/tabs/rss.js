@@ -1,10 +1,12 @@
-/** RSS: text added before and after each post in the feeds. */
+/** RSS: text added before and after each post in the feeds, and feed switches. */
 import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { SettingsForm, useSection } from '../useSection';
 import { Hint, useUid } from '../parts';
-import { Panel } from '../yoast/panel';
+import { Advanced } from '../tabkit';
+import { Switch } from '../yoast/blocks';
+import { Panel, Switches } from '../yoast/panel';
 
 // The variables SiteOutput::filter_feed_content() fills in.
 const VARS = () => [
@@ -13,6 +15,49 @@ const VARS = () => [
 	[ 'author', __( 'Author display name', 'scanvexa-seo' ) ],
 	[ 'postlink', __( 'Link to the post, with its title as the text', 'scanvexa-seo' ) ],
 	[ 'bloglink', __( 'Link to your site, with the site title as the text', 'scanvexa-seo' ) ],
+];
+
+const FEEDS = [
+	[
+		'disable_comment_feeds',
+		__( 'Disable comment feeds', 'scanvexa-seo' ),
+		__( 'Feeds of new comments, for the whole site and for each post.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_global',
+		__( 'Disable the site-wide post feed', 'scanvexa-seo' ),
+		__( 'The main feed of your latest posts, usually at /feed/.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_author',
+		__( 'Disable author feeds', 'scanvexa-seo' ),
+		__( 'A feed of the latest posts by each author.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_post_types',
+		__( 'Disable post type feeds', 'scanvexa-seo' ),
+		__( 'A feed of the latest items in each custom content type, such as products.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_categories',
+		__( 'Disable category feeds', 'scanvexa-seo' ),
+		__( 'A feed of the latest posts in each category.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_tags',
+		__( 'Disable tag feeds', 'scanvexa-seo' ),
+		__( 'A feed of the latest posts with each tag.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_custom_tax',
+		__( 'Disable custom taxonomy feeds', 'scanvexa-seo' ),
+		__( 'Feeds for other groups, such as product categories.', 'scanvexa-seo' ),
+	],
+	[
+		'disable_feed_search',
+		__( 'Disable search feeds', 'scanvexa-seo' ),
+		__( 'A feed of the results for each search on your site.', 'scanvexa-seo' ),
+	],
 ];
 
 function Field( { label, help, value, onChange, active } ) {
@@ -68,19 +113,15 @@ export default function Rss() {
 	return (
 		<SettingsForm state={ s }>
 			<Panel
-				lead
-				title={ __( 'RSS feed', 'scanvexa-seo' ) }
+				title={ __( 'Feed content', 'scanvexa-seo' ) }
 				description={ __(
-					'Add a line of text before or after each post in your feeds, for example a link back to the original post so copies on other sites point to you. Leave both empty to change nothing.',
+					'Add text before or after each post in an RSS feed, such as a link back to the original.',
 					'scanvexa-seo'
 				) }
 			>
 				<div className="scvx-gp-tpl">
 					<Field
-						label={ __(
-							'Content to put before each post in the feed',
-							'scanvexa-seo'
-						) }
+						label={ __( 'Before each post', 'scanvexa-seo' ) }
 						help={ __(
 							'Shown above the post content. Basic HTML is allowed.',
 							'scanvexa-seo'
@@ -90,7 +131,7 @@ export default function Rss() {
 						active={ active }
 					/>
 					<Field
-						label={ __( 'Content to put after each post in the feed', 'scanvexa-seo' ) }
+						label={ __( 'After each post', 'scanvexa-seo' ) }
 						help={ __(
 							'Shown below the post content. Basic HTML is allowed.',
 							'scanvexa-seo'
@@ -124,7 +165,6 @@ export default function Rss() {
 										onMouseDown={ ( event ) => event.preventDefault() }
 										onClick={ () => insert( name ) }
 									>
-										<span aria-hidden="true">+ </span>
 										{ `%${ name }%` }
 									</button>
 								</li>
@@ -138,6 +178,25 @@ export default function Rss() {
 					</div>
 				</div>
 			</Panel>
+			<Advanced
+				title={ __( 'Disable feeds', 'scanvexa-seo' ) }
+				description={ __( 'Turn off the feeds your site does not need.', 'scanvexa-seo' ) }
+			>
+				<Switches>
+					<Switch
+						label={ __( 'Disable all RSS and Atom feeds', 'scanvexa-seo' ) }
+						help={ __(
+							'Turn this on only if you do not use feeds. Disabled feeds redirect to the home page.',
+							'scanvexa-seo'
+						) }
+						{ ...s.bindToggle( 'disable_feeds' ) }
+					/>
+					{ ! s.values?.disable_feeds &&
+						FEEDS.map( ( [ key, label, help ] ) => (
+							<Switch key={ key } label={ label } help={ help } { ...s.bindToggle( key ) } />
+						) ) }
+				</Switches>
+			</Advanced>
 		</SettingsForm>
 	);
 }

@@ -166,6 +166,7 @@ final class SettingsApi extends AbstractController {
 				'post_types' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name, 'nav' => (bool) $t->show_in_nav_menus ), $types ) ),
 				'taxonomies' => array_values( array_map( static fn( $t ) => array( 'name' => $t->name, 'label' => $t->labels->name, 'nav' => (bool) $t->show_in_nav_menus ), $taxes ) ),
 				'variables'  => $vars,
+				'site_name'  => get_bloginfo( 'name' ),
 				'separator'  => (string) $this->settings()->get( 'seo', 'title_separator', '-' ),
 			)
 		);

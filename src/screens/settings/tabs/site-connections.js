@@ -1,20 +1,25 @@
 /** Site connections: webmaster tool verification codes (output on the home page only). */
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { TextField } from '../../../components/ui';
+import { Link } from '../../../app/router';
+import { Advanced } from '../tabkit';
 import { SettingsForm, useSection } from '../useSection';
-import { Grid, Panel, Tile } from '../yoast/panel';
+import { Grid, Panel } from '../yoast/panel';
 
 const MAIN = [
-	[ 'verify_google', __( 'Google Search Console', 'scanvexa-seo' ) ],
-	[ 'verify_bing', __( 'Bing Webmaster Tools', 'scanvexa-seo' ) ],
+	[ 'verify_google', __( 'Google verification', 'scanvexa-seo' ), 'Google Search Console' ],
+	[ 'verify_bing', __( 'Bing verification', 'scanvexa-seo' ), 'Bing Webmaster Tools' ],
 ];
 const OTHER = [
-	[ 'verify_ahrefs', __( 'Ahrefs Webmaster Tools', 'scanvexa-seo' ) ],
-	[ 'verify_pinterest', __( 'Pinterest', 'scanvexa-seo' ) ],
-	[ 'verify_baidu', __( 'Baidu Webmaster Tools', 'scanvexa-seo' ) ],
-	[ 'verify_yandex', __( 'Yandex Webmaster Tools', 'scanvexa-seo' ) ],
+	[ 'verify_ahrefs', __( 'Ahrefs verification', 'scanvexa-seo' ), 'Ahrefs Webmaster Tools' ],
+	[ 'verify_pinterest', __( 'Pinterest verification', 'scanvexa-seo' ), 'Pinterest' ],
+	[ 'verify_baidu', __( 'Baidu verification', 'scanvexa-seo' ), 'Baidu' ],
+	[ 'verify_yandex', __( 'Yandex verification', 'scanvexa-seo' ), 'Yandex Webmaster' ],
 ];
+const proves = ( service ) =>
+	/* translators: %s: name of a webmaster service, such as Google Search Console */
+	sprintf( __( 'Proves to %s that you own this site.', 'scanvexa-seo' ), service );
 
 export default function SiteConnections() {
 	const s = useSection( 'output' );
@@ -23,47 +28,47 @@ export default function SiteConnections() {
 	return (
 		<SettingsForm state={ s }>
 			<Panel
-				lead
-				title={ __( 'Site connections', 'scanvexa-seo' ) }
+				title={ __( 'Webmaster verification', 'scanvexa-seo' ) }
 				description={ __(
-					'Paste the verification code, or the whole <meta> tag, that each service gives you. Scanvexa adds it to your home page only.',
+					'Paste the verification code or the HTML meta tag supplied by the service.',
 					'scanvexa-seo'
 				) }
 			>
 				<Grid>
-					{ MAIN.map( ( [ key, label ] ) => (
-						<Tile key={ key } className="scvx-gp-verify">
-							<span className="scvx-gp-verify__tag">
-								{ __( 'Recommended', 'scanvexa-seo' ) }
-							</span>
-							<TextField
-								label={ label }
-								placeholder={ placeholder }
-								{ ...s.bind( key ) }
-							/>
-						</Tile>
-					) ) }
-				</Grid>
-			</Panel>
-
-			<Panel
-				title={ __( 'Other webmaster & social verifications', 'scanvexa-seo' ) }
-				description={ __(
-					'Optional codes for other search engines and tools.',
-					'scanvexa-seo'
-				) }
-			>
-				<Grid>
-					{ OTHER.map( ( [ key, label ] ) => (
+					{ MAIN.map( ( [ key, label, service ] ) => (
 						<TextField
 							key={ key }
 							label={ label }
+							help={ proves( service ) }
 							placeholder={ placeholder }
 							{ ...s.bind( key ) }
 						/>
 					) ) }
 				</Grid>
+				<p className="scvx-st-hint">
+					{ __( 'Already verified?', 'scanvexa-seo' ) }{ ' ' }
+					<Link params={ { tab: 'google' } }>
+						{ __( 'Connect Google to see performance data', 'scanvexa-seo' ) }
+					</Link>
+				</p>
 			</Panel>
+
+			<Advanced
+				title={ __( 'Other services', 'scanvexa-seo' ) }
+				description={ __( 'Verification codes for Ahrefs, Pinterest, Baidu and Yandex.', 'scanvexa-seo' ) }
+			>
+				<Grid>
+					{ OTHER.map( ( [ key, label, service ] ) => (
+						<TextField
+							key={ key }
+							label={ label }
+							help={ proves( service ) }
+							placeholder={ placeholder }
+							{ ...s.bind( key ) }
+						/>
+					) ) }
+				</Grid>
+			</Advanced>
 		</SettingsForm>
 	);
 }

@@ -201,24 +201,19 @@ export function Meter( { value, max, tone = 'ok', label } ) {
 }
 
 export function SaveBar( { dirty, saving, onReset, saveLabel } ) {
-	// Nothing changed: no bar. It appears as soon as a field is edited.
-	if ( ! dirty && ! saving ) {
-		return null;
-	}
-	let message = __( 'All changes saved', 'scanvexa-seo' );
+	let message = __( 'No unsaved changes', 'scanvexa-seo' );
 	if ( saving ) {
 		message = __( 'Saving…', 'scanvexa-seo' );
 	} else if ( dirty ) {
-		message = __( 'You have unsaved changes', 'scanvexa-seo' );
+		message = __( 'Unsaved changes', 'scanvexa-seo' );
 	}
 	return (
 		<div className={ cx( 'scvx-st-savebar', dirty && 'is-dirty' ) }>
 			<span className="scvx-st-savebar__msg" role="status" aria-live="polite">
-				<span className="scvx-st-savebar__dot" aria-hidden="true" />
 				{ message }
 			</span>
-			{ dirty && onReset && (
-				<Button ghost onClick={ onReset } disabled={ saving }>
+			{ onReset && (
+				<Button type="button" onClick={ onReset } disabled={ ! dirty || saving }>
 					{ __( 'Discard', 'scanvexa-seo' ) }
 				</Button>
 			) }
@@ -227,7 +222,6 @@ export function SaveBar( { dirty, saving, onReset, saveLabel } ) {
 				type="submit"
 				loading={ saving }
 				disabled={ ! dirty || saving }
-				accessibleWhenDisabled
 			>
 				{ saveLabel || __( 'Save changes', 'scanvexa-seo' ) }
 			</Button>
