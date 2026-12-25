@@ -6,7 +6,8 @@
 	"scripts": {
 		"build": "node scripts/build.js",
 		"start": "wp-scripts start --webpack-src-dir=src --output-path=build",
-		"lint:js": "wp-scripts lint-js src"
+		"lint:js": "wp-scripts lint-js src",
+		"zip": "npm run build && node scripts/zip.js"
 	},
 	"devDependencies": {
 		"@wordpress/scripts": "^30.0.0"

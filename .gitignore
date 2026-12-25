@@ -1,19 +1,32 @@
+# Only local and generated files belong here. Everything users need must stay in
+# Git, including build/ and includes/ai-providers/vendor/.
+
 # OS cruft
 .DS_Store
 Thumbs.db
 
-# Editors/IDEs
+# Editors/IDEs and personal tool settings
 .idea/
 .vscode/
 *.sublime-project
 *.sublime-workspace
+.claude/settings.local.json
 
 # Logs & local env
 *.log
 .env
 
-# Node (not used yet, but harmless to ignore if introduced)
+# Node packages and build leftovers
 node_modules/
+/build/*.map
+/.build.lock/
+
+# Root Composer packages: test and code-check tools only, "composer install" brings
+# them back. Keep the "/" in front, so the bundled AI libraries stay in Git.
+/vendor/
+
+# Bundled AI provider SDKs ship their own test suites upstream; never track them.
+/includes/ai-providers/vendor/wordpress/*/tests/
 
 # PHPUnit run artifacts
 .phpunit.result.cache
@@ -21,25 +34,3 @@ node_modules/
 
 # Packaged release zips built locally
 /*.zip
-
-# Dev-only composer dependencies (require-dev): never ship or track these.
-# Keep this list in sync with .distignore's require-dev exclusions.
-vendor/bin/
-vendor/dealerdirect/
-vendor/myclabs/
-vendor/nikic/
-vendor/phar-io/
-vendor/phpcompatibility/
-vendor/phpcsstandards/
-vendor/phpunit/
-vendor/sebastian/
-vendor/squizlabs/
-vendor/theseer/
-vendor/wp-coding-standards/
-vendor/yoast/
-
-# Bundled AI provider SDKs ship their own test suites upstream; never track them.
-includes/ai-providers/vendor/wordpress/*/tests/
-node_modules/
-build/*.map
-.build.lock/

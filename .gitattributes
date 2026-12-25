@@ -23,23 +23,20 @@
 
 # Keep these out of GitHub's "Download ZIP"/git-archive output. Mirrors
 # .distignore, which governs the WordPress.org SVN release package.
-.gitattributes export-ignore
-.gitignore export-ignore
-.distignore export-ignore
+# Folder names have no "/" at the end here: Git attributes expect it that way.
+.* export-ignore
+/src export-ignore
+/scripts export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
+/webpack.config.js export-ignore
+/tests export-ignore
+/docs export-ignore
+/*.md export-ignore
 phpunit.xml.dist export-ignore
 phpcs.xml.dist export-ignore
-tests/ export-ignore
-includes/ai-providers/vendor/wordpress/*/tests/ export-ignore
-vendor/bin/ export-ignore
-vendor/dealerdirect/ export-ignore
-vendor/myclabs/ export-ignore
-vendor/nikic/ export-ignore
-vendor/phar-io/ export-ignore
-vendor/phpcompatibility/ export-ignore
-vendor/phpcsstandards/ export-ignore
-vendor/phpunit/ export-ignore
-vendor/sebastian/ export-ignore
-vendor/squizlabs/ export-ignore
-vendor/theseer/ export-ignore
-vendor/wp-coding-standards/ export-ignore
-vendor/yoast/ export-ignore
+/vendor export-ignore
+/composer.json export-ignore
+/composer.lock export-ignore
+/includes/ai-providers/vendor/wordpress/*/tests export-ignore
+/includes/ai-providers/vendor/wordpress/*/composer.lock export-ignore

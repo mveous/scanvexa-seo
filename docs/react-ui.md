@@ -16,6 +16,7 @@ Every admin screen of Scanvexa SEO is a React screen. The goals are **lightweigh
 ## Building
 
 - `npm run build` (never `npm install`, never add dependencies). It takes a lock, so concurrent builds are safe; just run it and wait. It writes `build/` (shared). Do not edit or commit `build/` by hand.
+- `npm run zip` builds, then packs `scanvexa-seo.zip` in the plugin folder for uploading to a site. `.distignore` decides what stays out.
 - Lint your screen: `npx wp-scripts lint-js src/screens/<id>` (fix real errors; ignore pure style nits you cannot auto-fix).
 - A screen must stay small: aim for **< 20 KB minified**. Import only what you use. No big static data in JS.
 

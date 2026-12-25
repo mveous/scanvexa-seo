@@ -1,40 +1,39 @@
-phpunit.xml.dist
-phpcs.xml.dist
-# composer.json/composer.lock (root and includes/ai-providers/) ship in the
-# release: they're the configuration needed to rebuild/obtain the bundled
-# libraries, not dev tooling, so they stay.
-# vendor/ ships in the release: it carries the WordPress AI Client SDK
-# (wordpress/wp-ai-client + wordpress/ai-provider-for-{openai,google,anthropic}
-# and their runtime deps), a required runtime dependency. Only the
-# require-dev (lint/test tooling) subtrees are excluded below.
-vendor/bin/
-vendor/dealerdirect/
-vendor/myclabs/
-vendor/nikic/
-vendor/phar-io/
-vendor/phpcompatibility/
-vendor/phpcsstandards/
-vendor/phpunit/
-vendor/sebastian/
-vendor/squizlabs/
-vendor/theseer/
-vendor/wp-coding-standards/
-vendor/yoast/
-# Bundled AI provider SDKs carry their own unit test suites upstream;
-# strip them the same way the root vendor/ dev tooling is stripped above.
-includes/ai-providers/vendor/wordpress/*/tests/
-node_modules/
-.git*
-.editorconfig
-*.md
+# What stays out of the release. Users get only what the plugin needs to run:
+# scanvexa-seo.php, uninstall.php, readme.txt, admin/, build/, includes/, languages/
+#
+# Keep the "/" in front of folder names. A plain "src/" or "vendor/" matches at
+# any depth and would also remove the AI libraries in includes/ai-providers/vendor/.
 
-# Dev-only: never ship in a release build.
+# Hidden files: Git, editor and local tool settings, .env
+.*
+
+# JavaScript sources and build tools (the compiled files are in build/)
+/src/
+/scripts/
+/node_modules/
+/package.json
+/package-lock.json
+/webpack.config.js
+/build/*.map
+
+# Tests and notes for developers
 /tests/
 /docs/
-/.claude/
+/*.md
+phpunit.xml.dist
+phpcs.xml.dist
 
-# React sources and Node tooling are build-time only; the compiled build/ folder ships.
-node_modules/
-src/
-package.json
-package-lock.json
+# The root Composer project only installs test and code-check tools.
+/vendor/
+/composer.json
+/composer.lock
+
+# The AI libraries ship, without their own tests and lock files.
+# includes/ai-providers/composer.json and composer.lock stay: they reinstall them.
+/includes/ai-providers/vendor/wordpress/*/tests/
+/includes/ai-providers/vendor/wordpress/*/composer.lock
+
+# Local leftovers
+Thumbs.db
+*.log
+*.zip
