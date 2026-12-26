@@ -88,6 +88,12 @@
 	margin: 0;
 }
 
+/* Keep WordPress admin banners outside the Scanvexa workflow. Core can move
+   notices under the first heading, so their position in the DOM can vary. */
+#wpbody-content:has(.scvx-wrap, .scvx-react-wrap) :is(.notice, div.updated, div.error, .update-nag):not(.scvx-wrap .inline, .scvx-page .inline) {
+	display: none;
+}
+
 /* Topbar */
 .scvx-topbar {
 	box-sizing: border-box;
@@ -1594,6 +1600,58 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 	border-radius: var(--scvx-radius);
 	box-shadow: var(--scvx-shadow-sm);
 }
+
+.scvx-setup-notice {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--scvx-sp-3) var(--scvx-sp-5);
+	margin: 14px 20px 0 0;
+	padding: var(--scvx-sp-3) var(--scvx-sp-4);
+	border: 1px solid var(--scvx-border);
+	border-inline-start: 3px solid var(--scvx-primary);
+	border-radius: var(--scvx-radius);
+	background: var(--scvx-primary-soft);
+}
+.scvx-setup-notice__copy {
+	flex: 1 1 220px;
+	min-width: 0;
+}
+.scvx-setup-notice__copy strong {
+	color: var(--scvx-primary-ink);
+}
+.scvx-setup-notice__copy p {
+	margin: 2px 0 0;
+	color: var(--scvx-muted);
+}
+.scvx-setup-notice__actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--scvx-sp-2) var(--scvx-sp-3);
+}
+.scvx-setup-notice__actions .scvx-button {
+	box-sizing: border-box;
+}
+.scvx-setup-notice__dismiss {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--scvx-action-height);
+	padding-inline: var(--scvx-sp-1);
+	color: var(--scvx-primary-dark);
+}
+.scvx-setup-notice__dismiss:focus-visible {
+	border-radius: var(--scvx-radius-sm);
+	outline: 2px solid var(--scvx-primary);
+	outline-offset: 2px;
+}
+@media (max-width: 782px) {
+	.scvx-setup-notice {
+		margin-right: 10px;
+	}
+}
+
 @supports not (backdrop-filter: blur(1px)) {
 	.scvx-topbar {
 		background: var(--scvx-card);

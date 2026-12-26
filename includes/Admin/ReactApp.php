@@ -217,6 +217,7 @@ final class ReactApp implements Registrable {
 			),
 			// "Run the setup wizard again" in the settings sidebar: resets the wizard to step 1.
 			'setupRestartUrl' => has_action( 'admin_post_scvx_onboarding_restart' ) ? esc_url_raw( add_query_arg( array( 'action' => 'scvx_onboarding_restart', '_wpnonce' => wp_create_nonce( 'scvx_onboarding' ) ), admin_url( 'admin-post.php' ) ) ) : '',
+			'setupNotice'     => self::SETUP === $screen ? null : apply_filters( 'scvx_setup_notice', null ),
 			'settings'  => self::SETTINGS === $screen ? ( new SettingsView( Plugin::instance()->get( 'admin.settings' ) ) )->nav_data() : null,
 			'locale'    => get_user_locale(),
 			'dateFormat' => get_option( 'date_format' ),

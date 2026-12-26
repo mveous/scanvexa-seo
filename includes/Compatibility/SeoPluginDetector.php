@@ -127,7 +127,7 @@ final class SeoPluginDetector implements Registrable {
 		}
 
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-		if ( $screen && false === strpos( (string) $screen->id, 'scanvexa-seo' ) && 'plugins' !== $screen->id ) {
+		if ( ! $screen || 'plugins' !== $screen->id ) {
 			return;
 		}
 

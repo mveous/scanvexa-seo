@@ -254,6 +254,21 @@ function TopBar( { config } ) {
 	);
 }
 
+function SetupNotice( { notice } ) {
+	return (
+		<aside className="scvx-setup-notice" aria-label={ notice.title }>
+			<div className="scvx-setup-notice__copy">
+				<strong>{ notice.title }</strong>
+				<p>{ notice.description }</p>
+			</div>
+			<div className="scvx-setup-notice__actions">
+				<a className="scvx-button scvx-button--primary" href={ notice.setupUrl }>{ notice.setupLabel }</a>
+				<a className="scvx-setup-notice__dismiss" href={ notice.dismissUrl }>{ notice.dismissLabel }</a>
+			</div>
+		</aside>
+	);
+}
+
 export default function App( { config } ) {
 	const isSetup = config.screen === 'setup';
 	const settingsFallback = isSetup
@@ -268,6 +283,7 @@ export default function App( { config } ) {
 		<ToastProvider>
 			<div className="scvx-wrap">
 				{ ! isSetup && <TopBar config={ config } /> }
+				{ ! isSetup && config.setupNotice && <SetupNotice notice={ config.setupNotice } /> }
 				<div className="scvx-page">
 					<ErrorBoundary settingsFallback={ settingsFallback }>
 						<Suspense fallback={ <Loading /> }>

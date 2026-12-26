@@ -31,7 +31,9 @@ final class OnboardingModule implements Registrable {
 
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_page' ) );
-		add_action( 'admin_notices', array( $this, 'maybe_render_notice' ) );
+		add_action( 'admin_notices', array( $this, 'maybe_render_activation_notice' ) );
+		add_action( 'scvx_after_admin_header', array( $this, 'render_setup_notice' ) );
+		add_filter( 'scvx_setup_notice', array( $this, 'setup_notice' ), 10, 0 );
 		add_action( 'admin_post_scvx_onboarding_dismiss', array( $this, 'handle_dismiss' ) );
 		add_action( 'admin_post_scvx_onboarding_restart', array( $this, 'handle_restart' ) );
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
@@ -102,11 +104,13 @@ final class OnboardingModule implements Registrable {
 		}
 
 		?>
-		<div class="notice notice-error">
-			<p>
-				<?php esc_html_e( 'The setup wizard could not load.', 'scanvexa-seo' ); ?>
-				<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) ); ?>"><?php esc_html_e( 'Open Settings', 'scanvexa-seo' ); ?></a>
-			</p>
+		<div class="wrap scvx-wrap">
+			<div class="notice notice-error inline">
+				<p>
+					<?php esc_html_e( 'The setup wizard could not load.', 'scanvexa-seo' ); ?>
+					<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) ); ?>"><?php esc_html_e( 'Open Settings', 'scanvexa-seo' ); ?></a>
+				</p>
+			</div>
 		</div>
 		<?php
 	}
@@ -115,32 +119,66 @@ final class OnboardingModule implements Registrable {
 	// Notice and admin-post handlers.
 	// -----------------------------------------------------------------
 
-	public function maybe_render_notice(): void {
+	/** @return array<string,string>|null */
+	public function setup_notice(): ?array {
 		if ( ! $this->can_manage() ) {
-			return;
+			return null;
 		}
 
 		$state = self::get_state();
 		if ( $state['completed'] || $state['dismissed'] ) {
-			return;
+			return null;
 		}
 
-		$page   = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check.
-		$ours   = 0 === strpos( $page, 'scanvexa-seo' ) && self::PAGE_SLUG !== $page;
+		return array(
+			'title'        => __( 'Finish setting up Scanvexa SEO', 'scanvexa-seo' ),
+			'description'  => __( 'Set your site details and SEO essentials.', 'scanvexa-seo' ),
+			'setupLabel'   => __( 'Open the setup wizard', 'scanvexa-seo' ),
+			'setupUrl'     => self::page_url(),
+			'dismissLabel' => __( 'Dismiss', 'scanvexa-seo' ),
+			'dismissUrl'   => add_query_arg(
+				array( 'action' => 'scvx_onboarding_dismiss', '_wpnonce' => wp_create_nonce( 'scvx_onboarding' ) ),
+				admin_url( 'admin-post.php' )
+			),
+		);
+	}
+
+	public function render_setup_notice(): void {
+		$notice = $this->setup_notice();
+		if ( ! $notice ) {
+			return;
+		}
+		?>
+		<aside class="scvx-setup-notice" aria-label="<?php echo esc_attr( $notice['title'] ); ?>">
+			<div class="scvx-setup-notice__copy">
+				<strong><?php echo esc_html( $notice['title'] ); ?></strong>
+				<p><?php echo esc_html( $notice['description'] ); ?></p>
+			</div>
+			<div class="scvx-setup-notice__actions">
+				<a class="scvx-button scvx-button--primary" href="<?php echo esc_url( $notice['setupUrl'] ); ?>"><?php echo esc_html( $notice['setupLabel'] ); ?></a>
+				<a class="scvx-setup-notice__dismiss" href="<?php echo esc_url( $notice['dismissUrl'] ); ?>"><?php echo esc_html( $notice['dismissLabel'] ); ?></a>
+			</div>
+		</aside>
+		<?php
+	}
+
+	public function maybe_render_activation_notice(): void {
 		$screen = get_current_screen();
 		// The Plugins screen is where people land after activating: point the way once, until the wizard was opened.
-		if ( ! $ours && ( $state['exists'] || ! $screen || 'plugins' !== $screen->id ) ) {
+		if ( ! $screen || 'plugins' !== $screen->id || self::get_state()['exists'] ) {
+			return;
+		}
+		$notice = $this->setup_notice();
+		if ( ! $notice ) {
 			return;
 		}
 
-		$dismiss = wp_nonce_url( admin_url( 'admin-post.php?action=scvx_onboarding_dismiss' ), 'scvx_onboarding' );
 		?>
 		<div class="notice notice-info">
 			<p>
-				<strong><?php esc_html_e( 'Finish setting up Scanvexa SEO', 'scanvexa-seo' ); ?></strong>
-				&mdash; <?php esc_html_e( 'it takes about two minutes.', 'scanvexa-seo' ); ?>
-				<a class="button button-primary" href="<?php echo esc_url( self::page_url() ); ?>"><?php esc_html_e( 'Open the setup wizard', 'scanvexa-seo' ); ?></a>
-				<a class="button" href="<?php echo esc_url( $dismiss ); ?>"><?php esc_html_e( 'Dismiss', 'scanvexa-seo' ); ?></a>
+				<strong><?php echo esc_html( $notice['title'] ); ?></strong>
+				<a class="button button-primary" href="<?php echo esc_url( $notice['setupUrl'] ); ?>"><?php echo esc_html( $notice['setupLabel'] ); ?></a>
+				<a class="button" href="<?php echo esc_url( $notice['dismissUrl'] ); ?>"><?php echo esc_html( $notice['dismissLabel'] ); ?></a>
 			</p>
 		</div>
 		<?php

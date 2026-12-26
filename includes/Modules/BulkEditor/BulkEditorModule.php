@@ -102,7 +102,7 @@ final class BulkEditorModule implements Registrable {
 				data-scvx-load-error="<?php esc_attr_e( 'Could not load this tab. Try again.', 'scanvexa-seo' ); ?>"
 				data-scvx-discard="<?php esc_attr_e( 'Discard unsaved changes and switch content?', 'scanvexa-seo' ); ?>">
 			<?php if ( null !== $saved ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: number of posts */ _n( '%d page updated.', '%d pages updated.', $saved, 'scanvexa-seo' ), $saved ) ); ?></p></div>
+				<div class="notice notice-success inline is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: number of posts */ _n( '%d page updated.', '%d pages updated.', $saved, 'scanvexa-seo' ), $saved ) ); ?></p></div>
 			<?php endif; ?>
 
 			<div class="scvx-card scvx-bulk scvx-bulk__toolbar">

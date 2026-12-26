@@ -79,6 +79,7 @@ final class HeaderPartial implements View {
 				</nav>
 			</header>
 		<?php
+		do_action( 'scvx_after_admin_header' );
 		if ( ! $this->keep_open ) {
 			echo '</div>';
 		}
