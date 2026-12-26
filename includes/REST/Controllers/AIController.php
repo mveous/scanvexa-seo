@@ -1,9 +1,8 @@
 <?php
 /**
- * POST /scvx/v1/ai/generate — the single entry point the editor UI
- * uses for every AI-assisted generation feature. Dispatches to the
- * matching generator; every generator enforces the usage limit and
- * sanitizes AI output before it's ever returned to the browser.
+ * POST /scvx/v1/ai/generate: single endpoint the editor UI uses for all
+ * AI generation features. Routes to the matching generator, which checks
+ * usage limits and cleans the output before returning it to the browser.
  *
  * @package Scvx\REST\Controllers
  */

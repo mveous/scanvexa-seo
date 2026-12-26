@@ -1,6 +1,6 @@
 <?php
 /**
- * POST /scvx/v1/analyze — live SEO analysis for a single post, used by
+ * POST /scvx/v1/analyze: live SEO analysis for a single post, used by
  * the block editor sidebar.
  *
  * @package Scvx\REST\Controllers

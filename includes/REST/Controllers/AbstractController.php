@@ -1,7 +1,7 @@
 <?php
 /**
- * Shared plumbing for REST controllers: namespace, permission helpers,
- * and consistent response shapes.
+ * Shared helpers for REST controllers: namespace, permission checks,
+ * and standard response formats.
  *
  * @package Scvx\REST\Controllers
  */
@@ -22,7 +22,7 @@ abstract class AbstractController {
 	abstract public function register_routes(): void;
 
 	/**
-	 * Build a `permission_callback` bound to a CapabilityManager action.
+	 * Build a `permission_callback` for a CapabilityManager action.
 	 */
 	protected function permission( string $action ): callable {
 		return static function () use ( $action ): bool {

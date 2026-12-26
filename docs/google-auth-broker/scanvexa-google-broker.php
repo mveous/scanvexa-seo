@@ -115,7 +115,7 @@ final class Scvx_Google_Broker {
 	}
 
 	// ---------------------------------------------------------------------
-	// Flow steps (unit-tested; the REST handlers below are thin wrappers).
+	// Flow steps (unit-tested; the REST handlers below just call these).
 	// ---------------------------------------------------------------------
 
 	/**
@@ -158,7 +158,7 @@ final class Scvx_Google_Broker {
 	}
 
 	/**
-	 * Step 2: Google came back with a code. Exchange it, park the tokens behind a
+	 * Step 2: Google sent back a code. Exchange it, store the tokens under a
 	 * one-time grant, and return the URL to send the browser back to the site.
 	 *
 	 * @return string URL on the site's own return address (with grant or error).

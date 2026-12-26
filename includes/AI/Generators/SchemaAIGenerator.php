@@ -1,8 +1,7 @@
 <?php
 /**
- * AI-assisted schema.org JSON-LD generation for a single post, for any
- * schema.org type the caller requests — the underlying prompt and AI
- * response are generic, not type-specific.
+ * AI-assisted schema.org JSON-LD generation for a single post. Works for
+ * any schema.org type requested, using a generic prompt and response.
  *
  * @package Scvx\AI\Generators
  */

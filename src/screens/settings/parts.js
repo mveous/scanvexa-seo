@@ -1,6 +1,6 @@
 /**
  * Settings building blocks (stable API, safe to reuse from any settings tab).
- * Styles live in ./style.css, tokens only.
+ * Styles live in ./style.css using CSS variables.
  *
  *   <SettingsCard title description? icon? actions? collapsible? defaultOpen? >
  *       A card section: icon tile + heading + one-line help, then the body.
@@ -15,7 +15,7 @@
  *   <Hint tone? >text</Hint>                     Inline validation/help line (tone: warn | danger | ok).
  *   <SettingsStack>                              Vertical stack with consistent gaps for cards.
  *   <SaveBar dirty saving onReset? saveLabel? >  Sticky single save area (used by SettingsForm).
- *   useUid( prefix )                             Stable unique id for label/aria wiring.
+ *   useUid( prefix )                             Stable unique id for labels and ARIA attributes.
  *
  * Wrap a tab in <SettingsForm state={ s }> (./useSection.js): it renders the stack and the SaveBar.
  */

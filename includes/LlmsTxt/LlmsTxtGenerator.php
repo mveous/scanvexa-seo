@@ -126,7 +126,7 @@ final class LlmsTxtGenerator implements Registrable {
 			}
 		}
 
-		// Yoast SEO ships its own llms.txt feature behind this option.
+		// Check if another active SEO plugin is already generating llms.txt.
 		if ( class_exists( '\WPSEO_Options' ) && \WPSEO_Options::get( 'enable_llms_txt', false ) ) {
 			return array(
 				'type'    => 'plugin',

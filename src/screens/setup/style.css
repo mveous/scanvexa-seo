@@ -1,4 +1,4 @@
-/* Focused onboarding layout using the Scanvexa admin palette. */
+/* Setup wizard layout. */
 .scvx-wizard {
 	max-inline-size: 760px;
 	margin: clamp(16px, 4vw, 48px) auto;
@@ -108,7 +108,7 @@
 	font-weight: 650;
 }
 
-/* Step 2 and 4 are forms: left-align their content */
+/* Steps 2 and 4 are forms, so left-align their content. */
 .scvx-wizard__fieldset, .scvx-wizard__field, .scvx-wizard__toggles {
 	text-align: start;
 }

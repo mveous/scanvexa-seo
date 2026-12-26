@@ -1,5 +1,5 @@
-/* React app layer. Tokens + shared .scvx-* components live in admin/css/admin.css.
- * This file restyles @wordpress/components under .scvx-wrap and holds the nav/toast bits. */
+/* React app styles. Shared variables and .scvx-* classes live in admin/css/admin.css.
+ * This file restyles @wordpress/components inside .scvx-wrap and covers nav/toasts. */
 .scvx-app .scvx-topbar__tag {
 	display: none;
 }
@@ -413,7 +413,7 @@
 	margin: 0;
 }
 
-/* Emotion-styled WP labels carry their own uppercase 11px style: normalise them */
+/* Override WordPress's default uppercase 11px styling on input labels. */
 .scvx-wrap label.components-input-control__label {
 	text-transform: none !important;
 	font-size: var(--scvx-fs-sm) !important;

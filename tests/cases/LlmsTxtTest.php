@@ -8,7 +8,7 @@ use Scvx\Admin\Settings;
 use Scvx\LlmsTxt\LlmsTxtGenerator;
 use Scvx\LlmsTxt\LlmsTxtValidator;
 
-// --- Stubs specific to these tests (adversarial: the query ignores its filters). ---
+// --- Stubs for these tests (the query ignores its filters on purpose). ---
 if ( ! class_exists( 'WP_Query' ) ) {
 	class WP_Query {
 		public $posts = array();

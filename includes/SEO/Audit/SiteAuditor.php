@@ -1,8 +1,8 @@
 <?php
 /**
- * Full-site SEO scanner. Runs in small batches (never a single expensive
- * synchronous pass over the whole site) so it's safe to call from a REST
- * request (one batch, for instant dashboard feedback).
+ * Full-site SEO scanner. Runs in small batches instead of scanning the whole
+ * site at once, so a REST request can safely run one batch for quick
+ * dashboard feedback.
  *
  * @package Scvx\SEO\Audit
  */
@@ -201,7 +201,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * Persist a legacy queue as cursor state and drop the queue option.
+	 * Save an old queue as cursor state and remove the old option.
 	 * Called under the scan lock, before the first batch after an upgrade.
 	 */
 	private function migrate_legacy_queue(): void {
@@ -230,8 +230,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * Published post IDs in (cursor, boundary], ascending. Keyset pagination on
-	 * the primary key: stable under inserts/deletes and never re-reads a page.
+	 * Published post IDs in (cursor, boundary], ascending. Reads by primary key
+	 * range so inserts or deletes never skip or repeat posts.
 	 *
 	 * @param array{cursor:int,boundary:int,post_types:string[]} $state
 	 *
@@ -428,11 +428,11 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * Atomic lock, using the same technique as WP_Upgrader::create_lock():
-	 * a single INSERT IGNORE succeeds for exactly one caller (add_option() is
-	 * check-then-insert and would let two simultaneous requests both win).
-	 * A lock older than LOCK_TTL is treated as abandoned by a crashed request
-	 * and reclaimed with a compare-and-swap UPDATE so only one contender wins.
+	 * Lock using the same INSERT IGNORE approach as WP_Upgrader::create_lock()
+	 * so only one caller wins (add_option() checks first, so two requests at
+	 * the same time could both succeed). A lock older than LOCK_TTL is treated
+	 * as left behind by a crashed request and replaced with a conditional UPDATE
+	 * that only succeeds if the value has not changed.
 	 */
 	private function acquire_lock(): bool {
 		global $wpdb;
@@ -533,7 +533,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		if ( ! empty( $post_types ) ) {
 			$placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
 
-			// One aggregate row instead of every ID: bounded memory at any site size.
+			// Fetch one summary row instead of every ID to keep memory use low on large sites.
 			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- see fetch_ids().
 			$row = $wpdb->get_row( $wpdb->prepare( "SELECT MAX(ID) AS max_id, COUNT(*) AS total FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ({$placeholders})", ...$post_types ), ARRAY_A );
 			if ( is_array( $row ) ) {
@@ -562,8 +562,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 		$table = Migrator::table( 'scans' );
 
-		// A scan row still 'running' here belongs to a scan whose queue is gone
-		// (interrupted/reset); retire it so history never shows a stuck scan.
+		// Mark any leftover 'running' scan row as abandoned so history doesn't
+		// show a stuck scan.
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $table is from Migrator::table(), custom plugin table, no core API exists.
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = %s, finished_at = %s WHERE status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Migrator::table(), not user input.
@@ -1345,8 +1345,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			$dismissed[ $row['object_type'] . ':' . $row['object_id'] . ':' . $row['issue_type'] ] = true;
 		}
 
-		// Clear previously-detected duplicate issues; they're recomputed
-		// fresh on every full scan pass. Applied fixes stay listed.
+		// Remove old duplicate issues since we rebuild them on each full scan.
+		// Keep applied fixes.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type IN ( %s, %s ) AND status <> 'resolved'", 'duplicate_title', 'duplicate_description' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
 
 		$this->insert_duplicate_issues( 'title', 'duplicate_title', __( 'Duplicate SEO title', 'scanvexa-seo' ), __( 'This title is used by more than one page.', 'scanvexa-seo' ), $dismissed );

@@ -1,7 +1,8 @@
 <?php
 /**
- * Readability analysis without I/O. Takes HTML/block markup/plain text and
- * returns per-check results plus an overall 0-100 score.
+ * Readability analysis that does not touch files or the database. Takes
+ * HTML/block markup/plain text and returns per-check results plus an overall
+ * 0-100 score.
  *
  * @package Scvx\Modules\Readability
  */

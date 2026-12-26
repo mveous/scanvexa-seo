@@ -2,11 +2,9 @@
 /**
  * "AI Providers" settings tab.
  *
- * One combined form: entering a key and clicking "Save Changes" both
- * persists and verifies it in a single step (the provider card simply
- * shows a connected/error state afterward), and the model dropdown only
- * appears once a provider is connected, fetched live from its API —
- * matching botisst-ai-chat-assistant's save-and-verify flow.
+ * One combined form: entering a key and clicking "Save Changes" saves and
+ * checks it in one step, and the provider card shows whether it connected.
+ * The model dropdown only appears after connecting, loaded from the provider's API.
  *
  * @package Scvx\Admin\Views\SettingsTabs
  */
@@ -115,8 +113,7 @@ final class AiTab implements View {
 		</form>
 
 		<?php
-		// "Remove key" behavior lives in admin/js/admin.js (enqueued by
-		// Admin\Assets), driven by the scvx.adminPostUrl /
-		// settingsNonce localized there — never inline here.
+		// "Remove key" is handled in admin/js/admin.js (loaded by Admin\Assets)
+		// using scvx.adminPostUrl and settingsNonce, not inline here.
 	}
 }

@@ -1,7 +1,7 @@
 <?php
 /**
  * Local text insights for the editor: reading time, prominent words, link
- * counts and inclusive-language suggestions. Pure functions, no AI and no
+ * counts and inclusive-language suggestions. Runs locally with no AI and no
  * external requests.
  *
  * @package Scvx\Modules\Insights

@@ -1,7 +1,7 @@
 <?php
 /**
  * "Sign in with Google" through the hosted broker: the broker's flow steps, the
- * site-side connection, and the two wired together over a fake network.
+ * site-side connection, and the two connected over a fake network.
  */
 
 use Scvx\DataSharing\Inventory;

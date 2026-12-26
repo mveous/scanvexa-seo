@@ -1,5 +1,5 @@
 /**
- * Scanvexa SEO — AI Website Analyzer — admin dashboard/settings behavior.
+ * Admin dashboard and settings behavior for Scanvexa SEO.
  * No build step: plain ES2017, loaded only on the plugin's own screens.
  */
 ( function () {

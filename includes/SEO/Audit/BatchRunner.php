@@ -1,8 +1,8 @@
 <?php
 /**
- * Runs one slice of a scan within a post-count and time budget. Pure logic:
- * the caller persists the cursor from the returned list of attempted IDs, so
- * a slice that stops early resumes exactly after the last post it touched.
+ * Runs one batch of a scan within a post-count and time budget. Pure logic:
+ * the caller saves the cursor from the returned list of attempted IDs, so
+ * a batch that stops early picks up right after the last post it touched.
  *
  * @package Scvx\SEO\Audit
  */
@@ -17,7 +17,7 @@ final class BatchRunner {
 
 	/**
 	 * @param int[]         $ids        Post IDs in ascending order.
-	 * @param callable      $process    fn( int $id ): bool — true scanned, false skipped; may throw.
+	 * @param callable      $process    fn( int $id ): bool (true if scanned, false if skipped; may throw).
 	 * @param float|null    $deadline   Unix time (float) after which no further post is started.
 	 * @param callable|null $now        Clock, fn(): float. Defaults to microtime( true ).
 	 *

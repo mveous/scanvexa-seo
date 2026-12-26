@@ -1,6 +1,6 @@
 <?php
 /**
- * Contract for services that hook themselves into WordPress.
+ * Interface for services that register WordPress hooks.
  *
  * @package Scvx\Core
  */

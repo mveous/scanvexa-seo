@@ -1,8 +1,8 @@
 <?php
 /**
- * Parses rendered post HTML into structural facts (headings, images,
- * links, word count) that SeoAnalyzer and SiteAuditor both build on.
- * Pure, stateless, no I/O — safe to call as often as needed.
+ * Parses rendered post HTML into headings, images, links, and word count
+ * for SeoAnalyzer and SiteAuditor. Pure, stateless, and does no I/O, so it is
+ * safe to call as often as needed.
  *
  * @package Scvx\Content\Analyzer
  */

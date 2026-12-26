@@ -357,12 +357,10 @@ final class SettingsView implements View {
 	}
 
 	/**
-	 * A transient toast notice — auto-dismisses after 10 seconds or on
-	 * manual close, and strips status/message from the URL immediately so
-	 * refreshing the page never re-shows a past submission's notice. The
-	 * $status/$message query args exist only to survive the redirect from
-	 * the admin-post handler; they are not meant to be a permanent part of
-	 * this page's URL.
+	 * Short-lived toast notice that closes automatically after 10 seconds or when
+	 * dismissed. Also removes status and message from the URL right away so a
+	 * refresh does not show the old notice again. Those query args only exist to
+	 * carry the result across the redirect from admin-post.php.
 	 */
 	private function render_toast( string $message, string $type ): void {
 		?>
@@ -372,6 +370,6 @@ final class SettingsView implements View {
 		</div>
 		<?php
 		// Styling and dismiss behavior live in admin/css/admin.css and
-		// admin/js/admin.js (enqueued by Admin\Assets) — never inline here.
+		// admin/js/admin.js (loaded by Admin\Assets), not inline here.
 	}
 }

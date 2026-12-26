@@ -1,8 +1,8 @@
 <?php
 /**
- * Shared plumbing for AI provider adapters. Every request is executed
- * through the bundled WordPress AI Client SDK (see Scvx\AI\AIClient
- * for how it's loaded and registered).
+ * Shared helpers for AI provider adapters. Every request runs through the
+ * bundled WordPress AI Client SDK (see Scvx\AI\AIClient for how it is
+ * loaded and registered).
  *
  * @package Scvx\AI\Providers
  */
@@ -139,11 +139,10 @@ abstract class AbstractProvider implements AIProviderInterface {
 	}
 
 	/**
-	 * Verify an API key by attempting to list the provider's available
-	 * models — the same low-cost probe WordPress core's own AI connector
-	 * settings use, rather than running an actual completion (which can
-	 * fail for reasons unrelated to the key, e.g. a "thinking" model
-	 * consuming its whole token budget on hidden reasoning).
+	 * Verify an API key by listing the provider's available models. This
+	 * matches how WordPress core checks keys and avoids running a full
+	 * completion, which can fail for unrelated reasons (like a reasoning
+	 * model using its whole token limit on thinking).
 	 *
 	 * @return true|\WP_Error
 	 */

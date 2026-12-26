@@ -2,7 +2,7 @@
 /**
  * Google OAuth 2.0 connection (authorization-code flow, offline access) for
  * Search Console and Analytics 4 read-only data, plus the handlers behind the
- * Settings → Google tab. Bring-your-own OAuth client: the site owner creates a
+ * Settings → Google tab. Uses your own OAuth client: the site owner creates a
  * client in Google Cloud and pastes its ID/secret; nothing goes through
  * Scanvexa.
  *
@@ -92,14 +92,14 @@ final class Connection implements Registrable {
 	}
 
 	/**
-	 * Adds the optional, whitelisted `return` argument to a connect URL.
+	 * Adds the optional, allowed `return` query arg to a connect URL.
 	 */
 	private function with_return( string $url, string $return ): string {
 		return in_array( $return, self::RETURN_SLUGS, true ) ? add_query_arg( 'return', $return, $url ) : $url;
 	}
 
 	/**
-	 * Remember (10 minutes, like the OAuth state) where to land after sign-in. Only whitelisted slugs.
+	 * Remember (10 minutes, like the OAuth state) where to land after sign-in. Only allowed slugs are stored.
 	 */
 	private function remember_return(): void {
 		$return = isset( $_GET['return'] ) ? sanitize_key( wp_unslash( $_GET['return'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- verified in guard().

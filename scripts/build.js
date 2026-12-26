@@ -1,7 +1,7 @@
 /**
- * Serialised build. Several people/agents may run `npm run build`; wp-scripts
- * empties build/ first, so two overlapping builds would delete each other's
- * files. This takes a lock directory, builds, and releases it.
+ * One build at a time. wp-scripts empties build/ first, so overlapping
+ * `npm run build` runs would delete each other's files. This script uses a
+ * lock directory to wait for any active build to finish.
  */
 const { spawnSync } = require( 'child_process' );
 const fs = require( 'fs' );

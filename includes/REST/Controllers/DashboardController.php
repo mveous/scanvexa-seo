@@ -1,6 +1,6 @@
 <?php
 /**
- * GET /scvx/v1/dashboard — summary data for the admin dashboard.
+ * GET /scvx/v1/dashboard: summary data for the admin dashboard.
  *
  * @package Scvx\REST\Controllers
  */

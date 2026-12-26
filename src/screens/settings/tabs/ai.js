@@ -25,7 +25,7 @@ import { Panel } from '../yoast/panel';
 function KeyInput( { value, onChange, disabled } ) {
 	const id = useUid( 'scvx-st-key' );
 	const input = useRef( null );
-	// Restore or clear a draft through the input property, never an HTML value attribute.
+	// Update the DOM property directly so the API key is never written to an HTML attribute.
 	useEffect( () => {
 		if ( input.current && input.current.value !== value ) {
 			input.current.value = value;

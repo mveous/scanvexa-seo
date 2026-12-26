@@ -26,7 +26,7 @@ if ( ! function_exists( 'absint' ) ) {
 	}
 }
 
-/** In-memory scanner with the same cursor/lock contract as SiteAuditor. */
+/** In-memory scanner with the same cursor and lock behavior as SiteAuditor. */
 class Scvx_Fake_Scanner implements BatchScanner {
 	public int $cursor = 0;
 	public array $processed = array();

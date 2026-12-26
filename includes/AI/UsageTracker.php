@@ -3,9 +3,8 @@
  * Records AI usage (requests, tokens, estimated cost) and enforces the
  * optional monthly request limit configured in settings.
  *
- * Because users bring their own API key, the plugin never assumes usage
- * is covered by a license — this is purely visibility + an optional
- * self-imposed guardrail.
+ * Because users bring their own API key, this is only for visibility and
+ * an optional self-imposed limit.
  *
  * @package Scvx\AI
  */

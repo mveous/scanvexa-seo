@@ -133,7 +133,7 @@ final class ListColumns implements Registrable {
 		echo '<span data-scvx-quick-edit="' . esc_attr( (string) wp_json_encode( $data ) ) . '"></span>';
 	}
 
-	/** Persist SEO metadata during the native inline save, before WordPress rebuilds the row. */
+	/** Save SEO metadata during WordPress's inline save, before it rebuilds the row. */
 	public function save_quick_edit( int $post_id, \WP_Post $post ): void {
 		if (
 			! wp_doing_ajax() ||
@@ -161,7 +161,7 @@ final class ListColumns implements Registrable {
 			}
 		}
 
-		// The full editor owns the custom JSON-LD graph. Quick Edit only changes article types.
+		// Custom JSON-LD is only edited in the full editor; Quick Edit only changes article types.
 		if ( isset( $changes['schema_type'] ) && (
 			! CapabilityManager::can_edit_advanced() ||
 			( '' !== $changes['schema_type'] && ! isset( SchemaGenerator::ARTICLE_TYPES[ $changes['schema_type'] ] ) ) ||

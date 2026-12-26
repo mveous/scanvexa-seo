@@ -2,12 +2,10 @@
 /**
  * Central home for every AI prompt used by the plugin.
  *
- * No other class should build a raw prompt string — they call one of the
- * `for_*()` methods here and get back a {system, user} pair plus the
- * generation options (temperature, JSON mode, etc.) appropriate for that
- * feature. This keeps prompts versioned, reviewable in one place, and
- * consistently token-optimized (all free-form content is truncated
- * before injection).
+ * Other classes should not build raw prompt strings. They call one of the
+ * `for_*()` methods here and get back the system and user prompts plus
+ * generation options (temperature, JSON mode, etc.). This keeps prompts
+ * easy to review in one place and limits how much text is sent.
  *
  * @package Scvx\AI
  */

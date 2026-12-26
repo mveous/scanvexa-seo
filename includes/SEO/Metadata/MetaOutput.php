@@ -2,12 +2,11 @@
 /**
  * Frontend output: document title, meta description, canonical, robots
  * meta, Open Graph and Twitter Card tags, for single posts and pages and for
- * the homepage and archives. Lightweight by design — no database writes, no
- * AI calls, nothing synchronous beyond simple reads of already-cached post
- * data.
+ * the homepage and archives. Kept lightweight: no database writes, no AI
+ * calls, and only simple reads of cached post data.
  *
- * Every output area is gated by SeoPluginDetector::controls() so this
- * never duplicates output alongside another active SEO plugin.
+ * Every output area checks SeoPluginDetector::controls() so this never
+ * duplicates tags alongside another active SEO plugin.
  *
  * @package Scvx\SEO\Metadata
  */

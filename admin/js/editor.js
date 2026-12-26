@@ -1,9 +1,8 @@
 /**
- * Scanvexa SEO — AI Website Analyzer — block editor sidebar panel.
+ * Block editor sidebar panel for Scanvexa SEO.
  *
- * Deliberately built with wp.element.createElement (no JSX/build step)
- * so the plugin ships and runs with zero bundler dependency, using only
- * WordPress core script handles as dependencies.
+ * Uses wp.element.createElement directly (no JSX or build step) so it runs
+ * using only WordPress core scripts.
  */
 ( function ( wp ) {
 	'use strict';

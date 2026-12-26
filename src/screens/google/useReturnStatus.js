@@ -1,7 +1,6 @@
 /**
- * Toasts the result of the classic admin-post Google flow (?status=...&message=...)
- * and removes the arguments from the address. Use once per screen that can be a
- * sign-in return target (the settings shell does its own).
+ * Shows a toast after returning from the Google sign-in redirect (?status=...&message=...)
+ * and strips those params from the URL. Use once per return screen; Settings handles its own.
  */
 import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';

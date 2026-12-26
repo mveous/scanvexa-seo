@@ -5,7 +5,7 @@
  * Uses AES-256-GCM with a key derived from WordPress's own secret
  * authentication salts, so no additional secret management is required.
  * This protects keys against casual disclosure (DB dumps, backups,
- * read-only file access) — it is not a substitute for server hardening,
+ * read-only file access). It is not a substitute for server hardening,
  * since anyone with PHP execution on the site can derive the same key.
  *
  * The stored format (`aiseo:v1:` prefix) is unchanged from earlier releases

@@ -1,17 +1,16 @@
 <?php
 /**
- * Registry + factory for AI provider adapters, and the single entry point
- * calling code should use to run an AI request. Handles provider
- * selection, API key retrieval, and usage recording so that no other
- * class needs to know about provider wiring.
+ * Keeps track of available AI providers and serves as the main entry point
+ * for running AI requests. Handles provider selection, API key lookup, and
+ * usage tracking so calling code does not need to know how providers are
+ * set up.
  *
- * Keys entered in this plugin's own Settings → AI Providers screen are
- * stored in a plugin-private option and only ever used by this plugin's
- * own adapters. This never reads from or writes to WordPress core's native
- * AI Client connector storage (the `connectors_ai_*_api_key` options) —
- * doing so would reuse a credential the site owner authorized through
- * core's own connector UI for a purpose they didn't consent to here. See
- * get_api_key()/persist_api_key()/delete_api_key() below.
+ * Keys entered in Settings → AI Providers are stored in a plugin-only
+ * option and used only by this plugin. This never reads from or writes to
+ * WordPress core's native AI Client connector storage
+ * (`connectors_ai_*_api_key`), so we do not reuse keys the site owner only
+ * authorized for core. See get_api_key(), persist_api_key(), and
+ * delete_api_key() below.
  *
  * @package Scvx\AI
  */
@@ -140,9 +139,9 @@ final class AIProviderManager {
 	// -------------------------------------------------------------
 
 	/**
-	 * Validate and persist an API key for a provider. Stored via
-	 * persist_api_key() — the plaintext value never appears in a REST
-	 * response, only a masked preview (see get_masked_key()).
+	 * Validate and save an API key for a provider. Stored via
+	 * persist_api_key(); REST responses only ever return a masked preview
+	 * (see get_masked_key()).
 	 *
 	 * @return true|\WP_Error
 	 */
@@ -195,11 +194,10 @@ final class AIProviderManager {
 	}
 
 	/**
-	 * Store a provider's API key, encrypted at rest (AES-256-GCM, see
-	 * Security\Encryption), in this plugin's own non-autoloaded option keyed
-	 * by the AI Client SDK's provider id. This is always a plugin-private
-	 * store — it never touches WordPress core's native AI Client connector
-	 * options, even when core provides that SDK natively.
+	 * Store a provider's API key encrypted at rest (AES-256-GCM, see
+	 * Security\Encryption) in this plugin's own non-autoloaded option keyed
+	 * by the SDK's provider id. Never touches WordPress core's native AI
+	 * Client connector options, even when core includes the SDK.
 	 *
 	 * @return bool False if the key could not be encrypted (nothing is stored).
 	 */
@@ -222,8 +220,8 @@ final class AIProviderManager {
 
 	/**
 	 * The decrypted key, or null if none is stored or it can no longer be
-	 * decrypted (e.g. the site's auth salts were rotated — the user simply
-	 * re-enters the key).
+	 * decrypted (for example, if the site's auth salts were rotated and the
+	 * user needs to re-enter the key).
 	 */
 	private function get_api_key( string $provider_id ): ?string {
 		$plaintext = $this->take_over_legacy_keys();
@@ -268,10 +266,9 @@ final class AIProviderManager {
 	}
 
 	/**
-	 * Maps this plugin's own provider identifiers to the AI Client SDK's
-	 * provider IDs, which is what both core's connector options and the
-	 * standalone SDK's credentials array are keyed by. Only "gemini"
-	 * differs — the SDK (and WP core) know Google's provider as "google".
+	 * Maps this plugin's provider IDs to the AI Client SDK's provider IDs.
+	 * Only "gemini" differs, because the SDK and WordPress core call
+	 * Google's provider "google".
 	 */
 	private static function connector_id( string $provider_id ): string {
 		return 'gemini' === $provider_id ? 'google' : $provider_id;

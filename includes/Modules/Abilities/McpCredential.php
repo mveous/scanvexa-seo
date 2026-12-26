@@ -28,7 +28,7 @@ final class McpCredential {
 	}
 
 	/**
-	 * Return the token only when it is issued. WordPress stores its verifier.
+	 * Return the token only when it is created. WordPress stores only its hash.
 	 *
 	 * @return string|\WP_Error
 	 */
@@ -53,7 +53,7 @@ final class McpCredential {
 	}
 
 	/**
-	 * Resolve the token without authenticating it for any other WordPress route.
+	 * Check the token without logging it in for any other WordPress route.
 	 */
 	public static function verify( string $authorization ): array {
 		if ( ! preg_match( '/^Bearer (scvxmcp_[a-f0-9]{64})$/iD', $authorization, $matches ) ) {

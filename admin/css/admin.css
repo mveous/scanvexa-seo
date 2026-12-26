@@ -747,8 +747,8 @@
 }
 
 /* ==========================================================================
-   Redesign layer: settings shell, toggles, status chips, dashboard cards.
-   Tokens only; logical properties so right-to-left sites mirror correctly.
+   Redesign styles: settings shell, toggles, status chips, dashboard cards.
+   Uses CSS variables and logical properties for RTL support.
    ========================================================================== */
 
 /* Settings shell ---------------------------------------------------------- */
@@ -1340,8 +1340,8 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 }
 
 /* ==========================================================================
-   Polish layer: topbar, settings search, status overview, score trend,
-   focus and motion. Tokens only; logical properties.
+   Polish styles: topbar, settings search, status overview, score trend,
+   focus and motion. Uses CSS variables and logical properties.
    ========================================================================== */
 
 /* Topbar: three items must never collide with the brand at any width */
@@ -1542,9 +1542,9 @@ body.rtl .scvx-field--checkbox input[type="checkbox"]:checked::before {
 }
 
 /* ==========================================================================
-   Modern layer (v2 look): canvas, type, topbar, cards, hero, stats, badges,
+   Modern styles (v2 look): canvas, type, topbar, cards, hero, stats, badges,
    tables, notices, settings shell, empty/subtabs/pagination, progress,
-   skeletons. Appended last on purpose: it restyles the rules above.
+   skeletons. Kept last so these rules override the ones above.
    ========================================================================== */
 
 /* Keep neutral inner sections on the native WordPress admin canvas. */

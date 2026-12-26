@@ -1,6 +1,6 @@
 /**
- * App shell: top bar + the screen chosen by PHP (config.screen). Screens are
- * lazy chunks, so the shell itself stays tiny.
+ * Main app layout: top bar plus the screen chosen by PHP (config.screen).
+ * Screens are loaded only when opened, keeping this main bundle small.
  */
 import {
 	Component,
@@ -20,7 +20,7 @@ import { loadRegistered } from './registry';
 import { adminUrl, useParams } from './router';
 
 /**
- * Every folder in src/screens/ with an index.js becomes its own chunk
+ * Every folder in src/screens/ with an index.js is built as its own file
  * (build/screen-<folder>.js). Add a screen by adding a folder; nothing here changes.
  * Add-on screens (config.external) come from their own script instead.
  */

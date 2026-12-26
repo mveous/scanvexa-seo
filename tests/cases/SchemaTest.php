@@ -1,6 +1,6 @@
 <?php
 /**
- * Schema graph: referential integrity and the extension filter.
+ * Schema graph: valid node references and the extension filter.
  */
 
 use Scvx\Schema\SchemaGenerator;

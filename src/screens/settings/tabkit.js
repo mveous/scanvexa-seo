@@ -1,9 +1,9 @@
 /**
- * Small presentation kit shared by the "tools" group of settings tabs
+ * Small set of UI helpers shared by the "tools" group of settings tabs
  * (tools, content, schema, sitemap, breadcrumbs, llms, privacy, compatibility,
  * advanced, extras, local, reports, multilingual, abilities, woocommerce).
  *
- * Presentation only: Section (card with heading), ToggleRow (label + help
+ * UI components: Section (card with heading), ToggleRow (label + help
  * left, switch right), FieldGrid, PillGroup (multi-select chips), Advanced
  * (collapsed options), StatusBanner, KeyValues, CodePanel, SaveFoot.
  * `useModuleSection( path )` is the shared loader/saver for the module REST

@@ -1,7 +1,7 @@
 /**
- * Scanvexa SEO admin app entry. One small shell; every screen is a lazy chunk
- * (src/screens/<id>/index.js -> build/screen-<id>.js) loaded only when opened.
- * React, @wordpress/components, api-fetch and i18n are WordPress's own copies.
+ * Entry point for the Scanvexa SEO admin app. Each screen is loaded from its
+ * own file (src/screens/<id>/index.js -> build/screen-<id>.js) only when opened.
+ * Uses WordPress's built-in React, @wordpress/components, api-fetch, and i18n.
  */
 import { createRoot } from '@wordpress/element';
 import apiFetch from '@wordpress/api-fetch';

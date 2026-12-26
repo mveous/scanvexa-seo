@@ -1,7 +1,7 @@
 <?php
 /**
- * Shared plumbing for AI content generators: usage-limit enforcement,
- * running the request, and recording which feature it was for.
+ * Shared helpers for AI content generators: checking usage limits,
+ * running requests, and recording which feature was used.
  *
  * @package Scvx\AI\Generators
  */
@@ -112,9 +112,9 @@ abstract class AbstractGenerator {
 	}
 
 	/**
-	 * Recursively strip tags from every string leaf in a decoded JSON
-	 * structure. Defense-in-depth for AI output that will be stored and
-	 * later rendered (e.g. as schema JSON-LD) — never trust it verbatim.
+	 * Recursively strip tags from every string in a decoded JSON structure.
+	 * Extra safety for AI output that will be stored and later rendered
+	 * (such as schema JSON-LD), so it is never trusted as-is.
 	 *
 	 * @param mixed $value
 	 *

@@ -24,7 +24,7 @@ function Wizard( { init } ) {
 	const moved = useRef( false );
 	const set = ( patch ) => setForm( ( f ) => ( { ...f, ...patch } ) );
 
-	// Move focus to the new step heading after the user navigates (not on first paint).
+	// Move focus to the new step heading when changing steps, not on initial load.
 	useEffect( () => {
 		if ( moved.current && heading.current ) {
 			heading.current.focus();
@@ -77,7 +77,7 @@ function Wizard( { init } ) {
 
 	const headingProps = { ref: heading, tabIndex: -1, id: 'scvx-wizard-heading' };
 
-	// Enter on the focused step (not on a button, link or textarea) moves on.
+	// Press Enter on a step (outside form controls and links) to continue.
 	const onEnter = ( event ) => {
 		if ( event.key !== 'Enter' || event.defaultPrevented || saving ) {
 			return;

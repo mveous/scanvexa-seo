@@ -175,7 +175,7 @@ final class MetaboxManager implements Registrable {
 			return;
 		}
 
-		$raw = wp_unslash( $_POST['ai_seo'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified above; every field is whitelisted and sanitized in MetaRepository::update() via field_sanitizers().
+		$raw = wp_unslash( $_POST['ai_seo'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified above; every field is allowed and sanitized in MetaRepository::update() via field_sanitizers().
 		if ( ! CapabilityManager::can_edit_advanced() ) {
 			$raw = array_diff_key( $raw, array_flip( CapabilityManager::ADVANCED_FIELDS ) );
 		}

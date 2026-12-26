@@ -36,7 +36,7 @@ final class Transport {
 	}
 
 	/**
-	 * @param string              $destination Inventory id: google_oauth|google_sc|google_ga4|google_pagespeed.
+	 * @param string              $destination Service ID: google_oauth|google_sc|google_ga4|google_pagespeed.
 	 * @param string              $purpose     Purpose slug for the log.
 	 * @param array<string,mixed> $args        wp_remote_request() args.
 	 * @param int                 $site_data_chars Characters of site data (e.g. a page URL) in the request, for the log.

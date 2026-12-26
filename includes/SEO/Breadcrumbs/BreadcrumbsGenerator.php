@@ -216,9 +216,9 @@ final class BreadcrumbsGenerator implements Registrable {
 	}
 
 	/**
-	 * Primary term of the post in $taxonomy (the one chosen in the editor, or a
-	 * Yoast SEO / Rank Math primary term), falling back to the first assigned
-	 * term. Null when the post has no term in it.
+	 * Primary term of the post in $taxonomy (chosen in the editor or imported
+	 * from another SEO plugin), falling back to the first assigned term.
+	 * Null when the post has no term in it.
 	 */
 	public static function primary_term( \WP_Post $post, string $taxonomy ): ?\WP_Term {
 		$terms = get_the_terms( $post->ID, $taxonomy );

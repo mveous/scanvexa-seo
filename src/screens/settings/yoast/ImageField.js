@@ -39,7 +39,7 @@ export default function ImageField( { label, value, onChange, help } ) {
 
 	const remove = () => {
 		onChange( '' );
-		buttons.current.querySelector( 'button' ).focus(); // The Remove button is about to go.
+		buttons.current.querySelector( 'button' ).focus(); // Move focus before the Remove button disappears.
 	};
 
 	const broken = !! value && failed === value;

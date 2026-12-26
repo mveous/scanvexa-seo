@@ -18,7 +18,7 @@ use Scvx\Sitemap\RobotsTxt;
 use Scvx\Sitemap\SitemapGenerator;
 use Scvx\Tools\Importer;
 
-// --- Stubs (guarded; request context is driven by $GLOBALS['scvx_na']). ---
+// --- Stubs (guarded so they do not redeclare; request context comes from $GLOBALS['scvx_na']). ---
 foreach ( array(
 	'get_queried_object_id' => function () {
 		return ( $GLOBALS['scvx_na']['object'] ?? null )->ID ?? 0;

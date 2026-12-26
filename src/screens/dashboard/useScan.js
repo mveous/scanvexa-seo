@@ -1,15 +1,15 @@
 /**
- * Batched SEO scan. Calls POST scan until the server says it is finished.
- * Safe against double clicks (ref guard + the server-side lock) and against a
- * batch that makes no progress, so the loop can never spin forever.
+ * Runs the SEO scan in batches by calling POST scan until the server marks it finished.
+ * Guards against double clicks (with a ref and a server lock) and stops if a batch
+ * makes no progress, so it cannot loop forever.
  */
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 import { api } from '../../api';
 
-// A page can end the request while it is read, for example with a redirect in a
-// shortcode or a PHP error. The server notes that page and skips it on the next call.
+// A page can interrupt the request (for example, a shortcode redirect or a PHP error).
+// The server records that page and skips it on the next batch.
 const INTERRUPTED = [ 'invalid_json', 'internal_server_error', 'fetch_error' ];
 const MAX_IN_A_ROW = 10;
 

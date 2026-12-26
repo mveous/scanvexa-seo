@@ -1,4 +1,4 @@
-/* ---- Site audit: header + severity chips, toolbar, grouped findings ---- */
+/* Issues screen: header, severity filters, toolbar, and grouped findings. */
 .scvx-audit {
 	display: flex;
 	flex-direction: column;

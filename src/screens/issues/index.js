@@ -1,11 +1,9 @@
 /**
- * Site Audit: findings grouped by issue type, with severity chips, status
- * tabs, a category filter and search. Each group explains the problem once,
- * offers "How to fix", and lists the affected pages with their own actions
- * (AI fix with review-before-apply, edit, dismiss/reopen).
+ * Issues screen: findings grouped by issue type, with severity, status,
+ * category, and search filters. Each group explains the issue once, shows how
+ * to fix it, and lists affected pages with AI fix, edit, and dismiss/reopen actions.
  *
- * Reads GET scvx/v1/findings (ordered so a type's findings sit together);
- * writes use the existing /issues/{id}/status and /issues/{id}/fix routes.
+ * Reads GET scvx/v1/findings and updates items via /issues/{id}/status and /issues/{id}/fix.
  */
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -67,7 +65,7 @@ const fmt = ( locale ) => {
 	return ( value ) => nf.format( value || 0 );
 };
 
-/** Group the page's findings by severity + issue type, keeping the server's order. */
+/** Group findings by severity and issue type while keeping the server's order. */
 function groupFindings( issues ) {
 	const groups = [];
 	const index = {};
@@ -90,7 +88,7 @@ function groupFindings( issues ) {
 			const first = pick( group.issues[ 0 ] );
 			return first && group.issues.every( ( issue ) => pick( issue ) === first ) ? first : '';
 		};
-		// Text that is identical for every page is said once, in the group header.
+		// Show shared text once in the group header instead of repeating it on every row.
 		group.description = same( ( issue ) => issue.description );
 		group.recommendation = same(
 			( issue ) => ( issue.details && issue.details.recommendation ) || ''
@@ -139,7 +137,7 @@ function Evidence( { details } ) {
 	);
 }
 
-/** AI fix: ask for a suggestion, let the user edit it, apply only on approval. */
+/** Requests an AI suggestion, lets the user edit it, and saves only after they click Apply. */
 function FixControl( { issue, onApplied } ) {
 	const toast = useToast();
 	const [ phase, setPhase ] = useState( 'idle' ); // idle | loading | review | applying
@@ -293,7 +291,7 @@ function RowActions( { issue, data, primaryEdit, onChanged } ) {
 		setBusy( false );
 	};
 
-	// "Fix with AI" only when a provider is connected; otherwise the group header offers to connect one.
+	// Show "Fix with AI" only when AI is connected; otherwise the group header links to setup.
 	const canFix =
 		isOpen &&
 		issue.ai_field &&

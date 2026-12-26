@@ -1,9 +1,9 @@
 <?php
 /**
- * One-click migration of per-post SEO data from other SEO plugins (Yoast SEO,
- * Rank Math, SEOPress). It only COPIES: the other plugin's data is never
- * modified or deleted, and by default only empty Scanvexa fields are filled so
- * running it twice, or after editing, never overwrites your own work.
+ * One-click migration of per-post SEO data from other SEO plugins.
+ * It only copies: the other plugin's data is never modified or deleted,
+ * and by default only empty Scanvexa fields are filled so running it
+ * twice, or after editing, never overwrites your own work.
  *
  * Meta key names below are the ones those plugins are documented/known to use;
  * if a vendor renames a key, that field is skipped, not guessed.
@@ -164,7 +164,7 @@ final class Importer {
 			case 'focus_keyword':
 				$parts = explode( ',', $value );
 
-				return trim( $parts[0] ); // Rank Math stores a comma-separated list; we keep the primary keyword.
+				return trim( $parts[0] ); // Some plugins store a comma-separated list; keep only the main keyword.
 			case 'robots_noindex':
 				return 'yoast' === $source ? ( '1' === $value ? '1' : '' ) : ( 'yes' === $value ? '1' : '' );
 			case 'robots_nofollow':
@@ -193,7 +193,7 @@ final class Importer {
 		foreach ( $map as $field => $key ) {
 			$raw = get_post_meta( $post_id, $key, true );
 
-			if ( 'robots' === $field ) { // Rank Math: one array holding index/noindex/nofollow/noarchive.
+			if ( 'robots' === $field ) { // Some plugins store index/noindex/nofollow/noarchive in one array.
 				$flags = is_array( $raw ) ? $raw : array();
 				foreach ( array(
 					'robots_noindex'   => 'noindex',

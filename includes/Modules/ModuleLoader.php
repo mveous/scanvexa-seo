@@ -4,7 +4,7 @@
  *
  * A module is a folder `includes/Modules/<Name>/` containing a class
  * `Scvx\Modules\<Name>\<Name>Module` that implements Scvx\Core\Registrable.
- * The loader instantiates it at boot, so a feature can be added or removed
+ * The loader starts it automatically, so a feature can be added or removed
  * by adding or deleting its folder, with no edits to shared files.
  *
  * A module may also declare:

@@ -363,12 +363,9 @@ final class Settings implements Registrable {
 	}
 
 	/**
-	 * Single "Save Changes" handler for the whole AI Providers tab: saves
-	 * and verifies every submitted API key (a blank field leaves an
-	 * already-connected provider's key untouched), persists each
-	 * provider's chosen model and the active provider, and the monthly
-	 * request limit — all in one action, like botisst-ai-chat-assistant's
-	 * combined save-and-verify flow.
+	 * Single "Save Changes" handler for the AI Providers tab. Saves and checks
+	 * each entered API key (blank leaves the existing key alone), saves each
+	 * provider's chosen model, the active provider, and the monthly request limit.
 	 */
 	public function handle_save_ai_providers(): void {
 		$this->guard( 'manage_settings' );

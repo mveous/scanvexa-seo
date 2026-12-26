@@ -322,7 +322,7 @@ final class OnboardingModule implements Registrable {
 	}
 
 	// -----------------------------------------------------------------
-	// Writing settings (whitelisted, same option structure as Settings).
+	// Writing settings (allowed keys only, same option structure as Settings).
 	// -----------------------------------------------------------------
 
 	private function apply_identity( array $data ): void {
@@ -372,7 +372,7 @@ final class OnboardingModule implements Registrable {
 	}
 
 	/**
-	 * Merge whitelisted keys into the stored option, one section at a time.
+	 * Merge allowed keys into the stored option, one section at a time.
 	 *
 	 * @param array<string,array<string,mixed>> $changes
 	 */

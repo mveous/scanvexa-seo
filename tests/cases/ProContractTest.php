@@ -1,6 +1,6 @@
 <?php
 /**
- * Free↔Pro contract: APIs the Pro add-on requires from Free.
+ * Free and Pro compatibility: APIs the Pro add-on expects from Free.
  */
 
 use Scvx\Admin\Menu;
@@ -121,7 +121,7 @@ scvx_test(
 		$html = scvx_header_html(
 			Menu::SETTINGS_SLUG,
 			static function () {
-				$active_tab = 'settings'; // The shim reads this from the including scope.
+				$active_tab = 'settings'; // header.php reads this from the calling scope.
 				require SCVX_DIR . 'admin/views/partials/header.php';
 			}
 		);

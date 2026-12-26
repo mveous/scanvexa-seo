@@ -1,6 +1,6 @@
 <?php
 /**
- * Contract every admin-page renderer implements.
+ * Interface that every admin page view implements.
  *
  * @package Scvx\Admin\Views
  */
@@ -14,8 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 interface View {
 
 	/**
-	 * Emits this view's HTML directly (echo, not return), matching how
-	 * WP admin page callbacks are expected to behave.
+	 * Prints this view's HTML directly (does not return it), as WordPress
+	 * admin page callbacks expect.
 	 */
 	public function render(): void;
 }

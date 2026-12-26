@@ -1,8 +1,8 @@
 <?php
 /**
- * POST /scvx/v1/scan — run one batch of the site audit.
- * GET  /scvx/v1/issues — list open issues.
- * POST /scvx/v1/issues/{id}/fix — fix a title/description issue with AI.
+ * POST /scvx/v1/scan: run one batch of the site audit.
+ * GET  /scvx/v1/issues: list open issues.
+ * POST /scvx/v1/issues/{id}/fix: fix a title or description issue with AI.
  *
  * @package Scvx\REST\Controllers
  */
@@ -186,7 +186,7 @@ final class ScanController extends AbstractController {
 			);
 		}
 
-		// Legacy behaviour for API callers that don't use preview: apply directly.
+		// Older API callers that skip preview still get the fix applied right away.
 		return $this->apply_fix( $auditor, $repository, $issue, $field, $post_id, $value );
 	}
 
@@ -262,7 +262,7 @@ final class ScanController extends AbstractController {
 
 		$issues = $auditor->query_issues( $filters + array( 'limit' => $per_page, 'offset' => ( $page - 1 ) * $per_page ) );
 
-		// Expose the stored evidence/recommendation/confidence as structured data.
+		// Decode the stored details (evidence, recommendation, confidence) for the response.
 		foreach ( $issues as $key => $issue ) {
 			$details                 = json_decode( (string) ( $issue['meta'] ?? '' ), true );
 			$issues[ $key ]['details'] = is_array( $details ) ? $details : array();

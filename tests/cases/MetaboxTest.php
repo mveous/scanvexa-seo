@@ -69,7 +69,7 @@ scvx_test(
 	function () {
 		$repo = new MetaRepository();
 		foreach ( $repo->field_sanitizers() as $field => $callback ) {
-			// MetaboxManager invokes these via call_user_func from its own scope; a private method is a fatal TypeError there.
+			// MetaboxManager calls these with call_user_func from its own scope, so a private method causes a fatal TypeError.
 			assert_true( is_callable( $callback ), "sanitizer for '{$field}' must be publicly callable" );
 		}
 		assert_same( true, call_user_func( $repo->field_sanitizers()['robots_noindex'], '1' ) );

@@ -1,9 +1,8 @@
 <?php
 /**
- * Detects other active SEO plugins and exposes, per output area, whether
- * *this* plugin should render its own output — so we never duplicate
- * title tags, meta descriptions, sitemaps, schema, canonicals or Open
- * Graph tags alongside Yoast/Rank Math/AIOSEO/SEOPress.
+ * Detects other active SEO plugins and tracks which output areas this plugin
+ * should render, so we don't print duplicate titles, meta descriptions,
+ * sitemaps, schema, canonicals, or Open Graph tags alongside another SEO plugin.
  *
  * @package Scvx\Compatibility
  */

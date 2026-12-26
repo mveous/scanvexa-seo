@@ -26,6 +26,7 @@ if (!defined('ABSPATH')) {
 // -----------------------------------------------------------------------
 
 define('SCVX_VERSION', '1.0.3');
+// Database schema version. Bump this when tables or migrations change.
 define('SCVX_DB_VERSION', '1.1.2');
 define('SCVX_FILE', __FILE__);
 define('SCVX_DIR', plugin_dir_path(__FILE__));
@@ -36,7 +37,7 @@ define('SCVX_MIN_PHP', '8.0');
 define('SCVX_MIN_WP', '7.0');
 
 // -----------------------------------------------------------------------
-// Environment guard. Fail soft, never fatal.
+// Check PHP version and show an admin notice instead of causing a fatal error.
 // -----------------------------------------------------------------------
 
 if (version_compare(PHP_VERSION, SCVX_MIN_PHP, '<')) {
@@ -66,10 +67,9 @@ if (version_compare(PHP_VERSION, SCVX_MIN_PHP, '<')) {
 // Autoloading.
 // -----------------------------------------------------------------------
 
-// The root vendor/ autoloader is intentionally not loaded: it only carries
-// dev tooling, and its generated platform check requires PHP 8.1+ which would
-// fatal on PHP 8.0 (the declared minimum). Scvx\ classes load via the
-// Autoloader below; the AI SDK is loaded explicitly by AI\AIClient.
+// Do not load the root vendor/ autoloader. It only contains dev tools, and
+// its platform check requires PHP 8.1+ (which would crash on PHP 8.0).
+// Scvx\ classes use the autoloader below, and AI\AIClient loads the AI SDK.
 
 require_once SCVX_DIR . 'includes/Core/Autoloader.php';
 Core\Autoloader::register('Scvx\\', SCVX_DIR . 'includes/');
@@ -86,10 +86,9 @@ register_deactivation_hook(__FILE__, array(Core\Deactivator::class, 'deactivate'
 // -----------------------------------------------------------------------
 
 /**
- * Returns the single plugin instance.
+ * Returns the shared plugin instance.
  *
- * Exposed as a function (not a global) so third-party extensions have a
- * stable, documented entry point without reaching into globals.
+ * Provided as a function so extensions can access the plugin without globals.
  *
  * @return Core\Plugin
  */

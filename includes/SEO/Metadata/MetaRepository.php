@@ -1,6 +1,6 @@
 <?php
 /**
- * Single source of truth for reading/writing per-post SEO metadata.
+ * Handles all reads and writes for per-post SEO metadata.
  * Every field is stored under a `_scvx_*` postmeta key with a
  * dedicated sanitizer, so nothing else in the plugin touches
  * get_post_meta()/update_post_meta() directly for these fields.
@@ -21,8 +21,8 @@ final class MetaRepository {
 	private const PREFIX = '_scvx_';
 
 	/**
-	 * Field => sanitizer callback. Single source of truth for both the
-	 * metabox save handler and the REST controller.
+	 * Field => sanitizer callback. Shared by both the metabox save handler
+	 * and the REST controller.
 	 *
 	 * @return array<string,callable>
 	 */
@@ -53,8 +53,8 @@ final class MetaRepository {
 	/**
 	 * Validates that a value is well-formed JSON representing an object
 	 * or array before it's allowed to be stored as a schema override.
-	 * Re-encoding (rather than storing the raw string) guarantees what
-	 * lands in the database is always syntactically valid JSON.
+	 * Re-encoding (rather than storing the raw string) makes sure what we
+	 * save to the database is always valid JSON.
 	 *
 	 * Public (like sanitize_bool/sanitize_url_or_empty): these are registered
 	 * as register_post_meta() sanitize callbacks and invoked from

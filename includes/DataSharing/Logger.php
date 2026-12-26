@@ -3,11 +3,10 @@
  * Log of outbound requests: when, to which endpoint, for what, and a
  * summary of which data types were sent and how large each was.
  *
- * What it can never contain, by construction: entries are rebuilt from a
- * whitelist of scalar fields, so request/response bodies, prompts, content,
- * API keys, tokens, URLs of pages, author names or user IDs have nowhere to
- * go even if a caller passes them. Endpoints are reduced to scheme, host and
- * path (no query string, credentials or fragment).
+ * Entries are rebuilt from a whitelist of plain fields, so request/response
+ * bodies, prompts, content, API keys, tokens, page URLs, author names, and
+ * user IDs cannot be stored even if a caller passes them. Endpoints are
+ * trimmed to scheme, host, and path (no query string, credentials, or fragment).
  *
  * @package Scvx\DataSharing
  */
@@ -46,7 +45,7 @@ final class Logger {
 	}
 
 	/**
-	 * Convenience for the AI provider call sites.
+	 * Helper for logging AI provider requests.
 	 *
 	 * @param array{fields?:array<string,int>,omitted?:string[]}|null $payload Summary from PromptManager (no content).
 	 * @param mixed                                                   $result  AIResponse|WP_Error|bool|array.

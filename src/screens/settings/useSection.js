@@ -21,7 +21,7 @@
  *   setValues( patch ),    // change several fields
  *   bind( key ),           // { value, onChange } for TextField / SelectField / TextArea
  *   bindToggle( key ),     // { checked, onChange } for Toggle / Checkbox
- *   save(),                // POST { values }; toasts; resets dirty from the sanitised reply
+ *   save(),                // POST { values }, show toast, and clear unsaved state from the reply
  *   saving, loading, error, dirty,
  *   reset(),               // discard edits
  *   reload(),              // refetch
@@ -74,9 +74,8 @@ const isMap = ( value ) => value !== null && typeof value === 'object' && ! Arra
 const isNameList = ( value ) => Array.isArray( value ) && value.every( ( item ) => typeof item === 'string' );
 
 /**
- * Put the edits that turned `before` into `edited` on top of `latest`, which
- * another page or browser window may have changed since. When both changed the
- * same value, notify the caller when it needs to review the conflict.
+ * Apply the edits from `before` to `edited` on top of `latest` (in case another
+ * tab saved changes meanwhile). Calls `onConflict` if both changed the same value.
  */
 export function mergeEdits( latest, before, edited, onConflict = () => {} ) {
 	if ( same( before, edited ) || same( latest, edited ) ) {

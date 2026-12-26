@@ -1,6 +1,6 @@
 <?php
 /**
- * GET /scvx/v1/settings — read-only settings snapshot for people who manage the settings.
+ * GET /scvx/v1/settings: read-only settings snapshot for people who manage the settings.
  * Writes go through the classic admin-post form handlers in
  * Admin\Settings, which additionally validate each AI provider key
  * against the provider itself before saving. Nothing sensitive (API

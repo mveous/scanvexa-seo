@@ -1,6 +1,6 @@
 /**
- * Cards of the dashboard rows. Every number shown here comes from
- * GET scvx/v1/overview; nothing is estimated in the browser.
+ * Dashboard cards. All numbers come directly from GET scvx/v1/overview;
+ * nothing is estimated here.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
 
@@ -23,7 +23,7 @@ export function NextFix( { bySeverity, total, issuesUrl, primary } ) {
 		);
 	}
 
-	// The single most useful thing to do next, based on the real counts.
+	// Pick the highest-priority next step based on the open issue counts.
 	let first;
 	if ( bySeverity.high > 0 ) {
 		first = {
@@ -107,7 +107,7 @@ function IntegrationCard( { icon, tone, title, children, action, hidden } ) {
 	);
 }
 
-/** People who cannot change settings get the numbers, but no invitation to connect a service. */
+/** Users who cannot manage settings still see stats, without connect buttons. */
 export function IntegrationsGrid( { data, settingsUrl, canManage } ) {
 	const start = useGoogleStart().data;
 	const google = data.google;

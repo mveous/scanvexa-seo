@@ -1,6 +1,6 @@
 <?php
 /**
- * API key storage: encrypted at rest, legacy plaintext migrated, deletion.
+ * API key storage: encrypted saving, old plaintext migration, and deletion.
  */
 
 use Scvx\AI\AIProviderManager;
@@ -8,7 +8,7 @@ use Scvx\Security\Encryption;
 
 const SCVX_LEGACY_OPT = 'wp_ai_client_provider_credentials';
 
-/** Reads the private get_api_key() without widening production visibility. */
+/** Reads the private get_api_key() without changing its visibility in production code. */
 function scvx_read_key( AIProviderManager $m, string $provider ): ?string {
 	$ref = new ReflectionMethod( $m, 'get_api_key' );
 	$ref->setAccessible( true );
@@ -74,7 +74,7 @@ scvx_test(
 		$m = new AIProviderManager();
 		assert_same( null, $m->get_masked_key( 'openai' ) );
 
-		// Choosing the provider afterwards does not pick the foreign key up either.
+		// Choosing the provider later does not pick up another plugin's key either.
 		update_option( 'scvx_settings', array( 'ai' => array( 'active_provider' => 'openai' ) ) );
 		assert_same( null, $m->get_masked_key( 'openai' ) );
 		assert_same( array( 'openai' => 'sk-of-another-plugin' ), get_option( SCVX_LEGACY_OPT ) );

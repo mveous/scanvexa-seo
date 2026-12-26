@@ -157,8 +157,8 @@ final class SiteOutput implements Registrable {
 	}
 
 	/**
-	 * Send visitors who request any feed to the matching HTML page (410-free,
-	 * so existing subscribers land somewhere useful).
+	 * Send visitors who request any feed to the matching HTML page (301 redirect
+	 * instead of 410 so existing subscribers still land somewhere useful).
 	 */
 	public function redirect_feed(): void {
 		wp_safe_redirect( home_url( '/' ), 301 );
@@ -275,7 +275,7 @@ final class SiteOutput implements Registrable {
 
 	public function filter_content( $content ) {
 		$s = $this->settings();
-		// Extras handles media-library images. This pass also covers raw image tags.
+		// Extras handles media-library images. This also covers raw image tags.
 		$image            = ExtrasModule::options()['image_seo'];
 		$s['auto_alt']    = $image['enabled'];
 		$s['alt_pattern'] = $image['template'];

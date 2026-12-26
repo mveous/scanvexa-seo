@@ -188,7 +188,7 @@ final class SeoAnalyzer {
 	private function score_keyword_usage( string $keyword, array $structure, string $text, array &$checks ): int {
 		if ( '' === $keyword ) {
 			$this->add_check( $checks, 'keyword_missing', 'warning', __( 'No focus keyword is set.', 'scanvexa-seo' ) );
-			return 50; // Neutral — not every page needs one, but we can't score usage.
+			return 50; // Neutral: not every page needs one, so we can't score usage.
 		}
 
 		$score = 0;
@@ -326,9 +326,8 @@ final class SeoAnalyzer {
 	}
 
 	/**
-	 * A lightweight, dependency-free readability heuristic based on
-	 * average sentence length and average word length — not a full
-	 * Flesch-Kincaid implementation, but a useful directional signal.
+	 * Simple readability check based on average sentence length and word
+	 * length. Not a full Flesch-Kincaid score, just a rough guide.
 	 *
 	 * @param string              $text      Visible text of the page.
 	 * @param array<string,mixed> $structure

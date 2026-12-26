@@ -1,6 +1,6 @@
 <?php
 /**
- * Archive hygiene: optionally 301-redirect date archives, author archives
+ * Archive cleanup: optionally 301-redirect date archives, author archives
  * and attachment pages, which on many sites are thin duplicate pages.
  * Everything is off by default.
  *

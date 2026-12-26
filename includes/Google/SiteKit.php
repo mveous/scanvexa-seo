@@ -18,7 +18,7 @@ final class SiteKit {
 
 	private const REST_BASE = '/google-site-kit/v1/modules/';
 
-	/** @var array<string,mixed> Per-request memo. */
+	/** @var array<string,mixed> Cached values for the current request. */
 	private static array $memo = array();
 
 	public static function installed(): bool {
@@ -228,7 +228,7 @@ final class SiteKit {
 	}
 
 	/**
-	 * Dispatch a Site Kit REST datapoint in-process. Cron has no logged-in user,
+	 * Call a Site Kit REST endpoint internally. Cron has no logged-in user,
 	 * so it runs as an administrator who has connected Site Kit.
 	 *
 	 * @param array<string,mixed> $params

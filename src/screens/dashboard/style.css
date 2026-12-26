@@ -38,7 +38,7 @@
 	margin: 0;
 }
 
-/* Status pill: a coloured, rounded label with an icon. Text always states the status. */
+/* Status pill with an icon and text label. */
 
 /* Overview keeps the main action and category scores together. */
 .scvx-dash__summary {

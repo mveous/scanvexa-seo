@@ -1,7 +1,7 @@
 <?php
 /**
- * Enqueues CSS/JS for the plugin's own admin screens only — never
- * globally on every wp-admin page.
+ * Loads CSS and JS only on this plugin's admin screens, not on every
+ * wp-admin page.
  *
  * @package Scvx\Admin
  */

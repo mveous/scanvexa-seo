@@ -1,6 +1,6 @@
 <?php
 /**
- * Value object returned by every AI provider adapter.
+ * Response returned by every AI provider adapter.
  *
  * @package Scvx\AI
  */

@@ -1,8 +1,7 @@
 /**
- * Shared UI kit. Thin wrappers over @wordpress/components (WordPress's own
- * accessible controls) styled with the plugin's design tokens and the
- * existing .scvx-* classes from admin/css/admin.css, so React screens look
- * identical to the rest of the plugin and add almost no CSS.
+ * Shared UI components. Thin wrappers over @wordpress/components styled with
+ * the plugin's CSS variables and .scvx-* classes from admin/css/admin.css, so
+ * React screens match the rest of the plugin with minimal extra CSS.
  */
 import {
 	Button as WpButton,
@@ -24,10 +23,9 @@ import { ChevronIcon, DashIcon } from './icons';
 const cx = ( ...parts ) => parts.filter( Boolean ).join( ' ' );
 
 /**
- * Masonry layout for cards of different heights. Cards are measured and each one
- * goes into the currently shortest column, so there are no empty gaps beside tall
- * cards. It re-packs by itself when the width changes or a card grows, shrinks,
- * appears or disappears (ResizeObserver).
+ * Masonry layout for cards of different heights. Places each card into the
+ * shortest column to avoid empty gaps, and re-packs automatically when the
+ * container or any card resizes (ResizeObserver).
  */
 const MASONRY_MIN = 340; // px, default narrowest column
 const MASONRY_GAP = 16; // px

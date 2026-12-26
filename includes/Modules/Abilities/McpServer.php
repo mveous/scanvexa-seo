@@ -107,7 +107,7 @@ final class McpServer {
 			);
 			$response->header( 'WWW-Authenticate', 'Bearer realm="Scanvexa SEO"' );
 		} else {
-			// Limit the token's WordPress identity to this tool dispatch.
+			// Only act as this token's user while handling this request.
 			$previous_user = get_current_user_id();
 			wp_set_current_user( (int) $credential['user_id'] );
 			try {

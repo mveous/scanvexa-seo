@@ -146,14 +146,14 @@ final class SettingsApi extends AbstractController {
 		}
 
 		global $wpdb;
-		// All sections share one option row. Serialize the revision check and write on this site.
+		// All sections share one option row, so lock it while checking the revision and saving.
 		$lock = 'scvx_settings_' . md5( DB_NAME . ':' . $wpdb->options );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped database lock, never cache it.
 		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 5 )', $lock ) ) ) {
 			return $this->error( new \WP_Error( 'scvx_settings_busy', __( 'Another settings save is in progress. Try saving again.', 'scanvexa-seo' ) ), 409 );
 		}
 		try {
-			// This request may have loaded the option before the preceding writer committed.
+			// Clear cached copies in case another request just updated the option.
 			wp_cache_delete( 'alloptions', 'options' );
 			wp_cache_delete( Settings::OPTION, 'options' );
 			wp_cache_delete( 'blogdescription', 'options' );
@@ -179,7 +179,7 @@ final class SettingsApi extends AbstractController {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
 		}
 
-		// The tagline is the WordPress one (Settings > General), like Yoast's Site basics.
+		// The tagline uses the standard WordPress setting (Settings > General).
 		if ( 'seo' === $section ) {
 			if ( isset( $values['tagline'] ) && is_string( $values['tagline'] ) ) {
 				update_option( 'blogdescription', Text::sanitize_line( $values['tagline'] ) );

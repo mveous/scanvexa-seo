@@ -1,4 +1,4 @@
-/* Shared presentation for the tools-group settings tabs. Tokens only. */
+/* Shared styles for the tools-group settings tabs using CSS variables. */
 .scvx-tkpage {
 	display: flex;
 	flex-direction: column;
@@ -44,8 +44,6 @@
 .scvx-tkpage .scvx-card > p.scvx-tk-hint {
 	margin-block-end: 0;
 }
-
-/* Card heading with icon */
 
 /* Toggle rows */
 .scvx-tk-rows {

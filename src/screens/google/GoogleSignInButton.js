@@ -1,9 +1,8 @@
 /**
- * "Sign in with Google": one obvious button that is a real link to the start of
- * the Google connection, plus the shared hook that reads the start data and the
- * setup card shown when no sign-in method is configured.
+ * Google sign-in button link, the hook that loads its start data, and the setup
+ * card shown when no sign-in method is configured.
  *
- * Note: this folder has no index.js on purpose, so it is not a screen chunk.
+ * This folder intentionally has no index.js so it is not bundled as a separate screen.
  */
 import { __ } from '@wordpress/i18n';
 
@@ -11,7 +10,7 @@ import { useFetch } from '../../api';
 import { Skeleton } from '../../components/ui';
 import './google.css';
 
-/** Official four-colour Google "G" mark. */
+/** Four-color Google "G" logo mark. */
 export function GoogleMark( { size = 20 } ) {
 	return (
 		<svg
@@ -42,7 +41,7 @@ export function GoogleMark( { size = 20 } ) {
 	);
 }
 
-/** Adds the whitelisted `return` argument to a start URL that does not carry one yet. */
+/** Adds an allowed `return` parameter to a start URL if it is missing. */
 export function withReturn( url, returnTo ) {
 	if ( ! url || ! returnTo || url.includes( 'return=' ) ) {
 		return url;
@@ -50,7 +49,7 @@ export function withReturn( url, returnTo ) {
 	return `${ url }${ url.includes( '?' ) ? '&' : '?' }return=${ encodeURIComponent( returnTo ) }`;
 }
 
-/** GET scvx/v1/google/start (embedded in the page on the dashboard and setup screens). */
+/** Loads GET scvx/v1/google/start (preloaded on the dashboard and setup screens). */
 export function useGoogleStart() {
 	return useFetch( 'google/start' );
 }
@@ -70,8 +69,8 @@ export default function GoogleSignInButton( { href, label, large = false } ) {
 }
 
 /**
- * Friendly setup card for a site where neither sign-in method is configured.
- * `settingsHref` is omitted inside the Google tab itself (the fields are below).
+ * Setup card shown when no Google sign-in method is configured yet.
+ * `settingsHref` is omitted on the Google settings tab since the fields are right below it.
  */
 export function GoogleSetupCard( { settingsHref } ) {
 	return (
@@ -108,12 +107,12 @@ export function GoogleSetupCard( { settingsHref } ) {
 }
 
 /**
- * The connection call to action: Google access comes from the Site Kit plugin, so
- * the only thing offered is a button to get, activate or finish setting up Site Kit.
+ * Connection prompt for Site Kit: offers a button to install, activate,
+ * or finish setting up the Site Kit plugin.
  */
 export function SignInOrSetup( { start } ) {
 	if ( ! start ) {
-		// Static text first; the button appears as soon as the data arrives.
+		// Show placeholder text until the start data loads.
 		return (
 			<>
 				<p className="scvx-field__help">

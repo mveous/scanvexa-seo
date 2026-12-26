@@ -1,14 +1,14 @@
 <?php
 /**
- * Dependency-free test bootstrap: a minimal set of WordPress stubs so pure
- * plugin logic can be tested without a WordPress install or database.
+ * Test bootstrap with minimal WordPress stubs so plugin logic can run
+ * without a WordPress install or database.
  *
  * Run with: php tests/run.php
  *
  * This is deliberately not PHPUnit (not installed in the dev environment);
  * tests are plain functions registered via scvx_test() and use the assert_*
  * helpers below. Anything needing a real WordPress runtime (hooks firing,
- * $wpdb, rewrite rules, the block editor) is out of scope for this harness.
+ * $wpdb, rewrite rules, the block editor) is not covered by these tests.
  */
 
 declare( strict_types=1 );
@@ -156,10 +156,10 @@ function delete_option( $name ) {
 }
 
 /**
- * Minimal $wpdb emulating only the lock statements SiteAuditor issues
+ * Minimal $wpdb stub mimicking only the lock queries SiteAuditor runs
  * (INSERT IGNORE / SELECT / compare-and-swap UPDATE on the options table)
- * against the in-memory options store. It models MySQL semantics but is NOT a
- * substitute for testing against a real database.
+ * against the in-memory options array. It mimics MySQL behavior, but it is
+ * not a substitute for testing against a real database.
  */
 class Scvx_Stub_Wpdb {
 	public $options = 'wp_options';

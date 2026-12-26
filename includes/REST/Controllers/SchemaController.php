@@ -1,6 +1,6 @@
 <?php
 /**
- * GET /scvx/v1/schema/{post_id} — preview the schema.org JSON-LD graph
+ * GET /scvx/v1/schema/{post_id}: preview the schema.org JSON-LD graph
  * that would be output for a post, used by the editor sidebar.
  *
  * @package Scvx\REST\Controllers

@@ -1,8 +1,8 @@
 <?php
 /**
- * Contract every AI provider adapter must implement. New providers can be
- * added without touching any calling code — they just register themselves
- * with AIProviderManager.
+ * Shared interface for all AI provider adapters. New providers can be
+ * added without changing calling code by registering with
+ * AIProviderManager.
  *
  * @package Scvx\AI
  */
@@ -26,9 +26,9 @@ interface AIProviderInterface {
 	public function get_label(): string;
 
 	/**
-	 * Models this provider supports, as returned live by the provider's own
-	 * API for the key this instance was constructed with (not a static,
-	 * curated list) — empty if no key is set or the lookup fails.
+	 * Models supported by this provider, fetched live from the provider API
+	 * using this instance's key. Returns an empty array if no key is set or
+	 * the lookup fails.
 	 *
 	 * @return array<string,string> model id => human label
 	 */

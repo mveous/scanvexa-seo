@@ -36,9 +36,9 @@ final class HeaderPartial implements View {
 	/**
 	 * @param string $active_tab Kept for backward compatibility; the active entry is now read from the URL.
 	 * @param bool   $keep_open  Leave the outer `.scvx-wrap` div open for the
-	 *                           caller to close. Used by the legacy include
-	 *                           shim (admin/views/partials/header.php) whose
-	 *                           consumers (e.g. the Pro add-on) close the
+	 *                           caller to close. Used by the older helper
+	 *                           file (admin/views/partials/header.php) whose
+	 *                           callers (e.g. the Pro add-on) close the
 	 *                           wrapper themselves.
 	 */
 	public function __construct( private string $active_tab = 'dashboard', private bool $keep_open = false ) {}

@@ -43,8 +43,7 @@ final class RestBootstrap implements Registrable {
 		);
 
 		/**
-		 * Allows third parties to inject additional REST controllers into
-		 * the same bootstrap pass.
+		 * Lets add-ons register extra REST controllers during setup.
 		 *
 		 * @param array<int,object> $controllers
 		 * @param Plugin             $plugin

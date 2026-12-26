@@ -1,6 +1,6 @@
 <?php
 /**
- * Main plugin orchestrator (singleton).
+ * Main plugin class (singleton).
  *
  * @package Scvx\Core
  */
@@ -65,7 +65,7 @@ final class Plugin {
 	private function __construct() {}
 
 	/**
-	 * Boot the plugin. Idempotent.
+	 * Boot the plugin. Safe to run more than once.
 	 */
 	public function boot(): void {
 		if ( $this->booted ) {
@@ -82,9 +82,9 @@ final class Plugin {
 		$this->register_services();
 
 		/**
-		 * Fires once Scanvexa SEO — AI Website Analyzer's core services are registered.
-		 * Extensions use this to read core services via $plugin->get() and to hook
-	 * into the plugin's actions/filters; the container itself is read-only.
+		 * Fires once core services are registered. Extensions use this to read
+		 * core services via $plugin->get() and hook into plugin actions/filters;
+		 * the container itself is read-only.
 		 *
 		 * @param Plugin $plugin
 		 */
@@ -102,16 +102,16 @@ final class Plugin {
 	}
 
 	private function register_services(): void {
-		// Cross-cutting: capabilities.
+		// User permissions.
 		$this->set( 'capabilities', new CapabilityManager() );
 
-		// AI subsystem.
+		// AI services.
 		AIClient::init();
 		$this->set( 'ai.usage', new UsageTracker() );
 		$this->set( 'ai.prompts', new PromptManager() );
 		$this->set( 'ai.providers', new AIProviderManager( $this->get( 'ai.usage' ) ) );
 
-		// SEO data layer.
+		// SEO services.
 		$this->set( 'seo.meta_repository', new MetaRepository() );
 		$this->set( 'seo.meta_output', new MetaOutput( $this->get( 'seo.meta_repository' ) ) );
 		$this->set( 'seo.metabox', new MetaboxManager( $this->get( 'seo.meta_repository' ) ) );

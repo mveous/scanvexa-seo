@@ -6,10 +6,9 @@
  * Advanced types (Product, Event, Recipe, FAQ, HowTo, LocalBusiness, …)
  * can be added via the `scvx/schema_graph` filter below.
  *
- * A per-post AI-generated override (`_scvx_schema_json`) is honored
- * verbatim when present — it was already validated as well-formed JSON
- * at write time by MetaRepository — otherwise a safe default graph is
- * built from known, trusted post data only.
+ * A per-post AI-generated override (`_scvx_schema_json`) is used as-is when
+ * present (it was already validated as valid JSON when saved by
+ * MetaRepository); otherwise a default graph is built from post data.
  *
  * @package Scvx\Schema
  */
@@ -90,7 +89,7 @@ final class SchemaGenerator implements Registrable {
 
 	/**
 	 * Public preview of the schema graph that would be output for a post
-	 * right now — used by the editor sidebar and the REST schema endpoint.
+	 * right now (used by the editor sidebar and the REST schema endpoint).
 	 *
 	 * @return array<int,array<string,mixed>>
 	 */
@@ -117,9 +116,9 @@ final class SchemaGenerator implements Registrable {
 		}
 
 		/**
-		 * Filters the schema @graph before output — for the default graph and
-		 * for a per-post override alike. Third-party extensions use this to
-		 * inject advanced schema types (Product, Event, LocalBusiness…).
+		 * Filters the schema @graph before output, for both the default graph
+		 * and any per-post override. Third-party extensions use this to add
+		 * schema types such as Product, Event, or LocalBusiness.
 		 *
 		 * @param array<int,array<string,mixed>> $graph
 		 * @param int                             $post_id
