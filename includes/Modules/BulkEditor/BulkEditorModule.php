@@ -19,9 +19,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class BulkEditorModule implements Registrable {
 
-	public const PAGE     = 'scanvexa-seo-bulk-editor';
+	public const PAGE      = 'scanvexa-seo-bulk-editor';
 	private const NONCE    = 'scvx_bulk_editor';
-	private const PER_PAGE = 20;
+	private const PER_PAGE = 10;
+	private const PER_PAGE_OPTIONS = array( 10, 20, 50 );
 
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'menu' ), 20 );
@@ -68,12 +69,14 @@ final class BulkEditorModule implements Registrable {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'scanvexa-seo' ) );
 		}
 
-		$types = $this->post_types();
-		$type  = isset( $_GET['content_type'] ) ? sanitize_key( wp_unslash( $_GET['content_type'] ) ) : 'post'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$type  = isset( $types[ $type ] ) ? $type : (string) array_key_first( $types );
-		$paged = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$saved = isset( $_GET['saved'] ) ? absint( $_GET['saved'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$search = isset( $_GET['s'] ) ? Text::sanitize_line( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only search, sanitized by Text.
+		$types    = $this->post_types();
+		$type     = isset( $_GET['content_type'] ) ? sanitize_key( wp_unslash( $_GET['content_type'] ) ) : 'post'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$type     = isset( $types[ $type ] ) ? $type : (string) array_key_first( $types );
+		$paged    = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$per_page = isset( $_GET['per_page'] ) ? absint( $_GET['per_page'] ) : self::PER_PAGE; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$per_page = in_array( $per_page, self::PER_PAGE_OPTIONS, true ) ? $per_page : self::PER_PAGE;
+		$saved    = isset( $_GET['saved'] ) ? absint( $_GET['saved'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$search   = isset( $_GET['s'] ) ? Text::sanitize_line( wp_unslash( $_GET['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- read-only search, sanitized by Text.
 
 		$base = array(
 			'post_type'   => $type,
@@ -87,7 +90,7 @@ final class BulkEditorModule implements Registrable {
 
 		$query = new \WP_Query(
 			$base + array(
-				'posts_per_page' => self::PER_PAGE,
+				'posts_per_page' => $per_page,
 				'paged'          => $paged,
 				'orderby'        => 'modified',
 			)
@@ -113,17 +116,21 @@ final class BulkEditorModule implements Registrable {
 				<form class="scvx-bulk__search" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" role="search">
 					<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>" />
 					<input type="hidden" name="content_type" value="<?php echo esc_attr( $type ); ?>" />
+					<input type="hidden" name="per_page" value="<?php echo esc_attr( (string) $per_page ); ?>" />
 					<label class="screen-reader-text" for="scvx-bulk-search"><?php esc_html_e( 'Search by page title', 'scanvexa-seo' ); ?></label>
 					<input type="search" id="scvx-bulk-search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Search by page title', 'scanvexa-seo' ); ?>" />
-					<button type="submit" class="button"><?php esc_html_e( 'Search', 'scanvexa-seo' ); ?></button>
+					<button type="submit" class="button button-primary scvx-bulk__search-btn">
+						<span class="dashicons dashicons-search" aria-hidden="true"></span>
+						<span><?php esc_html_e( 'Search', 'scanvexa-seo' ); ?></span>
+					</button>
 					<?php if ( $filtered ) : ?>
-						<a href="<?php echo esc_url( $this->url( array( 'content_type' => $type ) ) ); ?>"><?php esc_html_e( 'Clear search', 'scanvexa-seo' ); ?></a>
+						<a class="scvx-bulk__clear" href="<?php echo esc_url( $this->url( array( 'content_type' => $type, 'per_page' => $per_page ) ) ); ?>"><?php esc_html_e( 'Clear', 'scanvexa-seo' ); ?></a>
 					<?php endif; ?>
 				</form>
 				<nav class="scvx-filter-tabs" aria-label="<?php esc_attr_e( 'Content type', 'scanvexa-seo' ); ?>">
 					<?php foreach ( $types as $name => $type_label ) : ?>
 						<a class="scvx-filter-tab" data-scvx-content-tab
-							href="<?php echo esc_url( $this->url( array( 'content_type' => $name, 's' => $search ) ) ); ?>"
+							href="<?php echo esc_url( $this->url( array( 'content_type' => $name, 's' => $search, 'per_page' => $per_page ) ) ); ?>"
 							<?php if ( $name === $type ) : ?>aria-current="page"<?php endif; ?>><?php echo esc_html( $type_label ); ?></a>
 					<?php endforeach; ?>
 				</nav>
@@ -146,25 +153,41 @@ final class BulkEditorModule implements Registrable {
 					<?php endif; ?>
 				</div>
 			<?php else : ?>
-				<p class="scvx-bulk__summary">
-					<?php
-					$first = ( $paged - 1 ) * self::PER_PAGE + 1;
-					echo esc_html(
-						sprintf(
-							/* translators: 1: first row number, 2: last row number, 3: total rows, 4: content type name, e.g. Posts */
-							__( 'Showing %1$s–%2$s of %3$s %4$s, most recently edited first.', 'scanvexa-seo' ),
-							number_format_i18n( $first ),
-							number_format_i18n( $first + count( $query->posts ) - 1 ),
-							number_format_i18n( (int) $query->found_posts ),
-							$label
-						)
-					);
-					?>
-				</p>
+				<div class="scvx-bulk__meta">
+					<p class="scvx-bulk__summary">
+						<?php
+						$first = ( $paged - 1 ) * $per_page + 1;
+						echo esc_html(
+							sprintf(
+								/* translators: 1: first row number, 2: last row number, 3: total rows, 4: content type name, e.g. Posts */
+								__( 'Showing %1$s–%2$s of %3$s %4$s, most recently edited first.', 'scanvexa-seo' ),
+								number_format_i18n( $first ),
+								number_format_i18n( $first + count( $query->posts ) - 1 ),
+								number_format_i18n( (int) $query->found_posts ),
+								$label
+							)
+						);
+						?>
+					</p>
+					<form class="scvx-bulk__per-page" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+						<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>" />
+						<input type="hidden" name="content_type" value="<?php echo esc_attr( $type ); ?>" />
+						<?php if ( $filtered ) : ?>
+							<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>" />
+						<?php endif; ?>
+						<label for="scvx-bulk-per-page"><?php esc_html_e( 'Rows per page', 'scanvexa-seo' ); ?></label>
+						<select id="scvx-bulk-per-page" name="per_page" onchange="this.form.submit()">
+							<?php foreach ( self::PER_PAGE_OPTIONS as $option ) : ?>
+								<option value="<?php echo (int) $option; ?>"<?php selected( $per_page, $option ); ?>><?php echo (int) $option; ?></option>
+							<?php endforeach; ?>
+						</select>
+					</form>
+				</div>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-bulk__form" data-scvx-lengths="<?php echo esc_attr( (string) wp_json_encode( self::length_rules() ) ); ?>">
 					<input type="hidden" name="action" value="scvx_bulk_editor_save" />
 					<input type="hidden" name="content_type" value="<?php echo esc_attr( $type ); ?>" />
 					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $paged ); ?>" />
+					<input type="hidden" name="per_page" value="<?php echo esc_attr( (string) $per_page ); ?>" />
 					<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>" />
 					<?php wp_nonce_field( self::NONCE ); ?>
 					<table class="widefat striped" style="margin-block:12px">
@@ -200,20 +223,37 @@ final class BulkEditorModule implements Registrable {
 						<p class="scvx-bulk__dirty" role="status" data-scvx-dirty="<?php esc_attr_e( 'You have unsaved changes on this page.', 'scanvexa-seo' ); ?>"></p>
 					</div>
 				</form>
-				<p>
-					<?php
-					echo wp_kses_post(
-						(string) paginate_links(
-							array(
-								'base'    => add_query_arg( 'paged', '%#%', $this->url( array( 'content_type' => $type, 's' => $search ) ) ),
-								'format'  => '',
-								'current' => $paged,
-								'total'   => (int) $query->max_num_pages,
-							)
-						)
-					);
+				<?php
+				$total_pages = max( 1, (int) $query->max_num_pages );
+				$pagination  = paginate_links(
+					array(
+						'base'      => add_query_arg( 'paged', '%#%', $this->url( array( 'content_type' => $type, 's' => $search, 'per_page' => $per_page ) ) ),
+						'format'    => '',
+						'current'   => $paged,
+						'total'     => $total_pages,
+						'prev_text' => __( '&larr; Previous', 'scanvexa-seo' ),
+						'next_text' => __( 'Next &rarr;', 'scanvexa-seo' ),
+						'mid_size'  => 2,
+					)
+				);
+				if ( $pagination ) :
 					?>
-				</p>
+					<nav class="scvx-bulk__pagination" aria-label="<?php esc_attr_e( 'Pagination', 'scanvexa-seo' ); ?>">
+						<span class="scvx-bulk__page-info">
+							<?php
+							echo esc_html(
+								sprintf(
+									/* translators: 1: current page, 2: total pages */
+									__( 'Page %1$s of %2$s', 'scanvexa-seo' ),
+									number_format_i18n( $paged ),
+									number_format_i18n( $total_pages )
+								)
+							);
+							?>
+						</span>
+						<div class="scvx-pagination"><?php echo wp_kses_post( (string) $pagination ); ?></div>
+					</nav>
+				<?php endif; ?>
 			<?php endif; ?>
 				</div>
 			</div><!-- .scvx-bulk -->
@@ -233,7 +273,10 @@ final class BulkEditorModule implements Registrable {
 		$rows       = isset( $_POST['seo'] ) && is_array( $_POST['seo'] ) ? wp_unslash( $_POST['seo'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field is sanitized by MetaRepository.
 		$saved      = 0;
 
-		foreach ( array_slice( $rows, 0, self::PER_PAGE, true ) as $post_id => $row ) {
+		$per_page   = isset( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : self::PER_PAGE;
+		$per_page   = in_array( $per_page, self::PER_PAGE_OPTIONS, true ) ? $per_page : self::PER_PAGE;
+
+		foreach ( array_slice( $rows, 0, $per_page, true ) as $post_id => $row ) {
 			$post_id = absint( $post_id );
 			if ( ! $repository || ! is_array( $row ) || ! current_user_can( 'edit_post', $post_id ) ) {
 				continue;
@@ -256,6 +299,7 @@ final class BulkEditorModule implements Registrable {
 				array(
 					'content_type' => sanitize_key( wp_unslash( $_POST['content_type'] ?? 'post' ) ),
 					'paged'        => max( 1, absint( $_POST['paged'] ?? 1 ) ),
+					'per_page'     => $per_page,
 					's'            => Text::sanitize_line( wp_unslash( $_POST['s'] ?? '' ) ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by Text.
 					'saved'        => $saved,
 				)

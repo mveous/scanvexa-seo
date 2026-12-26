@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class AdminBarMenu {
 
 	public function register(): void {
-		add_action( 'admin_bar_menu', array( $this, 'add_nodes' ), 90 );
+		// Disabled: no SEO item in the WordPress admin bar.
 	}
 
 	public static function band( ?int $score ): string {
@@ -61,11 +61,14 @@ final class AdminBarMenu {
 			'none' => __( 'No scan', 'scanvexa-seo' ),
 		);
 
-		$badge = sprintf(
-			'<span style="display:inline-block;background:%1$s;color:#fff;border-radius:3px;padding:0 6px;margin-left:6px;line-height:18px;font-size:11px;font-weight:600;vertical-align:middle;">%2$s</span>',
-			esc_attr( $colors[ $band ] ),
-			esc_html( null === $score ? $words['none'] : $score . ' ' . $words[ $band ] )
-		);
+		$badge = '';
+		if ( null !== $score ) {
+			$badge = sprintf(
+				'<span style="display:inline-block;background:%1$s;color:#fff;border-radius:3px;padding:0 6px;margin-left:6px;line-height:18px;font-size:11px;font-weight:600;vertical-align:middle;">%2$s</span>',
+				esc_attr( $colors[ $band ] ),
+				esc_html( $score . ' ' . $words[ $band ] )
+			);
+		}
 
 		$bar->add_node(
 			array(
