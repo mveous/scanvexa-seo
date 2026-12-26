@@ -40,14 +40,46 @@ abstract class AbstractProvider implements AIProviderInterface {
 	 */
 	abstract protected function make_authentication( string $api_key ): RequestAuthenticationInterface;
 
-	public function get_default_model(): string {
-		$models = $this->get_models();
+	/**
+	 * Model names (regular expressions, best first) to use until someone picks a
+	 * model: the provider's small, quick and cheap text models.
+	 *
+	 * @return string[]
+	 */
+	protected function default_model_patterns(): array {
+		return array();
+	}
 
-		return (string) array_key_first( $models );
+	public function get_default_model(): string {
+		$ids = array_map( 'strval', array_keys( $this->get_models() ) ); // Newest first.
+
+		foreach ( $this->default_model_patterns() as $pattern ) {
+			$matches = preg_grep( $pattern, $ids );
+			if ( $matches ) {
+				return (string) reset( $matches );
+			}
+		}
+
+		return $ids[0] ?? '';
 	}
 
 	/**
-	 * Live model list for this provider, as seen by $this->api_key.
+	 * Current models refuse a request that sets a temperature, and WordPress's
+	 * model list does not know all of them yet: only send it to older ones.
+	 */
+	private static function accepts_temperature( string $model ): bool {
+		return (bool) preg_match( '/^(gpt-[34]|claude-(3|haiku-4|sonnet-4|opus-4-[0-6])|gemini-[12]\.)/', $model );
+	}
+
+	protected static function sdk_missing(): \WP_Error {
+		return new \WP_Error(
+			'scvx_ai_client_missing',
+			__( 'Some files of this plugin are missing, so its AI features cannot run. Reinstall Scanvexa SEO to fix this; your settings are kept.', 'scanvexa-seo' )
+		);
+	}
+
+	/**
+	 * Live list of the text models of this provider, as seen by $this->api_key.
 	 * Fetched from the provider's real API (not a static/curated list) and
 	 * cached in a transient keyed by provider + key, since it only changes
 	 * when the key changes or the provider adds/removes models.
@@ -78,7 +110,12 @@ abstract class AbstractProvider implements AIProviderInterface {
 			$models = array();
 
 			foreach ( $provider_class::modelMetadataDirectory()->listModelMetadata() as $model ) {
-				$models[ $model->getId() ] = $model->getName();
+				foreach ( $model->getSupportedCapabilities() as $capability ) {
+					if ( $capability->isTextGeneration() ) {
+						$models[ $model->getId() ] = $model->getName();
+						break;
+					}
+				}
 			}
 		} catch ( \Throwable $e ) {
 			DataSharing\Logger::record_ai( $this->get_id(), 'list_models', array(), new \WP_Error( 'scvx_ai_client_error' ), 'GET' );
@@ -106,10 +143,7 @@ abstract class AbstractProvider implements AIProviderInterface {
 		$provider_class = $this->ai_client_provider_class();
 
 		if ( ! class_exists( AiClient::class ) || ! class_exists( $provider_class ) ) {
-			return new \WP_Error(
-				'scvx_ai_client_missing',
-				__( 'The bundled AI Client SDK could not be loaded. Try running "composer install" inside the plugin\'s includes/ai-providers directory.', 'scanvexa-seo' )
-			);
+			return self::sdk_missing();
 		}
 
 		try {
@@ -130,19 +164,7 @@ abstract class AbstractProvider implements AIProviderInterface {
 		} catch ( \Throwable $e ) {
 			DataSharing\Logger::record_ai( $this->get_id(), 'validate_api_key', array(), new \WP_Error( 'scvx_ai_client_error' ), 'GET' );
 
-			$message = strtolower( $e->getMessage() );
-
-			foreach ( array( '401', '403', 'incorrect api key', 'unauthorized', 'invalid', 'key not found' ) as $needle ) {
-				if ( false !== strpos( $message, $needle ) ) {
-					return new \WP_Error(
-						'scvx_ai_invalid_key',
-						/* translators: %s: AI provider label, e.g. "OpenAI". */
-						sprintf( __( 'Invalid API key for %s. Please check your credentials.', 'scanvexa-seo' ), $this->get_label() )
-					);
-				}
-			}
-
-			return new \WP_Error( 'scvx_ai_client_error', $e->getMessage() );
+			return $this->explain_error( $e );
 		}
 
 		return true;
@@ -181,13 +203,17 @@ abstract class AbstractProvider implements AIProviderInterface {
 		RequestAuthenticationInterface $authentication
 	) {
 		if ( ! class_exists( AiClient::class ) || ! class_exists( $ai_client_provider_class ) ) {
-			return new \WP_Error(
-				'scvx_ai_client_missing',
-				__( 'The bundled AI Client SDK could not be loaded. Try running "composer install" inside the plugin\'s includes/ai-providers directory.', 'scanvexa-seo' )
-			);
+			return self::sdk_missing();
 		}
 
 		$model = (string) ( $options['model'] ?? $this->get_default_model() );
+		if ( '' === $model ) {
+			return new \WP_Error(
+				'scvx_ai_no_model',
+				/* translators: %s: AI provider label, e.g. "OpenAI". */
+				sprintf( __( 'The list of %s models could not be loaded. Try again in a moment. If it keeps happening, check the API key in Settings → AI Providers.', 'scanvexa-seo' ), $this->get_label() )
+			);
+		}
 
 		try {
 			$provider_id    = $this->register_and_authenticate( $ai_client_provider_class, $authentication );
@@ -197,9 +223,12 @@ abstract class AbstractProvider implements AIProviderInterface {
 			$prompt = AiClient::prompt( $user_prompt )
 				->usingModel( $model_instance )
 				->usingSystemInstruction( $system_prompt )
-				->usingTemperature( (float) ( $options['temperature'] ?? 0.4 ) )
-				->usingMaxTokens( (int) ( $options['max_tokens'] ?? 800 ) )
+				->usingMaxTokens( (int) ( $options['max_tokens'] ?? 4096 ) )
 				->usingRequestOptions( RequestOptions::fromArray( array( RequestOptions::KEY_TIMEOUT => 60 ) ) );
+
+			if ( self::accepts_temperature( $model ) ) {
+				$prompt = $prompt->usingTemperature( (float) ( $options['temperature'] ?? 0.4 ) );
+			}
 
 			if ( ! empty( $options['json'] ) ) {
 				$prompt = $prompt->asJsonResponse();
@@ -217,11 +246,7 @@ abstract class AbstractProvider implements AIProviderInterface {
 				);
 			}
 
-			return new \WP_Error(
-				'scvx_ai_client_error',
-				$e->getMessage(),
-				array( 'status' => self::guess_error_status( $e->getMessage() ) )
-			);
+			return $this->explain_error( $e );
 		}
 
 		// A reply cut off by the token limit is not a finished answer: refuse it
@@ -257,25 +282,40 @@ abstract class AbstractProvider implements AIProviderInterface {
 	}
 
 	/**
-	 * The SDK surfaces every transport/provider failure as a generic
-	 * exception, so status codes are inferred from the message text to
-	 * keep the rate-limit/auth-error handling callers already rely on.
+	 * What went wrong and what to do about it. The provider's own text is not
+	 * shown: it is written for developers and can contain part of the API key.
 	 */
-	private static function guess_error_status( string $message ): int {
-		$message = strtolower( $message );
+	private function explain_error( \Throwable $e ): \WP_Error {
+		$text   = strtolower( $e->getMessage() );
+		$status = (int) $e->getCode(); // The HTTP status of the answer; 0 when there was none.
+		$code   = 'scvx_ai_client_error';
 
-		foreach ( array( '429', 'quota', 'rate limit', 'rate_limit', 'resource_exhausted', 'resource has been exhausted', 'too many requests' ) as $needle ) {
-			if ( false !== strpos( $message, $needle ) ) {
-				return 429;
-			}
+		if ( preg_match( '/credit|billing|quota|payment/', $text ) ) {
+			$status = 429;
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( 'Your %s account has no credit left or has reached its quota. Check the plan and billing in your account there.', 'scanvexa-seo' );
+		} elseif ( 429 === $status || preg_match( '/rate.?limit|too many requests|resource.exhausted/', $text ) ) {
+			$status = 429;
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( '%s is getting too many requests from your account. Wait a minute, then try again.', 'scanvexa-seo' );
+		} elseif ( in_array( $status, array( 401, 403 ), true ) || preg_match( '/api.?key|unauthori[sz]ed|authentication/', $text ) ) {
+			$status = 401;
+			$code   = 'scvx_ai_invalid_key';
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( '%s did not accept the API key. Check the key in Settings → AI Providers.', 'scanvexa-seo' );
+		} elseif ( 404 === $status || preg_match( '/model.{0,80}(not found|not exist|not supported|unsupported|deprecated|retired)/', $text ) ) {
+			$status = 404;
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( 'The selected %s model is not available. Choose a different model in Settings → AI Providers.', 'scanvexa-seo' );
+		} elseif ( $status >= 400 && $status < 500 ) {
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( '%s could not process this request. Try again, or choose a different model in Settings → AI Providers.', 'scanvexa-seo' );
+		} else {
+			$status = 500;
+			/* translators: %s: AI provider label, e.g. "OpenAI". */
+			$message = __( '%s could not be reached or has a problem at the moment. Try again in a few minutes.', 'scanvexa-seo' );
 		}
 
-		foreach ( array( '401', '403', 'unauthorized', 'invalid api key', 'invalid x-api-key', 'authentication' ) as $needle ) {
-			if ( false !== strpos( $message, $needle ) ) {
-				return 401;
-			}
-		}
-
-		return 500;
+		return new \WP_Error( $code, sprintf( $message, $this->get_label() ), array( 'status' => $status ) );
 	}
 }

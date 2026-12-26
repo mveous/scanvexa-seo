@@ -11,6 +11,7 @@ namespace Scvx\REST\Controllers;
 
 use Scvx\AI\Generators\MetaDescriptionGenerator;
 use Scvx\AI\Generators\TitleGenerator;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\SEO\Audit\SiteAuditor;
 use Scvx\SEO\Metadata\MetaRepository;
@@ -196,7 +197,7 @@ final class ScanController extends AbstractController {
 	 */
 	private function apply_fix( SiteAuditor $auditor, MetaRepository $repository, array $issue, string $field, int $post_id, string $value ): \WP_REST_Response {
 		$is_title = 'title' === $field;
-		$value    = $is_title ? sanitize_text_field( $value ) : sanitize_textarea_field( $value );
+		$value    = $is_title ? Text::sanitize_line( $value ) : Text::sanitize_lines( $value );
 
 		// Same limits as the editor fields (metabox maxlength 70 / 320).
 		$max = $is_title ? 70 : 320;
@@ -296,8 +297,7 @@ final class ScanController extends AbstractController {
 			return $this->error( new \WP_Error( 'already_resolved', __( 'This issue has already been resolved.', 'scanvexa-seo' ) ), 409 );
 		}
 
-		$object_id = (int) $issue['object_id'];
-		if ( $object_id && ! current_user_can( 'edit_post', $object_id ) ) {
+		if ( ! $auditor->can_change_issue( $issue ) ) {
 			return $this->error( new \WP_Error( 'forbidden', __( 'You cannot edit this content.', 'scanvexa-seo' ) ), 403 );
 		}
 

@@ -144,6 +144,7 @@ scvx_test(
 		scvx_reset_options();
 		$post                           = scvx_make_post( 9 );
 		$GLOBALS['scvx_dismissed_types'] = array( 'missing_h1' );
+		add_filter( 'scvx/theme_prints_title', static fn() => false );
 		$a                              = new SiteAuditor( new MetaRepository() );
 
 		$structure = array( 'headings' => array(), 'images' => array( array( 'src' => 'a.jpg', 'alt' => '', 'has_alt' => false ) ), 'links' => array(), 'word_count' => 500 );
@@ -169,8 +170,48 @@ scvx_test(
 
 		scvx_call_private( $auditor, 'write_issues', $post, '', '', $structure, array( '/missing/' ), 'images' );
 
-		assert_same( array( 'object_type' => $post->post_type, 'object_id' => $post->ID, 'category' => 'images' ), $GLOBALS['scvx_wpdb_deletes'][0][1] );
+		$scope = array( 'object_type' => $post->post_type, 'object_id' => $post->ID, 'category' => 'images' );
+		assert_same( array( $scope + array( 'status' => 'open' ), $scope + array( 'status' => 'dismissed' ) ), array_column( $GLOBALS['scvx_wpdb_deletes'], 1 ), 'resolved findings are kept' );
 		assert_same( array( 'missing_alt' ), array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] ) );
+	}
+);
+
+/** Issue types reported for one page. */
+function scvx_issue_types( WP_Post $post, array $structure, string $title = 'Title', string $description = 'Description', array $broken = array() ): array {
+	$GLOBALS['scvx_wpdb_inserts'] = array();
+	$structure                   += array( 'headings' => array( array( 'level' => 2, 'text' => 'x' ) ), 'images' => array(), 'links' => array(), 'word_count' => 500 );
+	scvx_call_private( new SiteAuditor( new MetaRepository() ), 'write_issues', $post, $title, $description, $structure, $broken );
+	return array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] );
+}
+
+scvx_test(
+	'Scan: no "Missing H1" when the theme prints the page title as H1',
+	function () {
+		scvx_reset_options();
+		$post = scvx_make_post( 9 );
+		assert_true( ! in_array( 'missing_h1', scvx_issue_types( $post, array() ), true ) );
+
+		add_filter( 'scvx/theme_prints_title', static fn() => false );
+		assert_true( in_array( 'missing_h1', scvx_issue_types( $post, array() ), true ) );
+		assert_true( ! in_array( 'missing_h1', scvx_issue_types( $post, array( 'headings' => array( array( 'level' => 1, 'text' => 'x' ) ) ) ), true ) );
+	}
+);
+
+scvx_test(
+	'Scan: a page kept out of search gets no advice about its search result; an empty page is reported',
+	function () {
+		scvx_reset_options();
+		$post = scvx_make_post( 9 );
+		$types = scvx_issue_types( $post, array( 'word_count' => 0 ), '', '' );
+		assert_true( in_array( 'thin_content', $types, true ), '0 words is thin' );
+		assert_true( in_array( 'missing_description', $types, true ) );
+
+		update_post_meta( 9, '_scvx_robots_noindex', '1' );
+		$types = scvx_issue_types( $post, array( 'word_count' => 0 ), '', '' );
+		foreach ( array( 'thin_content', 'missing_description', 'missing_title', 'missing_h1' ) as $type ) {
+			assert_true( ! in_array( $type, $types, true ), "{$type} on a noindex page" );
+		}
+		assert_true( in_array( 'noindex_page', $types, true ), 'the setting itself is still mentioned' );
 	}
 );
 

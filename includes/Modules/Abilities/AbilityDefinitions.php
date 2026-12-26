@@ -9,7 +9,9 @@
 
 namespace Scvx\Modules\Abilities;
 
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
+use Scvx\Features\CapabilityManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -236,13 +238,19 @@ final class AbilityDefinitions {
 	}
 
 	/**
+	 * The same rule as on the Issues screen: only for pages the person can edit.
+	 *
 	 * @param mixed $input
 	 */
 	public static function can_write_issues( $input = null ) {
-		unset( $input );
-		$caps = Plugin::instance()->get( 'capabilities' );
+		$caps    = Plugin::instance()->get( 'capabilities' );
+		$auditor = Plugin::instance()->get( 'seo.auditor' );
+		if ( ! $caps || ! $auditor || ! AbilitiesModule::options()['allow_writes'] || ! $caps->current_user_can( 'edit_seo_meta' ) ) {
+			return false;
+		}
+		$issue = $auditor->get_issue( is_array( $input ) ? (int) ( $input['issue_id'] ?? 0 ) : 0 );
 
-		return AbilitiesModule::options()['allow_writes'] && $caps && $caps->current_user_can( 'edit_seo_meta' );
+		return $auditor->can_change_issue( $issue ?? array() );
 	}
 
 	// -----------------------------------------------------------------
@@ -264,17 +272,17 @@ final class AbilityDefinitions {
 		$text = '';
 		if ( '' === $post->post_password ) {
 			$rendered = function_exists( 'do_blocks' ) ? do_blocks( (string) $post->post_content ) : (string) $post->post_content;
-			$text     = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( strip_shortcodes( $rendered ) ) ) );
+			$text     = Text::plain( Text::without_shortcodes( $rendered ) );
 		}
 
 		return array(
 			'post_id'    => $post_id,
 			'post_type'  => (string) $post->post_type,
 			'status'     => (string) $post->post_status,
-			'title'      => html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' ),
-			'excerpt'    => wp_strip_all_tags( (string) $post->post_excerpt ),
+			'title'      => Text::plain( get_the_title( $post ) ),
+			'excerpt'    => Text::plain( $post->post_excerpt ),
 			'url'        => (string) get_permalink( $post ),
-			'word_count' => '' === $text ? 0 : count( preg_split( '/\s+/u', $text ) ),
+			'word_count' => Text::count_words( $text ),
 			'content'    => mb_substr( $text, 0, 6000 ),
 			'seo'        => (object) array_diff_key( $seo, array( 'post_id' => 1, 'post_title' => 1 ) ),
 		);
@@ -411,6 +419,9 @@ final class AbilityDefinitions {
 		if ( ! get_post( $post_id ) ) {
 			return new \WP_Error( 'scvx_not_found', __( 'Post not found.', 'scanvexa-seo' ), array( 'status' => 404 ) );
 		}
+		if ( ( isset( $input['noindex'] ) || isset( $input['canonical'] ) ) && ! CapabilityManager::can_edit_advanced() ) {
+			return new \WP_Error( 'scvx_forbidden', __( 'On this site only editors and administrators can change the noindex flag and the canonical address. Nothing was changed.', 'scanvexa-seo' ), array( 'status' => 403 ) );
+		}
 
 		$repository = Plugin::instance()->get( 'seo.meta_repository' );
 		if ( ! $repository ) {
@@ -449,7 +460,7 @@ final class AbilityDefinitions {
 
 		return array(
 			'post_id'         => $post_id,
-			'post_title'      => get_the_title( $post ),
+			'post_title'      => Text::plain( get_the_title( $post ) ),
 			'seo_title'       => (string) $repository->get( $post_id, 'title' ),
 			'seo_description' => (string) $repository->get( $post_id, 'description' ),
 			'focus_keyword'   => (string) $repository->get( $post_id, 'focus_keyword' ),

@@ -1948,7 +1948,24 @@ details.scvx-nav-group[open] .scvx-nav-group__chevron {
 	padding: var(--scvx-sp-4);
 }
 .scvx-bulk__toolbar > header {
-	flex-basis: 100%;
+	flex: 1 1 280px;
+}
+.scvx-bulk__search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--scvx-sp-2);
+}
+.scvx-bulk__search input[type="search"] {
+	flex: 1 1 200px;
+	min-block-size: 38px;
+	border-color: var(--scvx-border-strong);
+	border-radius: var(--scvx-radius-ctl);
+	background-color: var(--scvx-card);
+	color: var(--scvx-ink);
+}
+.wp-core-ui .scvx-bulk__search .button {
+	min-block-size: 38px;
 }
 .scvx-bulk__summary {
 	margin: 0 0 var(--scvx-sp-3);
@@ -2097,6 +2114,9 @@ details.scvx-nav-group[open] .scvx-nav-group__chevron {
 @media (max-width: 782px) {
 	.wp-core-ui .scvx-filter-tab {
 		min-block-size: 44px;
+	}
+	.scvx-bulk__search {
+		flex-basis: 100%;
 	}
 	.scvx-bulk-page .scvx-bulk {
 		overflow-x: auto;

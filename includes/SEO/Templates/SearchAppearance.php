@@ -11,6 +11,8 @@
 namespace Scvx\SEO\Templates;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
+use Scvx\SEO\Breadcrumbs\BreadcrumbsGenerator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,23 +35,27 @@ final class SearchAppearance {
 
 	/**
 	 * What kind of page is being rendered, and which settings key it maps to.
+	 * "post" is set when one post stands behind the page: a single post or page,
+	 * a static homepage, or the page that lists the posts.
 	 *
-	 * @return array{kind:string,key:string}|null
+	 * @return array{kind:string,key:string,post?:\WP_Post}|null
 	 */
 	public function context(): ?array {
+		if ( is_front_page() || is_home() ) {
+			$page = get_queried_object();
+			if ( ! $page instanceof \WP_Post ) {
+				return array(
+					'kind' => 'home',
+					'key'  => '',
+				);
+			}
+
+			return $this->post_context( $page, is_front_page() );
+		}
 		if ( is_singular() ) {
 			$post = get_queried_object();
 
-			return $post instanceof \WP_Post ? array(
-				'kind' => 'post',
-				'key'  => $post->post_type,
-			) : null;
-		}
-		if ( is_front_page() || is_home() ) {
-			return array(
-				'kind' => 'home',
-				'key'  => '',
-			);
+			return $post instanceof \WP_Post ? $this->post_context( $post, false ) : null;
 		}
 		if ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
@@ -94,9 +100,26 @@ final class SearchAppearance {
 	}
 
 	/**
+	 * Context of one post, for the front end and for screens without a current page.
+	 *
+	 * @param bool|null $is_front Whether it is the static homepage; looked up when null.
+	 *
+	 * @return array{kind:string,key:string,post:\WP_Post}
+	 */
+	private function post_context( \WP_Post $post, ?bool $is_front = null ): array {
+		$is_front = $is_front ?? ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID );
+
+		return array(
+			'kind' => $is_front ? 'home' : 'post',
+			'key'  => $post->post_type,
+			'post' => $post,
+		);
+	}
+
+	/**
 	 * Raw template for a context ('' when none is configured).
 	 *
-	 * @param array{kind:string,key:string} $ctx
+	 * @param array{kind:string,key:string,post?:\WP_Post} $ctx
 	 */
 	public function template( array $ctx, string $field ): string {
 		$s = $this->settings();
@@ -107,7 +130,10 @@ final class SearchAppearance {
 			case 'term':
 				return (string) ( $s['taxonomies'][ $ctx['key'] ][ $field ] ?? '' );
 			case 'home':
-				return (string) $s[ 'home_' . $field ];
+				$template = (string) $s[ 'home_' . $field ];
+
+				// Without a homepage template, a static homepage is treated like any other page.
+				return '' === $template && isset( $ctx['post'] ) ? (string) ( $s['post_types'][ $ctx['post']->post_type ][ $field ] ?? '' ) : $template;
 			case 'author':
 				return (string) $s[ 'author_' . $field ];
 			case 'date':
@@ -133,11 +159,11 @@ final class SearchAppearance {
 		}
 
 		$template = $this->template( $ctx, 'title' );
-		if ( '' === $template && 'post' === $ctx['kind'] ) {
+		if ( '' === $template && is_singular() ) {
 			$template = self::DEFAULT_SINGULAR_TITLE; // Legacy behavior for singular content.
 		}
 
-		return '' === $template ? '' : Variables::replace( $template, $this->variables( $ctx ) );
+		return $this->fill( $template, $ctx );
 	}
 
 	/**
@@ -149,9 +175,92 @@ final class SearchAppearance {
 			return '';
 		}
 
-		$template = $this->template( $ctx, 'description' );
+		return $this->fill( $this->template( $ctx, 'description' ), $ctx );
+	}
 
-		return '' === $template ? '' : Variables::replace( $template, $this->variables( $ctx ) );
+	/**
+	 * Description of a list of posts when no template is configured: the text
+	 * WordPress already has for it. Only for the first page of the list.
+	 */
+	public function automatic_description_for_current(): string {
+		$ctx = $this->context();
+		if ( null === $ctx || is_singular() || is_search() || is_404() || is_paged() ) {
+			return '';
+		}
+
+		$object = get_queried_object();
+		$text   = '';
+		if ( 'home' === $ctx['kind'] ) {
+			$text = get_bloginfo( 'description' );
+		} elseif ( 'term' === $ctx['kind'] && $object instanceof \WP_Term ) {
+			$text = term_description( $object->term_id );
+		} elseif ( 'author' === $ctx['kind'] && isset( $object->ID ) ) {
+			$text = get_the_author_meta( 'description', $object->ID );
+		} elseif ( 'pt_archive' === $ctx['kind'] && $object instanceof \WP_Post_Type ) {
+			$text = $object->description;
+		}
+
+		return wp_trim_words( Text::plain( Text::without_shortcodes( (string) $text ) ), 30, '…' );
+	}
+
+	/**
+	 * Clean address of the current page: without tracking or filter arguments,
+	 * with the page number of a paged list. '' when it has none of its own.
+	 */
+	public function url_for_current(): string {
+		global $wp_rewrite;
+
+		$ctx = $this->context();
+		if ( null === $ctx || is_search() || is_404() ) {
+			return '';
+		}
+
+		$object = get_queried_object();
+		$url    = '';
+		if ( 'home' === $ctx['kind'] ) {
+			$url = home_url( '/' );
+		} elseif ( isset( $ctx['post'] ) ) {
+			$url = (string) get_permalink( $ctx['post'] );
+		} elseif ( 'term' === $ctx['kind'] ) {
+			$link = get_term_link( $object );
+			$url  = is_wp_error( $link ) ? '' : (string) $link;
+		} elseif ( 'author' === $ctx['kind'] && isset( $object->ID ) ) {
+			$url = (string) get_author_posts_url( $object->ID );
+		} elseif ( 'pt_archive' === $ctx['kind'] && $object instanceof \WP_Post_Type ) {
+			$url = (string) get_post_type_archive_link( $object->name );
+		} elseif ( 'date' === $ctx['kind'] ) {
+			$url = $this->date_url();
+		}
+
+		$paged = (int) get_query_var( 'paged' );
+		if ( '' === $url || $paged < 2 || is_singular() ) {
+			return $url;
+		}
+		if ( ! $wp_rewrite->using_permalinks() || false !== strpos( $url, '?' ) ) {
+			return add_query_arg( 'paged', $paged, $url );
+		}
+		if ( 'home' === $ctx['kind'] && $wp_rewrite->using_index_permalinks() ) {
+			$url .= $wp_rewrite->index;
+		}
+
+		return trailingslashit( $url ) . user_trailingslashit( $wp_rewrite->pagination_base . '/' . $paged, 'paged' );
+	}
+
+	/** Address of the current day, month or year archive. */
+	private function date_url(): string {
+		$combined = (string) get_query_var( 'm' ); // Plain permalinks: ?m=20260131.
+		$year     = (int) get_query_var( 'year' ) ?: (int) substr( $combined, 0, 4 );
+		$month    = (int) get_query_var( 'monthnum' ) ?: (int) substr( $combined, 4, 2 );
+		$day      = (int) get_query_var( 'day' ) ?: (int) substr( $combined, 6, 2 );
+
+		if ( is_day() && $year && $month && $day ) {
+			return get_day_link( $year, $month, $day );
+		}
+		if ( is_month() && $year && $month ) {
+			return get_month_link( $year, $month );
+		}
+
+		return is_year() && $year ? get_year_link( $year ) : '';
 	}
 
 	/**
@@ -160,7 +269,25 @@ final class SearchAppearance {
 	public function resolve( string $text ): string {
 		$ctx = $this->context();
 
-		return null === $ctx ? $text : Variables::replace( $text, $this->variables( $ctx ) );
+		return null === $ctx ? Text::plain( $text ) : $this->fill( $text, $ctx );
+	}
+
+	/**
+	 * Resolve user-entered text for one post, wherever it is needed (scan, lists, REST).
+	 */
+	public function resolve_for_post( \WP_Post $post, string $text ): string {
+		return $this->fill( $text, $this->post_context( $post ) );
+	}
+
+	/**
+	 * Fill in the variables. Values and result are plain text: escape on output.
+	 *
+	 * @param array{kind:string,key:string,post?:\WP_Post} $ctx
+	 */
+	private function fill( string $template, array $ctx ): string {
+		$template = Text::plain( $template );
+
+		return '' === $template ? '' : Variables::replace( $template, $this->variables( $ctx ) );
 	}
 
 	/**
@@ -173,8 +300,8 @@ final class SearchAppearance {
 		$separator = (string) ( $stored['seo']['title_separator'] ?? '-' );
 
 		$vars = array(
-			'sitename'    => wp_strip_all_tags( (string) get_bloginfo( 'name' ) ),
-			'tagline'     => wp_strip_all_tags( (string) get_bloginfo( 'description' ) ),
+			'sitename'    => Text::plain( get_bloginfo( 'name' ) ),
+			'tagline'     => Text::plain( get_bloginfo( 'description' ) ),
 			'sep'         => $separator,
 			'currentyear' => gmdate( 'Y' ),
 			'page'        => $this->page_label(),
@@ -191,26 +318,29 @@ final class SearchAppearance {
 			case 'term':
 				$term = get_queried_object();
 				if ( $term instanceof \WP_Term ) {
-					$vars['title']            = wp_strip_all_tags( (string) $term->name );
+					$vars['title']            = Text::plain( $term->name );
 					$vars['term']             = $vars['title'];
-					$vars['term_description'] = wp_trim_words( wp_strip_all_tags( (string) term_description( $term->term_id ) ), 30, '…' );
+					$vars['term_description'] = wp_trim_words( Text::plain( term_description( $term->term_id ) ), 30, '…' );
 				}
 				break;
 			case 'author':
 				$author         = get_queried_object();
-				$vars['author'] = $author && isset( $author->display_name ) ? (string) $author->display_name : '';
+				$vars['author'] = $author && isset( $author->display_name ) ? Text::plain( $author->display_name ) : '';
 				$vars['title']  = $vars['author'];
 				break;
 			case 'search':
-				$vars['search'] = (string) get_search_query();
+				$vars['search'] = Text::plain( get_search_query() );
 				$vars['title']  = $vars['search'];
 				break;
 			case 'home':
-				$vars['title'] = $vars['sitename'];
+				$post = $ctx['post'] ?? null;
+				$vars = $post instanceof \WP_Post ? array_merge( $vars, $this->post_variables( $post ) ) : array_merge( $vars, array( 'title' => $vars['sitename'] ) );
 				break;
 			case 'pt_archive':
+				$vars['title'] = Text::plain( post_type_archive_title( '', false ) );
+				break;
 			case 'date':
-				$vars['title'] = wp_strip_all_tags( (string) get_the_archive_title() );
+				$vars['title'] = Text::plain( get_the_archive_title() );
 				break;
 			case 'not_found':
 				$vars['title'] = __( 'Page not found', 'scanvexa-seo' );
@@ -226,18 +356,17 @@ final class SearchAppearance {
 	 * @return array<string,string>
 	 */
 	private function post_variables( \WP_Post $post ): array {
-		$obj        = get_post_type_object( $post->post_type );
-		$categories = 'post' === $post->post_type ? get_the_category( $post->ID ) : array();
-		$source     = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+		$obj      = get_post_type_object( $post->post_type );
+		$category = 'post' === $post->post_type ? BreadcrumbsGenerator::primary_term( $post, 'category' ) : null;
 
 		return array(
-			'title'     => wp_strip_all_tags( (string) get_the_title( $post ) ),
-			'excerpt'   => wp_trim_words( wp_strip_all_tags( strip_shortcodes( $source ) ), 30, '…' ),
+			'title'     => Text::plain( get_the_title( $post ) ),
+			'excerpt'   => Text::summary( $post ),
 			'date'      => (string) get_the_date( '', $post ),
 			'modified'  => (string) get_the_modified_date( '', $post ),
-			'author'    => (string) get_the_author_meta( 'display_name', $post->post_author ),
-			'category'  => ! empty( $categories ) ? (string) $categories[0]->name : '',
-			'post_type' => $obj && isset( $obj->labels->singular_name ) ? (string) $obj->labels->singular_name : $post->post_type,
+			'author'    => Text::plain( get_the_author_meta( 'display_name', $post->post_author ) ),
+			'category'  => $category ? Text::plain( $category->name ) : '',
+			'post_type' => Text::plain( $obj && isset( $obj->labels->singular_name ) ? $obj->labels->singular_name : $post->post_type ),
 		);
 	}
 
@@ -248,21 +377,34 @@ final class SearchAppearance {
 	 * @param string $field "title" or "description".
 	 */
 	public function automatic_for_post( \WP_Post $post, string $field ): string {
-		$ctx      = array( 'kind' => 'post', 'key' => $post->post_type, 'post' => $post );
+		$ctx      = $this->post_context( $post );
 		$template = $this->template( $ctx, $field );
 		if ( '' === $template && 'title' === $field ) {
 			$template = self::DEFAULT_SINGULAR_TITLE;
 		}
 		if ( '' !== $template ) {
-			return wp_strip_all_tags( Variables::replace( $template, $this->variables( $ctx ) ) );
-		}
-		if ( 'description' !== $field ) {
-			return '';
+			return $this->fill( $template, $ctx );
 		}
 
-		$source = '' !== $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+		// The page that lists the posts never shows its own text.
+		return 'description' === $field && (int) get_option( 'page_for_posts' ) !== $post->ID ? Text::summary( $post ) : '';
+	}
 
-		return wp_trim_words( wp_strip_all_tags( $source ), 30, '…' );
+	/**
+	 * What the editor needs to preview a post while it is being written: the
+	 * templates that apply to it and the values they can use.
+	 *
+	 * @return array{title:string,description:string,vars:array<string,string>}
+	 */
+	public function preview_data( \WP_Post $post ): array {
+		$ctx   = $this->post_context( $post );
+		$title = Text::plain( $this->template( $ctx, 'title' ) );
+
+		return array(
+			'title'       => '' !== $title ? $title : self::DEFAULT_SINGULAR_TITLE,
+			'description' => Text::plain( $this->template( $ctx, 'description' ) ),
+			'vars'        => $this->variables( $ctx ),
+		);
 	}
 
 	private function page_label(): string {

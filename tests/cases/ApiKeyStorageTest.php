@@ -51,16 +51,33 @@ scvx_test(
 );
 
 scvx_test(
-	'API keys: legacy plaintext key still works, is migrated and the plaintext copy is scrubbed',
+	'API keys: a key of an old release is copied for the provider in use; the shared option is never changed',
 	function () {
 		scvx_reset_options();
-		update_option( SCVX_LEGACY_OPT, array( 'openai' => 'sk-legacy-111111', 'anthropic' => 'sk-ant-keep' ) );
+		$shared = array( 'openai' => 'sk-legacy-111111', 'anthropic' => 'sk-ant-of-another-plugin' );
+		update_option( SCVX_LEGACY_OPT, $shared );
+		update_option( 'scvx_settings', array( 'ai' => array( 'active_provider' => 'openai' ) ) );
 		$m = new AIProviderManager();
 
 		assert_same( 'sk-legacy-111111', scvx_read_key( $m, 'openai' ), 'existing users keep working' );
 		assert_true( Encryption::is_encrypted( get_option( AIProviderManager::CREDENTIALS_OPTION )['openai'] ) );
-		assert_same( array( 'anthropic' => 'sk-ant-keep' ), get_option( SCVX_LEGACY_OPT ), 'only the migrated entry is removed' );
-		assert_same( 'sk-legacy-111111', scvx_read_key( $m, 'openai' ), 'second read uses encrypted store' );
+		assert_same( null, scvx_read_key( $m, 'anthropic' ), 'a key that was entered elsewhere is not taken' );
+		assert_same( $shared, get_option( SCVX_LEGACY_OPT ), 'other plugins keep their keys' );
+	}
+);
+
+scvx_test(
+	'API keys: looking at the providers takes nothing when this plugin was never set up for AI',
+	function () {
+		scvx_reset_options();
+		update_option( SCVX_LEGACY_OPT, array( 'openai' => 'sk-of-another-plugin' ) );
+		$m = new AIProviderManager();
+		assert_same( null, $m->get_masked_key( 'openai' ) );
+
+		// Choosing the provider afterwards does not pick the foreign key up either.
+		update_option( 'scvx_settings', array( 'ai' => array( 'active_provider' => 'openai' ) ) );
+		assert_same( null, $m->get_masked_key( 'openai' ) );
+		assert_same( array( 'openai' => 'sk-of-another-plugin' ), get_option( SCVX_LEGACY_OPT ) );
 	}
 );
 
@@ -76,16 +93,16 @@ scvx_test(
 );
 
 scvx_test(
-	'API keys: delete removes the key from both stores',
+	'API keys: a deleted key stays deleted, also when an old release left a copy in the shared option',
 	function () {
 		scvx_reset_options();
 		update_option( SCVX_LEGACY_OPT, array( 'openai' => 'sk-legacy-111111' ) );
+		update_option( 'scvx_settings', array( 'ai' => array( 'active_provider' => 'openai' ) ) );
 		$m = new AIProviderManager();
-		scvx_write_key( $m, 'openai', 'sk-new-222222' );
 		$m->delete_api_key( 'openai' );
 		assert_true( ! $m->has_api_key( 'openai' ) );
 		assert_same( null, $m->get_masked_key( 'openai' ) );
-		assert_same( array(), get_option( SCVX_LEGACY_OPT ) );
+		assert_same( array( 'openai' => 'sk-legacy-111111' ), get_option( SCVX_LEGACY_OPT ) );
 	}
 );
 

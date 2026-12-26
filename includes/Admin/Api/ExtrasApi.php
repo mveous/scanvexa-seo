@@ -88,10 +88,11 @@ final class ExtrasApi extends AbstractController {
 				if ( ! current_user_can( 'unfiltered_html' ) ) {
 					return $this->error( new \WP_Error( 'scvx_forbidden', __( 'Only users who are allowed to add unfiltered HTML (normally administrators) can save custom code.', 'scanvexa-seo' ) ), 403 );
 				}
+				$code            = array_map( static fn( $value ): string => is_string( $value ) ? $value : '', $raw );
 				$current['code'] = array(
-					'head'        => (string) ( $raw['head'] ?? '' ),
-					'body'        => (string) ( $raw['body'] ?? '' ),
-					'footer'      => (string) ( $raw['footer'] ?? '' ),
+					'head'        => $code['head'] ?? '',
+					'body'        => $code['body'] ?? '',
+					'footer'      => $code['footer'] ?? '',
 					'skip_admins' => ! empty( $raw['skip_admins'] ),
 				);
 				break;
@@ -102,7 +103,7 @@ final class ExtrasApi extends AbstractController {
 				$allowed = array_keys( ExtrasModule::ROLE_CAPS );
 				$input   = isset( $raw['roles'] ) && is_array( $raw['roles'] ) ? $raw['roles'] : array();
 				foreach ( $caps ? $caps->actions() : array() as $action ) {
-					$role = isset( $input[ $action ] ) ? sanitize_key( (string) $input[ $action ] ) : '';
+					$role = sanitize_key( $input[ $action ] ?? '' );
 					if ( ! in_array( $role, $allowed, true ) ) {
 						continue;
 					}

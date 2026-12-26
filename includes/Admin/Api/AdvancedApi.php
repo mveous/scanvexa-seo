@@ -81,8 +81,13 @@ final class AdvancedApi extends AbstractController {
 
 	public function conflicts(): \WP_REST_Response {
 		$detector = $this->plugin->get( 'compat.seo_plugins' );
-		$list     = $detector instanceof SeoPluginDetector ? array_values( $detector->get_active_conflicts() ) : array();
+		$found    = $detector instanceof SeoPluginDetector;
 
-		return $this->success( array( 'conflicts' => $list ) );
+		return $this->success(
+			array(
+				'conflicts'  => $found ? array_values( $detector->get_active_conflicts() ) : array(),
+				'steps_back' => $found && $detector->steps_back(),
+			)
+		);
 	}
 }

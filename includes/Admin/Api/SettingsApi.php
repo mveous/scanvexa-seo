@@ -26,6 +26,7 @@ namespace Scvx\Admin\Api;
 
 use Scvx\Admin\Settings;
 use Scvx\AI\AIProviderManager;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\DataSharing\Inventory;
 use Scvx\DataSharing\Policy;
@@ -93,7 +94,7 @@ final class SettingsApi extends AbstractController {
 
 	public function get_section( \WP_REST_Request $request ): \WP_REST_Response {
 		$section = sanitize_key( (string) $request['section'] );
-		$all     = $this->settings()->get_all();
+		$all     = $this->settings()->get_for_screens();
 
 		if ( ! isset( $all[ $section ] ) ) {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
@@ -111,7 +112,7 @@ final class SettingsApi extends AbstractController {
 	 * Several sections in one request (pages that edit more than one section).
 	 */
 	public function get_batch( \WP_REST_Request $request ): \WP_REST_Response {
-		$all  = $this->settings()->get_all();
+		$all  = $this->settings()->get_for_screens();
 		$out  = array();
 		$list = array_filter( array_map( 'sanitize_key', explode( ',', (string) $request->get_param( 'sections' ) ) ) );
 
@@ -132,6 +133,11 @@ final class SettingsApi extends AbstractController {
 		$body    = $request->get_json_params();
 		$values  = is_array( $body ) && isset( $body['values'] ) && is_array( $body['values'] ) ? $body['values'] : array();
 
+		$invalid = $this->settings()->validate_section( $section, $values );
+		if ( $invalid ) {
+			return $this->error( $invalid, 400 );
+		}
+
 		$saved = $this->settings()->save_section( $section, $values );
 		if ( null === $saved ) {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
@@ -139,8 +145,8 @@ final class SettingsApi extends AbstractController {
 
 		// The tagline is the WordPress one (Settings > General), like Yoast's Site basics.
 		if ( 'seo' === $section ) {
-			if ( isset( $values['tagline'] ) ) {
-				update_option( 'blogdescription', sanitize_text_field( (string) $values['tagline'] ) );
+			if ( isset( $values['tagline'] ) && is_string( $values['tagline'] ) ) {
+				update_option( 'blogdescription', Text::sanitize_line( $values['tagline'] ) );
 			}
 			$saved['tagline'] = (string) get_option( 'blogdescription', '' );
 		}
@@ -184,7 +190,7 @@ final class SettingsApi extends AbstractController {
 			array(
 				'ai'            => $providers ? $providers->is_configured() : false,
 				'google'        => Credentials::enabled() && Credentials::is_connected(),
-				'sitemap'       => ! empty( $all['sitemap']['enabled'] ),
+				'sitemap'       => ! empty( $all['sitemap']['enabled'] ) && ( ! $compat || $compat->controls( 'sitemap' ) ),
 				'schema'        => $compat ? $compat->controls( 'schema' ) : true,
 				'sharing_off'   => count( Policy::excluded_types() ),
 				'sharing_total' => count( Inventory::data_type_ids() ),
@@ -209,7 +215,7 @@ final class SettingsApi extends AbstractController {
 		$ai      = $this->settings()->get_all()['ai'];
 		$usage   = $this->plugin->get( 'ai.usage' );
 		$rows    = array();
-		$summary = $usage ? $usage->get_summary( 30 ) : array( 'requests' => 0, 'tokens' => 0, 'cost' => 0, 'by_provider' => array() );
+		$summary = $usage ? $usage->get_summary( 30 ) : array( 'requests' => 0, 'tokens' => 0, 'cost' => 0, 'unpriced' => 0, 'by_provider' => array() );
 
 		foreach ( $manager->get_providers() as $id => $label ) {
 			$masked = $manager->get_masked_key( $id );

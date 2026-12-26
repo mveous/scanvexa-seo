@@ -34,7 +34,10 @@ final class AIProviderManager {
 	/** Encrypted, non-autoloaded API key store (connector id => ciphertext). */
 	public const CREDENTIALS_OPTION = 'scvx_ai_credentials';
 
-	/** Plaintext store used by releases up to 1.0.3; read only to migrate. */
+	/**
+	 * Where releases up to 1.0.3 kept the keys as plain text. Other AI plugins use
+	 * the same option, so it is only ever read, and only once.
+	 */
 	private const LEGACY_CREDENTIALS_OPTION = 'wp_ai_client_provider_credentials';
 
 	/** @var array<string,class-string<AIProviderInterface>> */
@@ -168,16 +171,11 @@ final class AIProviderManager {
 	}
 
 	public function delete_api_key( string $provider_id ): void {
-		$connector_id = self::connector_id( $provider_id );
+		$this->take_over_legacy_keys(); // Or the key would come back on the next read.
 
-		foreach ( array( self::CREDENTIALS_OPTION, self::LEGACY_CREDENTIALS_OPTION ) as $option ) {
-			$creds = get_option( $option, array() );
-
-			if ( is_array( $creds ) && isset( $creds[ $connector_id ] ) ) {
-				unset( $creds[ $connector_id ] );
-				update_option( $option, $creds, false );
-			}
-		}
+		$creds = (array) get_option( self::CREDENTIALS_OPTION, array() );
+		unset( $creds[ self::connector_id( $provider_id ) ] );
+		update_option( self::CREDENTIALS_OPTION, $creds, false );
 	}
 
 	public function has_api_key( string $provider_id ): bool {
@@ -226,42 +224,47 @@ final class AIProviderManager {
 	 * The decrypted key, or null if none is stored or it can no longer be
 	 * decrypted (e.g. the site's auth salts were rotated — the user simply
 	 * re-enters the key).
-	 *
-	 * Keys saved by releases up to 1.0.3 were plaintext in the
-	 * `wp_ai_client_provider_credentials` option; the first read migrates
-	 * such a key into the encrypted store and scrubs the plaintext copy.
 	 */
 	private function get_api_key( string $provider_id ): ?string {
-		$connector_id = self::connector_id( $provider_id );
+		$plaintext = $this->take_over_legacy_keys();
 
 		$creds  = get_option( self::CREDENTIALS_OPTION, array() );
-		$stored = is_array( $creds ) && isset( $creds[ $connector_id ] ) ? (string) $creds[ $connector_id ] : '';
+		$stored = is_array( $creds ) ? (string) ( $creds[ self::connector_id( $provider_id ) ] ?? '' ) : '';
+		$key    = '' === $stored ? (string) ( $plaintext[ $provider_id ] ?? '' ) : (string) Encryption::decrypt( $stored );
 
-		if ( '' !== $stored ) {
-			$key = Encryption::decrypt( $stored );
-
-			return null === $key || '' === $key ? null : $key;
-		}
-
-		return $this->migrate_legacy_api_key( $provider_id, $connector_id );
+		return '' === $key ? null : $key;
 	}
 
-	private function migrate_legacy_api_key( string $provider_id, string $connector_id ): ?string {
-		$legacy = get_option( self::LEGACY_CREDENTIALS_OPTION, array() );
-		$key    = is_array( $legacy ) && isset( $legacy[ $connector_id ] ) ? (string) $legacy[ $connector_id ] : '';
-
-		if ( '' === $key ) {
-			return null;
+	/**
+	 * Copy the keys that a release up to 1.0.3 saved, the first time a key is
+	 * needed. Only for providers this plugin was set up to use: any other key in
+	 * that shared option was entered in another plugin, for that plugin.
+	 *
+	 * @return array<string,string> provider => key: keys that this server cannot
+	 *                              encrypt. They keep working from the old place.
+	 */
+	private function take_over_legacy_keys(): array {
+		if ( false !== get_option( self::CREDENTIALS_OPTION, false ) ) {
+			return array();
 		}
 
-		// Only scrub the plaintext copy once the encrypted copy is stored; if
-		// encryption is unavailable the key keeps working from the old location.
-		if ( $this->persist_api_key( $provider_id, $key ) ) {
-			unset( $legacy[ $connector_id ] );
-			update_option( self::LEGACY_CREDENTIALS_OPTION, $legacy, false );
+		$settings  = (array) get_option( 'scvx_settings', array() );
+		$ai        = (array) ( $settings['ai'] ?? array() );
+		$ours      = array_merge( array( (string) ( $ai['active_provider'] ?? '' ) ), array_keys( (array) ( $ai['models'] ?? array() ) ) );
+		$legacy    = (array) get_option( self::LEGACY_CREDENTIALS_OPTION, array() );
+		$plaintext = array();
+		foreach ( array_unique( array_filter( $ours ) ) as $provider_id ) {
+			$key = $legacy[ self::connector_id( (string) $provider_id ) ] ?? '';
+			if ( is_string( $key ) && '' !== $key && ! $this->persist_api_key( (string) $provider_id, $key ) ) {
+				$plaintext[ $provider_id ] = $key;
+			}
 		}
 
-		return $key;
+		if ( ! $plaintext ) {
+			add_option( self::CREDENTIALS_OPTION, array(), '', false ); // Done, also when there was nothing to copy.
+		}
+
+		return $plaintext;
 	}
 
 	/**
@@ -320,7 +323,7 @@ final class AIProviderManager {
 		$provider_id = $options['provider'] ?? $this->get_active_provider_id();
 
 		if ( '' === $provider_id ) {
-			return new \WP_Error( 'scvx_no_provider', __( 'No AI provider is configured. Add an API key in AI SEO → Settings → AI Providers.', 'scanvexa-seo' ) );
+			return new \WP_Error( 'scvx_no_provider', __( 'No AI provider is configured. Add an API key in Scanvexa SEO → Settings → AI Providers.', 'scanvexa-seo' ) );
 		}
 
 		// Enforced here, not only in the content generators, so any caller of this

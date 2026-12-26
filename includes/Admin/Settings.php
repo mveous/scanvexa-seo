@@ -11,10 +11,13 @@
 namespace Scvx\Admin;
 
 use Scvx\AI\AIProviderManager;
+use Scvx\Compatibility\SeoPluginDetector;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 use Scvx\Extras\ExtrasModule;
 use Scvx\Features\CapabilityManager;
+use Scvx\SEO\Output\SiteOutput;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -85,7 +88,8 @@ final class Settings implements Registrable {
 				'alt_site_name'       => '',
 				'site_image'          => '',
 				'restrict_advanced'   => true,
-				'noindex_paginated'   => true,
+				// Off: Google advises against hiding page 2 and later, and may stop following their links.
+				'noindex_paginated'   => false,
 				'noindex_archives'    => false,
 				'strip_category_base' => false,
 			),
@@ -101,7 +105,7 @@ final class Settings implements Registrable {
 				'mastodon_url'     => '',
 			),
 			'schema'  => array(
-				'organization_name' => get_bloginfo( 'name' ),
+				'organization_name' => '', // Blank follows the site title.
 				'organization_type' => 'Organization',
 				'organization_logo' => '',
 				'represents'        => 'organization',
@@ -255,6 +259,7 @@ final class Settings implements Registrable {
 				'control_opengraph' => true,
 				'control_schema'    => true,
 				'control_sitemap'   => true,
+				'reviewed'          => false, // Whether someone chose the values above.
 			),
 		);
 	}
@@ -289,6 +294,23 @@ final class Settings implements Registrable {
 		$settings['content']['focus_keyword_enabled'] = true;
 
 		return $settings;
+	}
+
+	/**
+	 * Settings as the admin screens show them: the areas currently left to
+	 * another active SEO plugin show as off, because that is what visitors get.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public function get_for_screens(): array {
+		$all      = $this->get_all();
+		$detector = Plugin::instance()->get( 'compat.seo_plugins' );
+
+		if ( $detector instanceof SeoPluginDetector ) {
+			$all['compatibility'] = array_replace( $all['compatibility'], $detector->effective() );
+		}
+
+		return $all;
 	}
 
 	public function get( string $section, string $key, $default = null ) {
@@ -328,6 +350,11 @@ final class Settings implements Registrable {
 			$values = array_replace( $this->get_all()[ $tab ], $fields, array_intersect_key( $raw, $fields ) );
 			$this->save_section( $tab, $values );
 			$this->redirect_back( $return_tab, 'saved' );
+		}
+
+		$invalid = $this->validate_section( $tab, $raw );
+		if ( $invalid ) {
+			$this->redirect_back( $tab, 'error', $invalid->get_error_message() );
 		}
 
 		$this->save_section( $tab, $raw );
@@ -459,7 +486,10 @@ final class Settings implements Registrable {
 				continue;
 			}
 
-			$all[ $section ] = array_replace( $all[ $section ] ?? array(), call_user_func( $sanitizers[ $section ], $this->keep_unposted( $section, $values ) ) );
+			// A document may hold only some of a section's settings, or unusable ones: those keep their current value.
+			$current         = $all[ $section ] ?? array();
+			$values          = array_replace( $current, $this->usable_values( $section, $values ) );
+			$all[ $section ] = array_replace( $current, call_user_func( $sanitizers[ $section ], $values ) );
 			$imported[]      = $section;
 		}
 
@@ -600,15 +630,15 @@ final class Settings implements Registrable {
 		$clean['article_types'] = array();
 		foreach ( (array) ( $raw['article_types'] ?? array() ) as $type => $article ) {
 			$type = sanitize_key( (string) $type );
-			if ( in_array( $type, $types, true ) && in_array( (string) $article, $article_choices, true ) && '' !== $article ) {
-				$clean['article_types'][ $type ] = (string) $article;
+			if ( in_array( $type, $types, true ) && in_array( $article, $article_choices, true ) && '' !== $article ) {
+				$clean['article_types'][ $type ] = $article;
 			}
 		}
 
 		$clean['type_images'] = array();
 		foreach ( (array) ( $raw['type_images'] ?? array() ) as $type => $url ) {
 			$type = sanitize_key( (string) $type );
-			$url  = esc_url_raw( (string) $url );
+			$url  = is_string( $url ) ? esc_url_raw( $url ) : '';
 			if ( in_array( $type, $types, true ) && '' !== $url ) {
 				$clean['type_images'][ $type ] = $url;
 			}
@@ -641,13 +671,69 @@ final class Settings implements Registrable {
 			return null;
 		}
 
-		$clean             = call_user_func( $sanitizers[ $section ], $this->keep_unposted( $section, $raw ) );
-		$all               = $this->get_all();
-		$all[ $section ]   = array_replace( $all[ $section ] ?? array(), $clean );
+		$all     = $this->get_all();
+		$current = $all[ $section ] ?? array();
+		// A value of the wrong kind keeps what is stored; a missing one is an emptied field.
+		$raw = $this->usable_values( $section, $raw ) + array_intersect_key( $current, $raw );
+		if ( 'compatibility' === $section ) {
+			$raw['reviewed'] = true;
+		}
+
+		$all[ $section ] = array_replace( $current, call_user_func( $sanitizers[ $section ], $this->keep_unposted( $section, $raw ) ) );
 
 		update_option( self::OPTION, $all );
 
 		return $all[ $section ];
+	}
+
+	/**
+	 * Reason a section cannot be saved as typed, or null. The sanitizers clean up
+	 * everything else; an unusable verification code would just disappear.
+	 *
+	 * @param array<string,mixed> $raw Unsanitised field values.
+	 */
+	public function validate_section( string $section, array $raw ): ?\WP_Error {
+		$bad = 'output' === $section ? array_intersect_key( SiteOutput::VERIFICATION_SERVICES, $this->bad_verification_codes( $raw ) ) : array();
+
+		return $bad
+			? new \WP_Error(
+				'scvx_invalid_code',
+				sprintf(
+					/* translators: %s: names of services, e.g. "Google, Bing" */
+					__( 'Nothing was saved. This verification code does not look right: %s. Paste the code itself, or the whole meta tag the service gave you.', 'scanvexa-seo' ),
+					implode( ', ', $bad )
+				),
+				array( 'status' => 400 )
+			)
+			: null;
+	}
+
+	/**
+	 * @param array<string,mixed> $raw
+	 * @return array<string,mixed> Entries of $raw that hold an unusable verification code.
+	 */
+	private function bad_verification_codes( array $raw ): array {
+		return array_filter(
+			array_intersect_key( $raw, SiteOutput::VERIFICATION ),
+			static fn( $code ): bool => is_string( $code ) && '' !== trim( $code ) && '' === SiteOutput::clean_verification_code( $code )
+		);
+	}
+
+	/**
+	 * Drop what no sanitizer can make sense of: a list where text belongs (or the
+	 * other way round), and unusable verification codes.
+	 *
+	 * @param array<string,mixed> $raw
+	 * @return array<string,mixed>
+	 */
+	private function usable_values( string $section, array $raw ): array {
+		foreach ( self::defaults()[ $section ] ?? array() as $key => $default ) {
+			if ( isset( $raw[ $key ] ) && is_array( $raw[ $key ] ) !== is_array( $default ) ) {
+				unset( $raw[ $key ] );
+			}
+		}
+
+		return 'output' === $section ? array_diff_key( $raw, $this->bad_verification_codes( $raw ) ) : $raw;
 	}
 
 	/**
@@ -715,8 +801,8 @@ final class Settings implements Registrable {
 	private function sanitize_seo( array $raw ): array {
 		return array(
 			'title_separator'     => $this->sanitize_separator( $raw['title_separator'] ?? '' ),
-			'site_name'           => isset( $raw['site_name'] ) ? mb_substr( sanitize_text_field( $raw['site_name'] ), 0, 100 ) : '',
-			'alt_site_name'       => isset( $raw['alt_site_name'] ) ? mb_substr( sanitize_text_field( $raw['alt_site_name'] ), 0, 100 ) : '',
+			'site_name'           => mb_substr( Text::sanitize_line( $raw['site_name'] ?? '' ), 0, 100 ),
+			'alt_site_name'       => mb_substr( Text::sanitize_line( $raw['alt_site_name'] ?? '' ), 0, 100 ),
 			'site_image'          => isset( $raw['site_image'] ) ? esc_url_raw( $raw['site_image'] ) : '',
 			'restrict_advanced'   => ! empty( $raw['restrict_advanced'] ),
 			'noindex_paginated'   => ! empty( $raw['noindex_paginated'] ),
@@ -736,7 +822,7 @@ final class Settings implements Registrable {
 		$value = is_string( $value ) ? trim( $value ) : '';
 		if ( '<' !== $value ) {
 			$value = str_replace( '<', '', wp_strip_all_tags( $value ) );
-			$value = trim( mb_substr( sanitize_text_field( $value ), 0, 10 ) );
+			$value = trim( mb_substr( Text::sanitize_line( $value ), 0, 10 ) );
 		}
 
 		return '' !== $value ? $value : '-';
@@ -757,15 +843,15 @@ final class Settings implements Registrable {
 		$org_type          = $raw['organization_type'] ?? 'Organization';
 
 		return array(
-			'organization_name' => isset( $raw['organization_name'] ) ? sanitize_text_field( $raw['organization_name'] ) : '',
+			'organization_name' => Text::sanitize_line( $raw['organization_name'] ?? '' ),
 			'organization_type' => in_array( $org_type, $allowed_org_types, true ) ? $org_type : 'Organization',
 			'organization_logo' => isset( $raw['organization_logo'] ) ? esc_url_raw( $raw['organization_logo'] ) : '',
 			'represents'        => 'person' === ( $raw['represents'] ?? '' ) ? 'person' : 'organization',
-			'alt_name'          => mb_substr( sanitize_text_field( (string) ( $raw['alt_name'] ?? '' ) ), 0, 100 ),
-			'description'       => mb_substr( sanitize_textarea_field( (string) ( $raw['description'] ?? '' ) ), 0, 500 ),
+			'alt_name'          => mb_substr( Text::sanitize_line( $raw['alt_name'] ?? '' ), 0, 100 ),
+			'description'       => mb_substr( Text::sanitize_lines( $raw['description'] ?? '' ), 0, 500 ),
 			'email'             => sanitize_email( (string) ( $raw['email'] ?? '' ) ),
 			'phone'             => mb_substr( preg_replace( '/[^0-9+()\-.\s]/', '', (string) ( $raw['phone'] ?? '' ) ), 0, 30 ),
-			'legal_name'        => mb_substr( sanitize_text_field( (string) ( $raw['legal_name'] ?? '' ) ), 0, 120 ),
+			'legal_name'        => mb_substr( Text::sanitize_line( $raw['legal_name'] ?? '' ), 0, 120 ),
 			'founding_date'     => preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $raw['founding_date'] ?? '' ) ) ? (string) $raw['founding_date'] : '',
 			'employees'         => in_array( (string) ( $raw['employees'] ?? '' ), array( '', '1-10', '11-50', '51-200', '201-500', '501-1000', '1001-5000', '5001-10000', '10001+' ), true ) ? (string) ( $raw['employees'] ?? '' ) : '',
 			'vat_id'            => mb_substr( sanitize_text_field( (string) ( $raw['vat_id'] ?? '' ) ), 0, 40 ),
@@ -811,20 +897,20 @@ final class Settings implements Registrable {
 			'enabled'      => ! empty( $raw['enabled'] ),
 			'post_types'   => $types,
 			'include_full' => ! empty( $raw['include_full'] ),
-			'summary'      => isset( $raw['summary'] ) ? trim( preg_replace( '/\s+/u', ' ', sanitize_textarea_field( $raw['summary'] ) ) ) : '',
+			'summary'      => Text::sanitize_line( $raw['summary'] ?? '' ),
 			'max_links'    => max( 1, min( 1000, absint( $raw['max_links'] ?? 200 ) ) ),
 		);
 	}
 
 	private function sanitize_breadcrumbs( array $raw ): array {
-		$separator  = trim( sanitize_text_field( (string) ( $raw['separator'] ?? '' ) ) );
-		$home_label = trim( sanitize_text_field( (string) ( $raw['home_label'] ?? '' ) ) );
+		$separator  = Text::sanitize_line( $raw['separator'] ?? '' );
+		$home_label = Text::sanitize_line( $raw['home_label'] ?? '' );
 
 		$taxonomies = array();
 		if ( ! empty( $raw['taxonomies'] ) && is_array( $raw['taxonomies'] ) ) {
 			foreach ( $raw['taxonomies'] as $post_type => $taxonomy ) {
 				$post_type = sanitize_key( (string) $post_type );
-				$taxonomy  = sanitize_key( (string) $taxonomy );
+				$taxonomy  = sanitize_key( $taxonomy );
 
 				// Keep only real pairs; '' means "default behaviour" and is not stored.
 				if ( '' !== $taxonomy && post_type_exists( $post_type ) && taxonomy_exists( $taxonomy ) && object_in_taxonomy( $post_type, $taxonomy ) ) {
@@ -838,19 +924,13 @@ final class Settings implements Registrable {
 			'home_label' => mb_substr( $home_label, 0, 60 ),
 			'max_depth'  => min( 20, absint( $raw['max_depth'] ?? 0 ) ),
 			'taxonomies' => $taxonomies,
-			'prefix'         => mb_substr( sanitize_text_field( (string) ( $raw['prefix'] ?? '' ) ), 0, 60 ),
-			'archive_prefix' => mb_substr( sanitize_text_field( (string) ( $raw['archive_prefix'] ?? '' ) ), 0, 60 ),
-			'search_prefix'  => mb_substr( sanitize_text_field( (string) ( $raw['search_prefix'] ?? '' ) ), 0, 60 ),
-			'not_found_label' => mb_substr( sanitize_text_field( (string) ( $raw['not_found_label'] ?? '' ) ), 0, 60 ),
+			'prefix'         => mb_substr( Text::sanitize_line( $raw['prefix'] ?? '' ), 0, 60 ),
+			'archive_prefix' => mb_substr( Text::sanitize_line( $raw['archive_prefix'] ?? '' ), 0, 60 ),
+			'search_prefix'  => mb_substr( Text::sanitize_line( $raw['search_prefix'] ?? '' ), 0, 60 ),
+			'not_found_label' => mb_substr( Text::sanitize_line( $raw['not_found_label'] ?? '' ), 0, 60 ),
 		);
 	}
 
-	/**
-	 * @param mixed $value
-	 */
-	private function clean_template( $value ): string {
-		return trim( (string) preg_replace( '/\s+/u', ' ', sanitize_text_field( (string) $value ) ) );
-	}
 
 	private function sanitize_titles( array $raw ): array {
 		$public_types = (array) get_post_types( array( 'public' => true ), 'names' );
@@ -859,8 +939,8 @@ final class Settings implements Registrable {
 
 		$clean = array();
 		foreach ( array( 'home', 'author', 'date', 'search', 'not_found', 'pt_archive' ) as $kind ) {
-			$clean[ $kind . '_title' ]       = $this->clean_template( $raw[ $kind . '_title' ] ?? '' );
-			$clean[ $kind . '_description' ] = $this->clean_template( $raw[ $kind . '_description' ] ?? '' );
+			$clean[ $kind . '_title' ]       = Text::sanitize_line( $raw[ $kind . '_title' ] ?? '' );
+			$clean[ $kind . '_description' ] = Text::sanitize_line( $raw[ $kind . '_description' ] ?? '' );
 		}
 
 		$clean['post_types'] = array();
@@ -868,8 +948,8 @@ final class Settings implements Registrable {
 			$type = sanitize_key( (string) $type );
 			if ( in_array( $type, $public_types, true ) && is_array( $templates ) ) {
 				$clean['post_types'][ $type ] = array(
-					'title'       => $this->clean_template( $templates['title'] ?? '' ),
-					'description' => $this->clean_template( $templates['description'] ?? '' ),
+					'title'       => Text::sanitize_line( $templates['title'] ?? '' ),
+					'description' => Text::sanitize_line( $templates['description'] ?? '' ),
 				);
 			}
 		}
@@ -879,8 +959,8 @@ final class Settings implements Registrable {
 			$tax = sanitize_key( (string) $tax );
 			if ( in_array( $tax, $public_taxes, true ) && is_array( $templates ) ) {
 				$clean['taxonomies'][ $tax ] = array(
-					'title'       => $this->clean_template( $templates['title'] ?? '' ),
-					'description' => $this->clean_template( $templates['description'] ?? '' ),
+					'title'       => Text::sanitize_line( $templates['title'] ?? '' ),
+					'description' => Text::sanitize_line( $templates['description'] ?? '' ),
 				);
 			}
 		}
@@ -898,8 +978,8 @@ final class Settings implements Registrable {
 	private function sanitize_output( array $raw ): array {
 		$clean = array();
 
-		foreach ( array_keys( \Scvx\SEO\Output\SiteOutput::VERIFICATION ) as $key ) {
-			$clean[ $key ] = \Scvx\SEO\Output\SiteOutput::clean_verification_code( (string) ( $raw[ $key ] ?? '' ) );
+		foreach ( array_keys( SiteOutput::VERIFICATION ) as $key ) {
+			$clean[ $key ] = SiteOutput::clean_verification_code( (string) ( $raw[ $key ] ?? '' ) );
 		}
 		foreach ( array( 'clean_generator', 'clean_wlw_rsd', 'clean_shortlink', 'clean_feed_links', 'clean_rest_link', 'clean_oembed', 'clean_pingback', 'clean_powered_by', 'disable_feeds', 'disable_comment_feeds', 'disable_feed_global', 'disable_feed_author', 'disable_feed_post_types', 'disable_feed_categories', 'disable_feed_tags', 'disable_feed_custom_tax', 'disable_feed_search', 'external_nofollow', 'external_new_tab' ) as $flag ) {
 			$clean[ $flag ] = ! empty( $raw[ $flag ] );
@@ -912,7 +992,7 @@ final class Settings implements Registrable {
 			$clean['auto_alt'] = ! empty( $raw['auto_alt'] );
 		}
 		if ( array_key_exists( 'alt_pattern', $raw ) ) {
-			$pattern              = $this->clean_template( $raw['alt_pattern'] );
+			$pattern              = Text::sanitize_line( $raw['alt_pattern'] );
 			$clean['alt_pattern'] = '' !== $pattern ? mb_substr( $pattern, 0, 120 ) : '%filename%';
 		}
 
@@ -940,7 +1020,8 @@ final class Settings implements Registrable {
 	}
 
 	private function sanitize_tools( array $raw ): array {
-		$text = str_replace( array( "\r\n", "\r" ), "\n", sanitize_textarea_field( (string) ( $raw['robots_txt'] ?? '' ) ) );
+		// Rules often hold encoded addresses ("/caf%C3%A9/").
+		$text = str_replace( array( "\r\n", "\r" ), "\n", Text::sanitize_lines( $raw['robots_txt'] ?? '' ) );
 
 		return array(
 			'robots_txt_enabled' => ! empty( $raw['robots_txt_enabled'] ),
@@ -1000,6 +1081,7 @@ final class Settings implements Registrable {
 		foreach ( array( 'titles', 'meta', 'canonical', 'opengraph', 'schema', 'sitemap' ) as $area ) {
 			$clean[ 'control_' . $area ] = ! empty( $raw[ 'control_' . $area ] );
 		}
+		$clean['reviewed'] = ! empty( $raw['reviewed'] );
 
 		return $clean;
 	}

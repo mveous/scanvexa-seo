@@ -14,6 +14,7 @@
 
 namespace Scvx\AI;
 
+use Scvx\Content\Text;
 use Scvx\DataSharing\Inventory;
 use Scvx\DataSharing\Policy;
 
@@ -34,9 +35,9 @@ final class PromptManager {
 	/*
 	 * max_tokens is an upper bound, not a target: the length of each answer is set
 	 * by the prompt and re-validated/capped by the generators. The bounds are
-	 * generous because "thinking" models (e.g. Gemini 2.5) spend part of the same
-	 * budget on hidden reasoning; with a tiny limit they return nothing, or a
-	 * sentence cut off after two words.
+	 * generous because most current models think first and spend part of the same
+	 * budget on that; with a tiny limit they return nothing, or a sentence cut off
+	 * after two words. 4096 is the most that older models accept.
 	 */
 
 	/**
@@ -55,7 +56,7 @@ final class PromptManager {
 			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.5,
-				'max_tokens'  => 1024,
+				'max_tokens'  => 4096,
 				'json'        => false,
 			),
 		);
@@ -77,7 +78,7 @@ final class PromptManager {
 			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.5,
-				'max_tokens'  => 1024,
+				'max_tokens'  => 4096,
 				'json'        => false,
 			),
 		);
@@ -116,7 +117,7 @@ final class PromptManager {
 			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.3,
-				'max_tokens'  => 512,
+				'max_tokens'  => 4096,
 				'json'        => false,
 			),
 		);
@@ -138,7 +139,7 @@ final class PromptManager {
 			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.4,
-				'max_tokens'  => 2048,
+				'max_tokens'  => 4096,
 				'json'        => true,
 			),
 		);
@@ -209,7 +210,7 @@ final class PromptManager {
 			'payload' => $this->payload( $system, $user ),
 			'options' => array(
 				'temperature' => 0.4,
-				'max_tokens'  => 1024,
+				'max_tokens'  => 4096,
 				'json'        => false,
 			),
 		);
@@ -252,9 +253,9 @@ final class PromptManager {
 			);
 		}
 
-		$site_name = get_bloginfo( 'name' );
+		$site_name = Text::plain( get_bloginfo( 'name' ) );
 		$language  = get_bloginfo( 'language' );
-		$this->sent['site_identity'] = strlen( (string) $site_name ) + strlen( (string) $language );
+		$this->sent['site_identity'] = strlen( $site_name ) + strlen( (string) $language );
 
 		$prompt = sprintf(
 			/* translators: 1: site name, 2: content language, 3: prompt version */

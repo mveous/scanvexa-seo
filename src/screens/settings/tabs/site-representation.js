@@ -62,7 +62,7 @@ export default function SiteRepresentation() {
 					/>
 					{ ! person &&
 						t( 'organization_name', __( 'Organization name', 'scanvexa-seo' ), {
-							help: __( 'The public name of your business or group.', 'scanvexa-seo' ),
+							help: __( 'The public name of your business or group. Leave empty to use your site title.', 'scanvexa-seo' ),
 						} ) }
 					{ ! person && (
 						<SelectField

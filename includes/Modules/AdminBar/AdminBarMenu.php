@@ -56,8 +56,8 @@ final class AdminBarMenu {
 		);
 		$words  = array(
 			'good' => __( 'Good', 'scanvexa-seo' ),
-			'ok'   => __( 'Fair', 'scanvexa-seo' ),
-			'poor' => __( 'Needs work', 'scanvexa-seo' ),
+			'ok'   => __( 'Needs work', 'scanvexa-seo' ),
+			'poor' => __( 'Poor', 'scanvexa-seo' ),
 			'none' => __( 'No scan', 'scanvexa-seo' ),
 		);
 
@@ -79,8 +79,10 @@ final class AdminBarMenu {
 		$children = array(
 			'scvx-seo-dashboard' => array( __( 'Dashboard', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::DASHBOARD_SLUG ) ),
 			'scvx-seo-audit'     => array( __( 'Site Audit', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::DASHBOARD_SLUG . '&view=issues' ) ),
-			'scvx-seo-settings'  => array( __( 'Settings', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) ),
 		);
+		if ( $caps->current_user_can( 'manage_settings' ) ) {
+			$children['scvx-seo-settings'] = array( __( 'Settings', 'scanvexa-seo' ), admin_url( 'admin.php?page=' . Menu::SETTINGS_SLUG ) );
+		}
 		foreach ( $children as $id => $child ) {
 			$bar->add_node(
 				array(

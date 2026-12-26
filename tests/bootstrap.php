@@ -35,6 +35,12 @@ Scvx\Core\Autoloader::register( 'Scvx\\', SCVX_DIR . 'includes/' );
 function __( $text ) {
 	return $text;
 }
+function _n( $single, $plural, $number ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+function number_format_i18n( $number, $decimals = 0 ) {
+	return number_format( (float) $number, $decimals );
+}
 function esc_html__( $text ) {
 	return $text;
 }
@@ -56,8 +62,23 @@ function admin_url( $path = '' ) {
 function wp_salt( $scheme = 'auth' ) {
 	return 'stub-salt-' . $scheme;
 }
+/** Like WordPress, including the loss of "%" followed by two hex digits. */
+function _sanitize_text_fields( $text, $keep_newlines = false ) {
+	$text = strip_tags( (string) $text );
+	$text = trim( $keep_newlines ? $text : preg_replace( '/[\r\n\t ]+/', ' ', $text ) );
+	while ( preg_match( '/%[a-f0-9]{2}/i', $text, $match ) ) {
+		$text = trim( preg_replace( '/ +/', ' ', str_replace( $match[0], '', $text ) ) );
+	}
+	return $text;
+}
 function sanitize_text_field( $text ) {
-	return trim( strip_tags( (string) $text ) );
+	return _sanitize_text_fields( $text );
+}
+function wp_slash( $value ) {
+	return is_array( $value ) ? array_map( 'wp_slash', $value ) : ( is_string( $value ) ? addslashes( $value ) : $value );
+}
+function wp_unslash( $value ) {
+	return is_array( $value ) ? array_map( 'wp_unslash', $value ) : ( is_string( $value ) ? stripslashes( $value ) : $value );
 }
 function is_wp_error( $thing ) {
 	return $thing instanceof WP_Error;
@@ -83,7 +104,10 @@ function apply_filters( $hook, $value, ...$args ) {
 }
 
 class WP_Error {
-	public function __construct( public $code = '', public $message = '' ) {}
+	public function __construct( public $code = '', public $message = '', public $data = '' ) {}
+	public function get_error_data() {
+		return $this->data;
+	}
 	public function get_error_code() {
 		return $this->code;
 	}
@@ -105,6 +129,9 @@ function scvx_reset_options(): void {
 	$GLOBALS['scvx_filters']          = array();
 	$GLOBALS['scvx_wpdb_inserts']     = array();
 	$GLOBALS['scvx_dismissed_types']  = array();
+	$GLOBALS['scvx_shortcodes']       = array();
+	$GLOBALS['scvx_templates']        = array();
+	$GLOBALS['scvx_caps']             = null;
 }
 
 function get_option( $name, $default = false ) {
@@ -211,6 +238,9 @@ function get_post( $id ) {
 function get_permalink( $post ) {
 	return 'http://example.test/?p=' . ( is_object( $post ) ? $post->ID : (int) $post );
 }
+function wp_get_canonical_url( $post = null ) {
+	return get_permalink( $post );
+}
 function home_url( $path = '' ) {
 	return 'http://example.test' . $path;
 }
@@ -237,6 +267,25 @@ function get_post_thumbnail_id( $post ) {
 }
 function wp_strip_all_tags( $t ) {
 	return trim( strip_tags( (string) $t ) );
+}
+/** Only registered shortcodes, together with the text they enclose, as in WordPress. */
+function strip_shortcodes( $content ) {
+	$tags = implode( '|', array_map( 'preg_quote', array_keys( $GLOBALS['scvx_shortcodes'] ?? array() ) ) );
+	return '' === $tags ? $content : preg_replace( '#\[(' . $tags . ')(?![\w-])[^\]]*\](?:(?:(?!\[\1).)*?\[/\1\])?#s', '', $content );
+}
+function shortcode_exists( $tag ) {
+	return isset( $GLOBALS['scvx_shortcodes'][ $tag ] );
+}
+function setup_postdata( $post ) {
+	$GLOBALS['post'] = $post;
+	return true;
+}
+function get_page_template_slug( $post = null ) {
+	return $GLOBALS['scvx_templates'][ is_object( $post ) ? $post->ID : (int) $post ] ?? '';
+}
+/** Everything is allowed unless a test lists the capabilities in scvx_caps. */
+function current_user_can( $capability, ...$args ) {
+	return null === ( $GLOBALS['scvx_caps'] ?? null ) || in_array( $capability, $GLOBALS['scvx_caps'], true );
 }
 function wp_trim_words( $t, $n = 55, $more = '' ) { $w = preg_split( '/\s+/', trim( (string) $t ) ); return count( $w ) > $n ? implode( ' ', array_slice( $w, 0, $n ) ) . $more : implode( ' ', $w ); }
 function scvx_make_post( int $id, string $type = 'post', string $status = 'publish' ): WP_Post { $p = new WP_Post(); $p->ID = $id; $p->post_type = $type; $p->post_status = $status; $p->post_title = "Post {$id}"; $p->post_content = 'Some content.'; $GLOBALS['scvx_posts'][ $id ] = $p; $GLOBALS['scvx_post_type_of'][ $id ] = $type; return $p; }
@@ -273,13 +322,14 @@ function checked( $checked, $current = true, $display = true ) { $r = ( $checked
 function get_post_meta( $id, $key, $single = false ) {
 	return $GLOBALS['scvx_postmeta'][ $id ][ $key ] ?? '';
 }
-function update_post_meta( $id, $key, $value ) { $GLOBALS['scvx_postmeta'][ $id ][ $key ] = $value; return true; }
+/** Removes one level of slashes, as in WordPress. */
+function update_post_meta( $id, $key, $value ) { $GLOBALS['scvx_postmeta'][ $id ][ $key ] = wp_unslash( $value ); return true; }
 function delete_post_meta( $id, $key ) { unset( $GLOBALS['scvx_postmeta'][ $id ][ $key ] ); return true; }
 function esc_url_raw( $url ) {
 	return (string) $url;
 }
 function sanitize_textarea_field( $text ) {
-	return trim( strip_tags( (string) $text ) );
+	return _sanitize_text_fields( $text, true );
 }
 function sanitize_key( $key ) {
 	return strtolower( preg_replace( '/[^a-zA-Z0-9_\-]/', '', (string) $key ) );

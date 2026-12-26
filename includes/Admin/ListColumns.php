@@ -11,6 +11,7 @@ use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Core\Registrable;
 use Scvx\Core\Plugin;
 use Scvx\Database\Migrator;
+use Scvx\Features\CapabilityManager;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Metadata\MetaRepository;
 
@@ -99,6 +100,7 @@ final class ListColumns implements Registrable {
 					<span><?php esc_html_e( 'Meta description', 'scanvexa-seo' ); ?></span>
 					<textarea name="scvx_quick_edit[description]" data-scvx-field="description" rows="3"></textarea>
 				</label>
+				<?php if ( CapabilityManager::can_edit_advanced() ) : ?>
 				<label>
 					<span><?php esc_html_e( 'Schema type', 'scanvexa-seo' ); ?></span>
 					<select name="scvx_quick_edit[schema_type]" data-scvx-field="schema_type">
@@ -110,6 +112,7 @@ final class ListColumns implements Registrable {
 					</select>
 					<small data-scvx-custom-schema hidden><?php esc_html_e( 'Edit custom schema in the full editor.', 'scanvexa-seo' ); ?></small>
 				</label>
+				<?php endif; ?>
 			</div>
 		</fieldset>
 		<?php
@@ -160,6 +163,7 @@ final class ListColumns implements Registrable {
 
 		// The full editor owns the custom JSON-LD graph. Quick Edit only changes article types.
 		if ( isset( $changes['schema_type'] ) && (
+			! CapabilityManager::can_edit_advanced() ||
 			( '' !== $changes['schema_type'] && ! isset( SchemaGenerator::ARTICLE_TYPES[ $changes['schema_type'] ] ) ) ||
 			'' !== (string) $this->repository->get( $post_id, 'schema_json' )
 		) ) {

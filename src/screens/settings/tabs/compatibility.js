@@ -50,16 +50,29 @@ export default function Tab() {
 
 	return (
 		<TabPage>
-			<SettingsForm state={ form }>
+			<SettingsForm
+				state={ form }
+				onSubmit={ async () => {
+					await form.save();
+					found.reload();
+				} }
+			>
 				{ found.data && conflicts.length > 0 && (
 					<StatusBanner
 						tone="warn"
 						icon="alert"
 						title={ __( 'Another SEO plugin is active', 'scanvexa-seo' ) }
-						text={ __(
-							'Choose below which plugin should control each area to avoid duplicate tags.',
-							'scanvexa-seo'
-						) }
+						text={
+							found.data.steps_back
+								? __(
+										'Until you choose, the other plugin handles everything below and Scanvexa adds nothing to your pages, so no tag appears twice. Turn on what Scanvexa should handle, save, then turn the same thing off in the other plugin.',
+										'scanvexa-seo'
+								  )
+								: __(
+										'Choose below which plugin should control each area to avoid duplicate tags.',
+										'scanvexa-seo'
+								  )
+						}
 					>
 						{ conflicts.map( ( name ) => (
 							<Chip key={ name } tone="warn" icon="plug">

@@ -52,10 +52,11 @@ final class ExtrasActions implements Registrable {
 				if ( ! current_user_can( 'unfiltered_html' ) ) {
 					$this->back( 'error', __( 'Only users who are allowed to add unfiltered HTML (normally administrators) can save custom code.', 'scanvexa-seo' ) );
 				}
+				$code            = array_map( static fn( $value ): string => is_string( $value ) ? $value : '', $raw );
 				$current['code'] = array(
-					'head'        => (string) ( $raw['code_head'] ?? '' ),
-					'body'        => (string) ( $raw['code_body'] ?? '' ),
-					'footer'      => (string) ( $raw['code_footer'] ?? '' ),
+					'head'        => $code['code_head'] ?? '',
+					'body'        => $code['code_body'] ?? '',
+					'footer'      => $code['code_footer'] ?? '',
 					'skip_admins' => ! empty( $raw['code_skip_admins'] ),
 				);
 				break;
@@ -64,7 +65,7 @@ final class ExtrasActions implements Registrable {
 				$roles   = array();
 				$allowed = array_keys( ExtrasModule::ROLE_CAPS );
 				foreach ( $caps->actions() as $action ) {
-					$role = isset( $raw['roles'][ $action ] ) ? sanitize_key( (string) $raw['roles'][ $action ] ) : '';
+					$role = sanitize_key( $raw['roles'][ $action ] ?? '' );
 					if ( ! in_array( $role, $allowed, true ) ) {
 						continue;
 					}

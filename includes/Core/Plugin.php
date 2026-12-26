@@ -21,7 +21,6 @@ use Scvx\CLI\Command;
 use Scvx\Compatibility\SeoPluginDetector;
 use Scvx\Content\Analyzer\SeoAnalyzer;
 use Scvx\Cron\Scheduler;
-use Scvx\Database\Migrator;
 use Scvx\Extras\ExtrasModule;
 use Scvx\Features\CapabilityManager;
 use Scvx\Features\PublicEndpoints;
@@ -93,16 +92,12 @@ final class Plugin {
 	}
 
 	/**
-	 * Run DB migrations if the stored DB version differs from the code version.
-	 * Handles upgrades that happen without a fresh activation (e.g. plugin update).
+	 * Set the site up when the stored DB version differs from the code version:
+	 * after an update, or on a network site the plugin was never activated on.
 	 */
 	private function maybe_upgrade(): void {
-		$installed = get_option( 'scvx_db_version', '' );
-
-		if ( $installed !== SCVX_DB_VERSION ) {
-			Migrator::install();
-			Migrator::remove_readiness_data();
-			update_option( 'scvx_db_version', SCVX_DB_VERSION );
+		if ( get_option( 'scvx_db_version', '' ) !== SCVX_DB_VERSION ) {
+			Activator::prepare_site();
 		}
 	}
 

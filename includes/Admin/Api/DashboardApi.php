@@ -127,6 +127,7 @@ final class DashboardApi extends AbstractController {
 					'requests' => 0,
 					'tokens'   => 0,
 					'cost'     => 0,
+					'unpriced' => 0,
 				),
 				'history'          => $history,
 				'trend'            => $trend,

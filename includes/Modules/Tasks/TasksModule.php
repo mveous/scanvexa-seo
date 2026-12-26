@@ -49,6 +49,10 @@ final class TasksModule extends AbstractController implements Registrable {
 			$verify = $verify || '' !== trim( (string) $get( 'output', $key ) );
 		}
 
+		// A static homepage can have a description of its own.
+		$front            = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
+		$home_description = trim( (string) $get( 'titles', 'home_description' ) . ( $front ? (string) get_post_meta( $front, '_scvx_description', true ) : '' ) );
+
 		$auditor  = Plugin::instance()->get( 'seo.auditor' );
 		$summary  = $auditor ? $auditor->get_latest_summary() : null;
 		$missing  = $this->count_missing_descriptions();
@@ -73,7 +77,7 @@ final class TasksModule extends AbstractController implements Registrable {
 				'id'      => 'home_description',
 				'title'   => __( 'Write a homepage description', 'scanvexa-seo' ),
 				'why'     => __( 'It is often the text under your link in search results.', 'scanvexa-seo' ),
-				'done'    => '' !== trim( (string) $get( 'titles', 'home_description' ) ),
+				'done'    => '' !== $home_description,
 				'tab'     => 'homepage',
 				'minutes' => 2,
 			),

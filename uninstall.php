@@ -5,7 +5,8 @@
  *
  * Data is only removed if the user explicitly opted in via the
  * "Remove all data on uninstall" setting, to avoid silently destroying
- * SEO metadata, scan history and activity logs.
+ * SEO metadata, scan history and activity logs. On a network every site
+ * has its own setting, and its own answer.
  *
  * @package Scvx
  */
@@ -14,72 +15,80 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-$scvx_settings    = get_option( 'scvx_settings', array() );
-$scvx_remove_data = ! empty( $scvx_settings['advanced']['remove_data_on_uninstall'] );
+/**
+ * Remove what the plugin stored on the current site, if its owner asked for that.
+ */
+function scvx_uninstall_site(): void {
+	global $wpdb;
 
-if ( ! $scvx_remove_data ) {
-	return;
+	$settings = get_option( 'scvx_settings', array() );
+	if ( empty( $settings['advanced']['remove_data_on_uninstall'] ) ) {
+		return;
+	}
+
+	foreach ( array( 'scans', 'issues', 'actions', 'activity', 'index', 'keywords', 'redirects', 'log_404', 'ai_usage' ) as $name ) {
+		$wpdb->query( "DROP TABLE IF EXISTS `{$wpdb->prefix}scvx_{$name}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- $name is from the fixed list above, never user input; dropping the plugin's own tables is the purpose of this file, and only happens with the setting checked above.
+	}
+
+	// The AI keys that WordPress shares between plugins (wp_ai_client_provider_credentials) are not ours to delete.
+	$options = array(
+		'scvx_settings',
+		'scvx_extras',
+		'scvx_abilities',
+		'scvx_onboarding',
+		'scvx_db_version',
+		'scvx_activated_at',
+		'scvx_flush_rewrite',
+		'scvx_ai_credentials',
+		'scvx_mcp_credential',
+		'scvx_scan_queue',
+		'scvx_scan_accumulator',
+		'scvx_current_scan_id',
+		'scvx_last_scan_summary',
+		'scvx_scan_state',
+		'scvx_scan_lock',
+		'scvx_cron_status',
+		'scvx_data_sharing_log',
+		'scvx_google_credentials',
+		'scvx_google_data',
+		'scvx_google_property_lists',
+		'scvx_redirect_options',
+		'scvx_sitemap_version',
+		'scvx_llms_version',
+	);
+	foreach ( $options as $option ) {
+		delete_option( $option );
+		delete_site_option( $option );
+	}
+
+	foreach ( array( 'scvx/cron/site_scan', 'scvx/cron/google_refresh', 'scvx_prune_404_log', 'scvx_weekly_report', 'scvx_content_decay_run', 'scvx_link_health_run' ) as $hook ) {
+		wp_unschedule_hook( $hook );
+	}
+
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Removes the plugin's own rows by prefix; WordPress has no function for that.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", $wpdb->esc_like( '_scvx_' ) . '%' ) );
+
+	// Cached files and answers. The Pro add-on removes its own ("scvx_pro_").
+	foreach ( array( '_transient_', '_transient_timeout_' ) as $prefix ) {
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name NOT LIKE %s",
+				$wpdb->esc_like( $prefix . 'scvx_' ) . '%',
+				$wpdb->esc_like( $prefix . 'scvx_pro_' ) . '%'
+			)
+		);
+	}
+	// phpcs:enable
+
+	wp_cache_flush();
 }
 
-global $wpdb;
-
-$scvx_tables = array(
-	$wpdb->prefix . 'scvx_scans',
-	$wpdb->prefix . 'scvx_issues',
-	$wpdb->prefix . 'scvx_actions',
-	$wpdb->prefix . 'scvx_activity',
-	$wpdb->prefix . 'scvx_index',
-	$wpdb->prefix . 'scvx_keywords',
-	$wpdb->prefix . 'scvx_redirects',
-	$wpdb->prefix . 'scvx_log_404',
-	$wpdb->prefix . 'scvx_ai_usage',
-);
-
-foreach ( $scvx_tables as $scvx_table ) {
-	// Table names are built from a fixed, hardcoded list above — never from
-	// user input — so this is safe without a placeholder-based prepare().
-	$wpdb->query( "DROP TABLE IF EXISTS `{$scvx_table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- $scvx_table is from the fixed, hardcoded list above, never user input; dropping the plugin's own tables is uninstall.php's entire purpose, gated behind the opt-in "remove data on uninstall" setting checked above.
+if ( is_multisite() ) {
+	foreach ( get_sites( array( 'fields' => 'ids', 'number' => 0 ) ) as $scvx_site_id ) {
+		switch_to_blog( (int) $scvx_site_id );
+		scvx_uninstall_site();
+		restore_current_blog();
+	}
+} else {
+	scvx_uninstall_site();
 }
-
-$scvx_options = array(
-	'scvx_settings',
-	'scvx_db_version',
-	'scvx_activated_at',
-	'scvx_flush_rewrite',
-	'scvx_ai_credentials',
-	'scvx_mcp_credential',
-	'scvx_scan_queue',
-	'scvx_scan_accumulator',
-	'scvx_current_scan_id',
-	'scvx_last_scan_summary',
-	'scvx_cron_status',
-	'scvx_data_sharing_log',
-	'scvx_google_credentials',
-	'scvx_google_data',
-	'scvx_google_property_lists',
-	'scvx_scan_state',
-	'scvx_scan_lock',
-	'scvx_redirect_options',
-);
-
-wp_clear_scheduled_hook( 'scvx_prune_404_log' );
-
-foreach ( $scvx_options as $scvx_option ) {
-	delete_option( $scvx_option );
-	delete_site_option( $scvx_option );
-}
-
-// Remove plugin-owned postmeta.
-$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- bulk-deleting the plugin's own postmeta by LIKE pattern; no core API exists for pattern-based postmeta deletion.
-	$wpdb->prepare(
-		"DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
-		$wpdb->esc_like( '_scvx_' ) . '%'
-	)
-);
-
-delete_option( 'scvx_llms_version' );
-foreach ( array( 'scvx_llms_index', 'scvx_llms_full', 'scvx_llms_errors', 'scvx_llms_errors_full' ) as $scvx_transient ) {
-	delete_transient( $scvx_transient );
-}
-
-wp_cache_flush();

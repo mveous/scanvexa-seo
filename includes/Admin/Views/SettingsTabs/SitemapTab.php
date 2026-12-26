@@ -8,6 +8,7 @@
 namespace Scvx\Admin\Views\SettingsTabs;
 
 use Scvx\Admin\Views\View;
+use Scvx\Sitemap\SitemapGenerator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -24,6 +25,7 @@ final class SitemapTab implements View {
 		$sitemap    = $this->values['sitemap'];
 		$excluded   = (array) ( $sitemap['exclude_post_types'] ?? array() );
 		$post_types = get_post_types( array( 'public' => true ), 'objects' );
+		unset( $post_types['attachment'] ); // Media pages are never listed.
 		?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="scvx-form">
 			<input type="hidden" name="action" value="scvx_save_settings" />
@@ -43,7 +45,7 @@ final class SitemapTab implements View {
 					printf(
 						/* translators: %s: sitemap URL */
 						esc_html__( 'Your sitemap index: %s', 'scanvexa-seo' ),
-						'<code>' . esc_html( home_url( '/sitemap.xml' ) ) . '</code>'
+						'<code>' . esc_html( ( new SitemapGenerator() )->url() ) . '</code>'
 					);
 					?>
 				</p>

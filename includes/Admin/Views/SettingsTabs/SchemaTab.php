@@ -30,7 +30,8 @@ final class SchemaTab implements View {
 
 			<div class="scvx-field">
 				<label for="organization_name"><?php esc_html_e( 'Organization name', 'scanvexa-seo' ); ?></label>
-				<input type="text" name="settings[organization_name]" id="organization_name" value="<?php echo esc_attr( $schema['organization_name'] ); ?>" />
+				<input type="text" name="settings[organization_name]" id="organization_name" value="<?php echo esc_attr( $schema['organization_name'] ); ?>" aria-describedby="organization_name-help" />
+				<p class="scvx-field__help" id="organization_name-help"><?php esc_html_e( 'Leave empty to use your site title.', 'scanvexa-seo' ); ?></p>
 			</div>
 
 			<div class="scvx-field">

@@ -5,6 +5,8 @@
 
 namespace Scvx\AI\Generators;
 
+use Scvx\Content\Text;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -30,8 +32,8 @@ final class AltTextGenerator extends AbstractGenerator {
 		if ( $context_post_id ) {
 			$post = get_post( $context_post_id );
 			if ( $post ) {
-				$context['content_title']        = get_the_title( $post );
-				$context['surrounding_context']  = wp_trim_words( wp_strip_all_tags( $post->post_content ), 80 );
+				$context['content_title']       = Text::plain( get_the_title( $post ) );
+				$context['surrounding_context'] = wp_trim_words( $this->plain_text( $post ), 80 );
 			}
 		}
 

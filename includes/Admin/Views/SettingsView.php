@@ -63,7 +63,7 @@ final class SettingsView implements View {
 		$status  = isset( $_GET['status'] ) ? sanitize_key( wp_unslash( $_GET['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$message = isset( $_GET['message'] ) ? sanitize_text_field( wp_unslash( $_GET['message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
-		$values = $this->settings->get_all();
+		$values = $this->settings->get_for_screens();
 		?>
 		<div class="scvx-page scvx-page--settings">
 

@@ -11,6 +11,7 @@
 namespace Scvx\SEO\Breadcrumbs;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
 use Scvx\Core\Registrable;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -77,12 +78,7 @@ final class BreadcrumbsGenerator implements Registrable {
 	 */
 	public function get_trail( ?array $options = null ): array {
 		$options = $options ?? $this->resolve_options();
-		$trail   = array(
-			array(
-				'label' => $options['home_label'],
-				'url'   => home_url( '/' ),
-			),
-		);
+		$trail   = array( $this->home_crumb( $options ) );
 
 		if ( is_front_page() ) {
 			return $trail;
@@ -90,49 +86,22 @@ final class BreadcrumbsGenerator implements Registrable {
 
 		if ( is_singular() ) {
 			$post = get_queried_object();
-
 			if ( $post instanceof \WP_Post ) {
-				$taxonomy = 'page' === $post->post_type ? '' : $this->taxonomy_for( $post->post_type, $options );
-
-				if ( 'page' === $post->post_type && $post->post_parent ) {
-					$ancestors = array_reverse( get_post_ancestors( $post ) );
-					foreach ( $ancestors as $ancestor_id ) {
-						$trail[] = array(
-							'label' => get_the_title( $ancestor_id ),
-							'url'   => (string) get_permalink( $ancestor_id ),
-						);
-					}
-				} elseif ( '' !== $taxonomy ) {
-					$crumb = $this->term_crumb( $post, $taxonomy );
-					if ( ! $crumb && 'post' !== $post->post_type ) {
-						$crumb = $this->archive_crumb( $post->post_type ); // No term assigned: keep the default crumb.
-					}
-					if ( $crumb ) {
-						$trail[] = $crumb;
-					}
-				} elseif ( 'post' === $post->post_type ) {
-					$categories = get_the_category( $post->ID );
-					if ( ! empty( $categories ) ) {
-						$trail[] = array(
-							'label' => $categories[0]->name,
-							'url'   => (string) get_category_link( $categories[0] ),
-						);
-					}
-				} elseif ( 'page' !== $post->post_type ) {
-					$crumb = $this->archive_crumb( $post->post_type );
-					if ( $crumb ) {
-						$trail[] = $crumb;
-					}
-				}
-
+				$trail = array_merge( $trail, $this->post_crumbs( $post, $options ) );
+			}
+		} elseif ( is_home() ) {
+			// The page that lists the posts, when the homepage is a static page.
+			$page = get_queried_object();
+			if ( $page instanceof \WP_Post ) {
 				$trail[] = array(
-					'label' => get_the_title( $post ),
+					'label' => get_the_title( $page ),
 					'url'   => '',
 				);
 			}
 		} elseif ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
 			if ( $term instanceof \WP_Term ) {
+				$trail   = array_merge( $trail, $this->parent_term_crumbs( $term ) );
 				$trail[] = array(
 					'label' => trim( ( $options['archive_prefix'] ?? '' ) . ' ' . $term->name ),
 					'url'   => '',
@@ -165,6 +134,70 @@ final class BreadcrumbsGenerator implements Registrable {
 	}
 
 	/**
+	 * The trail of one post when it is not the page being viewed (previews and REST).
+	 *
+	 * @return array<int,array{label:string,url:string}>
+	 */
+	public function trail_for_post( \WP_Post $post ): array {
+		$options = $this->resolve_options();
+		$trail   = array( $this->home_crumb( $options ) );
+		if ( 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID ) {
+			return $trail;
+		}
+
+		/** This filter is documented in get_trail(). */
+		return (array) apply_filters( 'scvx/breadcrumbs_trail', array_merge( $trail, $this->post_crumbs( $post, $options ) ), $post );
+	}
+
+	/**
+	 * @param array<string,mixed> $options
+	 *
+	 * @return array{label:string,url:string}
+	 */
+	private function home_crumb( array $options ): array {
+		return array(
+			'label' => $options['home_label'],
+			'url'   => home_url( '/' ),
+		);
+	}
+
+	/**
+	 * Everything after Home for one post: its parents, terms or archive, then the post itself.
+	 *
+	 * @param array<string,mixed> $options
+	 *
+	 * @return array<int,array{label:string,url:string}>
+	 */
+	private function post_crumbs( \WP_Post $post, array $options ): array {
+		$crumbs = array();
+
+		if ( 'page' === $post->post_type ) {
+			foreach ( $post->post_parent ? array_reverse( get_post_ancestors( $post ) ) : array() as $ancestor_id ) {
+				$crumbs[] = array(
+					'label' => get_the_title( $ancestor_id ),
+					'url'   => (string) get_permalink( $ancestor_id ),
+				);
+			}
+		} else {
+			$is_post  = 'post' === $post->post_type;
+			$taxonomy = $this->taxonomy_for( $post->post_type, $options );
+			$taxonomy = '' === $taxonomy && $is_post ? 'category' : $taxonomy;
+			$crumbs   = '' !== $taxonomy ? $this->term_crumbs( $post, $taxonomy ) : array();
+			$archive  = ! $crumbs && ! $is_post ? $this->archive_crumb( $post->post_type ) : null; // No term assigned: keep the default crumb.
+			if ( $archive ) {
+				$crumbs[] = $archive;
+			}
+		}
+
+		$crumbs[] = array(
+			'label' => get_the_title( $post ),
+			'url'   => '',
+		);
+
+		return $crumbs;
+	}
+
+	/**
 	 * The taxonomy to build the middle crumb from for a post type, or '' to
 	 * keep the built-in behaviour (first category for posts, archive link for
 	 * other types). A shortcode attribute beats the per-post-type setting, and
@@ -183,13 +216,11 @@ final class BreadcrumbsGenerator implements Registrable {
 	}
 
 	/**
-	 * Primary term of the post in $taxonomy (Yoast SEO / Rank Math primary
-	 * term, or the scvx/breadcrumbs_primary_term_id filter), falling back to
-	 * the first assigned term. Null when the post has no term in it.
-	 *
-	 * @return array{label:string,url:string}|null
+	 * Primary term of the post in $taxonomy (the one chosen in the editor, or a
+	 * Yoast SEO / Rank Math primary term), falling back to the first assigned
+	 * term. Null when the post has no term in it.
 	 */
-	private function term_crumb( \WP_Post $post, string $taxonomy ): ?array {
+	public static function primary_term( \WP_Post $post, string $taxonomy ): ?\WP_Term {
 		$terms = get_the_terms( $post->ID, $taxonomy );
 		if ( ! is_array( $terms ) || empty( $terms ) ) {
 			return null;
@@ -217,15 +248,49 @@ final class BreadcrumbsGenerator implements Registrable {
 			}
 		}
 
-		$chosen = $chosen ?? reset( $terms );
-		$link   = get_term_link( $chosen );
+		return $chosen ?? reset( $terms );
+	}
 
-		if ( is_wp_error( $link ) ) {
+	/**
+	 * The post's primary term with its parents, highest level first.
+	 *
+	 * @return array<int,array{label:string,url:string}>
+	 */
+	private function term_crumbs( \WP_Post $post, string $taxonomy ): array {
+		$term = self::primary_term( $post, $taxonomy );
+		$own  = $term ? $this->term_crumb( $term, $taxonomy ) : null;
+
+		return $own ? array_merge( $this->parent_term_crumbs( $term, $taxonomy ), array( $own ) ) : array();
+	}
+
+	/**
+	 * @return array<int,array{label:string,url:string}>
+	 */
+	private function parent_term_crumbs( \WP_Term $term, string $taxonomy = '' ): array {
+		$taxonomy = '' !== $taxonomy ? $taxonomy : (string) ( $term->taxonomy ?? '' );
+		$crumbs   = array();
+		foreach ( array_reverse( get_ancestors( $term->term_id, $taxonomy, 'taxonomy' ) ) as $parent_id ) {
+			$parent = get_term( $parent_id, $taxonomy );
+			$crumb  = $parent instanceof \WP_Term ? $this->term_crumb( $parent, $taxonomy ) : null;
+			if ( $crumb ) {
+				$crumbs[] = $crumb;
+			}
+		}
+
+		return $crumbs;
+	}
+
+	/**
+	 * @return array{label:string,url:string}|null
+	 */
+	private function term_crumb( \WP_Term $term, string $taxonomy ): ?array {
+		$link = 'category' === $taxonomy ? get_category_link( $term ) : get_term_link( $term );
+		if ( is_wp_error( $link ) || '' === (string) $link ) {
 			return null;
 		}
 
 		return array(
-			'label' => (string) $chosen->name,
+			'label' => (string) $term->name,
 			'url'   => (string) $link,
 		);
 	}
@@ -300,6 +365,38 @@ final class BreadcrumbsGenerator implements Registrable {
 		}
 
 		echo '</nav>';
+	}
+
+	/**
+	 * A trail as a schema.org BreadcrumbList, or null when there is nothing above the page.
+	 *
+	 * @param array<int,array{label:string,url:string}> $trail
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	public static function schema( array $trail, string $page_url ): ?array {
+		if ( count( $trail ) < 2 ) {
+			return null;
+		}
+
+		$items = array();
+		foreach ( array_values( $trail ) as $index => $item ) {
+			$list_item = array(
+				'@type'    => 'ListItem',
+				'position' => $index + 1,
+				'name'     => Text::plain( $item['label'] ),
+			);
+			if ( '' !== $item['url'] ) {
+				$list_item['item'] = $item['url'];
+			}
+			$items[] = $list_item;
+		}
+
+		return array(
+			'@type'           => 'BreadcrumbList',
+			'@id'             => $page_url . '#breadcrumb',
+			'itemListElement' => $items,
+		);
 	}
 
 	/**

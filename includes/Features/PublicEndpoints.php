@@ -83,30 +83,8 @@ final class PublicEndpoints implements Registrable {
 			return new \WP_Error( 'scvx_not_found', __( 'No public content found for this URL.', 'scanvexa-seo' ), array( 'status' => 404 ) );
 		}
 
-		$repo = Plugin::instance()->get( 'seo.meta_repository' );
-		$data = $repo->get_all( $post->ID );
-
-		return array(
-			'url'         => get_permalink( $post ),
-			'title'       => '' !== (string) $data['title'] ? (string) $data['title'] : get_the_title( $post ),
-			'description' => (string) $data['description'],
-			'canonical'   => '' !== (string) $data['canonical'] ? (string) $data['canonical'] : get_permalink( $post ),
-			'robots'      => array(
-				'noindex'   => (bool) $data['robots_noindex'],
-				'nofollow'  => (bool) $data['robots_nofollow'],
-				'noarchive' => (bool) $data['robots_noarchive'],
-			),
-			'og'          => array(
-				'title'       => '' !== (string) $data['og_title'] ? (string) $data['og_title'] : get_the_title( $post ),
-				'description' => (string) $data['og_description'],
-				'image'       => (string) $data['og_image'],
-			),
-			'twitter'     => array(
-				'title'       => (string) $data['twitter_title'],
-				'description' => (string) $data['twitter_description'],
-				'image'       => (string) $data['twitter_image'],
-			),
-		);
+		// The same values as in the head of the page itself.
+		return array( 'url' => (string) get_permalink( $post ) ) + Plugin::instance()->get( 'seo.meta_output' )->describe( $post );
 	}
 
 	public function schema( \WP_REST_Request $request ) {

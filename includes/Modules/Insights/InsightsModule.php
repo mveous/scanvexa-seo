@@ -9,6 +9,7 @@
 namespace Scvx\Modules\Insights;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
 use Scvx\Core\Registrable;
 use Scvx\Modules\Readability\ReadabilityModule;
 use Scvx\REST\Controllers\AbstractController;
@@ -51,7 +52,7 @@ final class InsightsModule extends AbstractController implements Registrable {
 		$content = is_string( $content ) ? $content : (string) $post->post_content;
 		$html    = ReadabilityModule::render_content( mb_substr( $content, 0, InsightsAnalyzer::MAX_CHARS, 'UTF-8' ) );
 		$text    = InsightsAnalyzer::plain_text( $html );
-		$words   = count( InsightsAnalyzer::words( $text ) );
+		$words   = Text::count_words( $text );
 
 		$links             = InsightsAnalyzer::count_links( $html, (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 		$links['incoming'] = Settings::feature( 'link_counter' ) ? $this->incoming_links( $post ) : null;

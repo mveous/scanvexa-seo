@@ -182,7 +182,7 @@ final class IssuesView implements View {
 								$ai_field     = SiteAuditor::ai_fix_field( (string) $issue['issue_type'] );
 								$row_status   = (string) $issue['status'];
 								$details      = $auditor->finding_details( $issue );
-								$can_edit     = $object_id ? current_user_can( 'edit_post', $object_id ) : current_user_can( 'edit_posts' );
+								$can_edit     = $auditor->can_change_issue( $issue );
 								$detected_ts  = strtotime( (string) $issue['detected_at'] . ' UTC' );
 								?>
 								<tr>
@@ -294,42 +294,26 @@ final class IssuesView implements View {
 		$confidence     = (string) ( $details['confidence'] ?? '' );
 		$limitations    = (string) ( $details['limitations'] ?? '' );
 
-		$has_lists = false;
-		foreach ( array_keys( $lists ) as $key ) {
-			if ( ! empty( $details[ $key ] ) && is_array( $details[ $key ] ) ) {
-				$has_lists = true;
-			}
-		}
+		$evidence = SiteAuditor::evidence_lists( $details );
 
 		if ( '' !== $recommendation ) {
 			?><p><strong><?php esc_html_e( 'How to fix:', 'scanvexa-seo' ); ?></strong> <?php echo esc_html( $recommendation ); ?></p><?php
 		}
 
-		if ( ! $has_lists && '' === $confidence && '' === $limitations ) {
+		if ( ! $evidence && '' === $confidence && '' === $limitations ) {
 			return;
 		}
 		?>
 		<details class="scvx-issue-details">
 			<summary><?php esc_html_e( 'Evidence', 'scanvexa-seo' ); ?></summary>
 
-			<?php foreach ( $lists as $key => $label ) : ?>
-				<?php if ( ! empty( $details[ $key ] ) && is_array( $details[ $key ] ) ) : ?>
-					<p class="scvx-issue-details__label"><strong><?php echo esc_html( $label ); ?></strong></p>
-					<ul class="scvx-issue-details__list">
-						<?php foreach ( $details[ $key ] as $item ) : ?>
-							<li>
-								<?php
-								if ( is_array( $item ) ) {
-									$text = (string) ( $item['title'] ?? '' );
-									echo esc_html( '' !== $text ? $text : '#' . (string) ( $item['id'] ?? '' ) );
-								} else {
-									echo esc_html( (string) $item );
-								}
-								?>
-							</li>
-						<?php endforeach; ?>
-					</ul>
-				<?php endif; ?>
+			<?php foreach ( $evidence as $key => $items ) : ?>
+				<p class="scvx-issue-details__label"><strong><?php echo esc_html( $lists[ $key ] ); ?></strong></p>
+				<ul class="scvx-issue-details__list">
+					<?php foreach ( $items as $item ) : ?>
+						<li><?php echo esc_html( $item ); ?></li>
+					<?php endforeach; ?>
+				</ul>
 			<?php endforeach; ?>
 
 			<?php if ( '' !== $confidence || '' !== $limitations ) : ?>

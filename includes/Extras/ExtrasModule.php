@@ -12,8 +12,12 @@
 namespace Scvx\Extras;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
 use Scvx\Core\Registrable;
+use Scvx\Features\CapabilityManager;
+use Scvx\SEO\Metadata\MetaboxManager;
 use Scvx\SEO\Templates\Variables;
+use Scvx\Sitemap\SitemapGenerator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -94,14 +98,14 @@ final class ExtrasModule implements Registrable {
 		$saved   = array();
 		foreach ( $imported_templates as $value ) {
 			if ( is_string( $value ) ) {
-				$saved[] = sanitize_text_field( $value );
+				$saved[] = Text::sanitize_line( $value );
 			}
 		}
 
 		return self::resolve_image_settings(
 			array(
 				'enabled'         => $enabled,
-				'template'        => sanitize_text_field( $template ),
+				'template'        => Text::sanitize_line( $template ),
 				'saved_templates' => array_merge( $saved, $current['saved_templates'] ),
 				'merged'          => true,
 			)
@@ -124,9 +128,6 @@ final class ExtrasModule implements Registrable {
 
 		// HTML sitemap.
 		add_shortcode( 'scvx_sitemap', array( $this, 'sitemap_shortcode' ) );
-		foreach ( array( 'save_post', 'deleted_post', 'trashed_post' ) as $hook ) {
-			add_action( $hook, array( $this, 'flush_sitemap_cache' ) );
-		}
 
 		// Primary category.
 		add_action( 'init', array( $this, 'register_primary_meta' ), 25 );
@@ -153,13 +154,13 @@ final class ExtrasModule implements Registrable {
 		$name     = trim( (string) preg_replace( '/[-_]+/', ' ', (string) $name ) );
 		$parent   = (int) get_post_field( 'post_parent', $attachment_id );
 
-		$site_name = wp_strip_all_tags( get_bloginfo( 'name' ) );
+		$site_name = Text::plain( get_bloginfo( 'name' ) );
 		return Variables::replace(
 			$template,
 			array(
-				'title'      => wp_strip_all_tags( get_the_title( $attachment_id ) ),
+				'title'      => Text::plain( get_the_title( $attachment_id ) ),
 				'filename'   => $name,
-				'post_title' => $parent ? wp_strip_all_tags( get_the_title( $parent ) ) : '',
+				'post_title' => $parent ? Text::plain( get_the_title( $parent ) ) : '',
 				'site_name'  => $site_name,
 				'sitename'   => $site_name,
 			)
@@ -295,9 +296,11 @@ final class ExtrasModule implements Registrable {
 		$dates = in_array( strtolower( $atts['dates'] ), array( 'yes', '1', 'true' ), true );
 		$key   = 'scvx_html_sitemap_' . md5( wp_json_encode( array( $types, $limit, $dates ) ) );
 
-		$html = get_transient( $key );
-		if ( false !== $html ) {
-			return (string) $html;
+		// Made from the same pages as the XML sitemap, so it goes out of date with it.
+		$version = SitemapGenerator::version();
+		$cached  = get_transient( $key );
+		if ( is_array( $cached ) && isset( $cached['version'], $cached['html'] ) && $cached['version'] === $version ) {
+			return (string) $cached['html'];
 		}
 
 		ob_start();
@@ -338,7 +341,7 @@ final class ExtrasModule implements Registrable {
 				printf(
 					'<li><a href="%s">%s</a>%s</li>',
 					esc_url( (string) get_permalink( $id ) ),
-					esc_html( wp_strip_all_tags( get_the_title( $id ) ) ),
+					esc_html( Text::plain( get_the_title( $id ) ) ),
 					$dates ? ' <span class="scvx-html-sitemap__date">' . esc_html( get_the_modified_date( '', $id ) ) . '</span>' : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped on the same line.
 				);
 			}
@@ -347,21 +350,9 @@ final class ExtrasModule implements Registrable {
 		echo '</div>';
 		$html = (string) ob_get_clean();
 
-		set_transient( $key, $html, 12 * HOUR_IN_SECONDS );
+		set_transient( $key, array( 'version' => $version, 'html' => $html ), 12 * HOUR_IN_SECONDS );
 
 		return $html;
-	}
-
-	public function flush_sitemap_cache(): void {
-		global $wpdb;
-
-		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- clears this module's own transients by prefix.
-			$wpdb->prepare(
-				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
-				$wpdb->esc_like( '_transient_scvx_html_sitemap_' ) . '%',
-				$wpdb->esc_like( '_transient_timeout_scvx_html_sitemap_' ) . '%'
-			)
-		);
 	}
 
 	// -----------------------------------------------------------------
@@ -376,11 +367,11 @@ final class ExtrasModule implements Registrable {
 				'single'            => true,
 				'type'              => 'integer',
 				'default'           => 0,
-				'show_in_rest'      => true,
+				'show_in_rest'      => MetaboxManager::editors_only_in_rest(),
 				'sanitize_callback' => 'absint',
 				'auth_callback'     => static function ( $allowed, $meta_key, $post_id ) {
 					unset( $allowed, $meta_key );
-					return current_user_can( 'edit_post', (int) $post_id );
+					return current_user_can( 'edit_post', (int) $post_id ) && CapabilityManager::can_edit_advanced();
 				},
 			)
 		);

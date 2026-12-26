@@ -73,6 +73,12 @@ foreach ( array(
 	'get_post_ancestors'     => function () {
 		return array();
 	},
+	'get_ancestors'          => function ( $id ) {
+		return $GLOBALS['scvx_bc']['ancestors'][ $id ] ?? array();
+	},
+	'get_term'               => function ( $id, $taxonomy = '' ) {
+		return $GLOBALS['scvx_bc']['parents'][ $id ] ?? null;
+	},
 	'absint'                 => function ( $v ) {
 		return abs( (int) $v );
 	},

@@ -139,6 +139,7 @@ final class ExtrasTab implements View {
 						'contributor'   => __( 'Contributor', 'scanvexa-seo' ),
 					);
 					?>
+					<p class="scvx-field__help"><?php esc_html_e( 'AI requests cost you money. By default authors and higher roles can make them, and authors at most 60 an hour.', 'scanvexa-seo' ); ?></p>
 					<div class="scvx-table-wrap">
 						<table class="widefat striped scvx-table">
 							<thead><tr><th><?php esc_html_e( 'Action', 'scanvexa-seo' ); ?></th><th><?php esc_html_e( 'Lowest role', 'scanvexa-seo' ); ?></th></tr></thead>

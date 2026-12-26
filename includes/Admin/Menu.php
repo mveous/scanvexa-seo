@@ -31,6 +31,23 @@ final class Menu implements Registrable {
 		add_action( 'admin_menu', array( $this, 'order_submenu' ), 999 );
 		add_filter( 'parent_file', array( $this, 'keep_menu_active' ) );
 		add_filter( 'submenu_file', array( $this, 'keep_submenu_active' ) );
+		add_filter( 'plugin_action_links_' . SCVX_BASENAME, array( $this, 'add_settings_link' ) );
+	}
+
+	/**
+	 * "Settings" next to "Deactivate" on the Plugins screen.
+	 *
+	 * @param string[] $links
+	 *
+	 * @return string[]
+	 */
+	public function add_settings_link( $links ): array {
+		$links = (array) $links;
+		if ( current_user_can( $this->capability( 'manage_settings' ) ) ) {
+			array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ), esc_html__( 'Settings', 'scanvexa-seo' ) ) );
+		}
+
+		return $links;
 	}
 
 	public function add_menu(): void {

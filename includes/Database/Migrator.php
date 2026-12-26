@@ -65,6 +65,22 @@ final class Migrator {
 	}
 
 	/**
+	 * Activation used to copy the site title into the organization name, so the
+	 * structured data kept the old name after the title changed. Blank follows the
+	 * title. A name confirmed in the setup wizard stays.
+	 */
+	public static function follow_site_title(): void {
+		$settings = get_option( 'scvx_settings', null );
+		$wizard   = get_option( 'scvx_onboarding', array() );
+		$name     = $settings['schema']['organization_name'] ?? '';
+
+		if ( '' !== $name && get_bloginfo( 'name' ) === $name && empty( $wizard['completed'] ) ) {
+			$settings['schema']['organization_name'] = '';
+			update_option( 'scvx_settings', $settings );
+		}
+	}
+
+	/**
 	 * @return string[] CREATE TABLE statements, dbDelta-formatted.
 	 */
 	private static function schemas( string $charset_collate ): array {

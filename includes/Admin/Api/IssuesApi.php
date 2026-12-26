@@ -10,6 +10,7 @@
 
 namespace Scvx\Admin\Api;
 
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\REST\Controllers\AbstractController;
 use Scvx\SEO\Audit\SiteAuditor;
@@ -125,17 +126,17 @@ final class IssuesApi extends AbstractController {
 				'title'       => (string) $issue['title'],
 				'description' => (string) ( $issue['description'] ?? '' ),
 				'object_id'   => $object_id,
-				'page_title'  => $object_id ? html_entity_decode( wp_strip_all_tags( get_the_title( $object_id ) ), ENT_QUOTES, 'UTF-8' ) : '',
+				'page_title'  => $object_id ? Text::plain( get_the_title( $object_id ) ) : '',
 				'edit_link'   => $object_id ? (string) get_edit_post_link( $object_id, 'raw' ) : '',
 				'ai_field'    => SiteAuditor::ai_fix_field( (string) $issue['issue_type'] ),
-				'can_edit'    => $object_id ? current_user_can( 'edit_post', $object_id ) : current_user_can( 'edit_posts' ),
+				'can_edit'    => $auditor->can_change_issue( $issue ),
 				'detected'    => (string) $issue['detected_at'] . ' UTC',
 				'ago'         => human_time_diff( $ts ? $ts : time() ),
 				'details'     => array(
 					'recommendation' => (string) ( $details['recommendation'] ?? '' ),
 					'confidence'     => (string) ( $details['confidence'] ?? '' ),
 					'limitations'    => (string) ( $details['limitations'] ?? '' ),
-					'lists'          => (object) $this->lists( $details ),
+					'lists'          => (object) SiteAuditor::evidence_lists( $details ),
 				),
 			);
 		}
@@ -159,32 +160,5 @@ final class IssuesApi extends AbstractController {
 				'can_use_ai'    => (bool) $can_use_ai,
 			)
 		);
-	}
-
-	/**
-	 * Evidence lists as plain strings, same keys the PHP view shows.
-	 *
-	 * @param array<string,mixed> $details
-	 * @return array<string,array<int,string>>
-	 */
-	private function lists( array $details ): array {
-		$out = array();
-		foreach ( array( 'images', 'links', 'headings', 'shared_with' ) as $key ) {
-			if ( empty( $details[ $key ] ) || ! is_array( $details[ $key ] ) ) {
-				continue;
-			}
-			$items = array();
-			foreach ( array_slice( $details[ $key ], 0, 50 ) as $item ) {
-				if ( is_array( $item ) ) {
-					$text    = (string) ( $item['title'] ?? '' );
-					$items[] = '' !== $text ? $text : '#' . (string) ( $item['id'] ?? '' );
-				} else {
-					$items[] = (string) $item;
-				}
-			}
-			$out[ $key ] = $items;
-		}
-
-		return $out;
 	}
 }

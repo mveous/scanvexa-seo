@@ -12,7 +12,6 @@ import { DEFAULT_TITLE } from './titles';
 
 const asMap = ( v ) => ( v && ! Array.isArray( v ) ? v : {} );
 const ARTICLE_TYPES = [
-	{ value: '', label: __( 'Default', 'scanvexa-seo' ) },
 	{ value: 'Article', label: 'Article' },
 	{ value: 'BlogPosting', label: 'BlogPosting' },
 	{ value: 'NewsArticle', label: 'NewsArticle' },
@@ -104,7 +103,16 @@ export default function PostType( { arg, meta } ) {
 					<SelectField
 						label={ __( 'Default schema', 'scanvexa-seo' ) }
 						help={ __( 'Structured data added to this content type.', 'scanvexa-seo' ) }
-						options={ ARTICLE_TYPES }
+						options={ [
+							{
+								value: '',
+								label:
+									arg === 'post'
+										? __( 'Default (BlogPosting)', 'scanvexa-seo' )
+										: __( 'Default (no article schema)', 'scanvexa-seo' ),
+							},
+							...ARTICLE_TYPES,
+						] }
 						value={ asMap( f.values?.article_types )[ arg ] || '' }
 						onChange={ ( v ) =>
 							f.setValue( 'article_types', {

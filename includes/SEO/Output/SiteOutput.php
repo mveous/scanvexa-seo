@@ -11,6 +11,7 @@
 namespace Scvx\SEO\Output;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
 use Scvx\Core\Registrable;
 use Scvx\Extras\ExtrasModule;
 use Scvx\SEO\Templates\Variables;
@@ -31,10 +32,21 @@ final class SiteOutput implements Registrable {
 		'verify_ahrefs'    => 'ahrefs-site-verification',
 	);
 
+	/** Option key => name of the service, for messages. */
+	public const VERIFICATION_SERVICES = array(
+		'verify_google'    => 'Google',
+		'verify_bing'      => 'Bing',
+		'verify_yandex'    => 'Yandex',
+		'verify_pinterest' => 'Pinterest',
+		'verify_baidu'     => 'Baidu',
+		'verify_ahrefs'    => 'Ahrefs',
+	);
+
 	public function register(): void {
 		add_action( 'wp_head', array( $this, 'output_verification' ), 1 );
 		add_action( 'init', array( $this, 'apply_head_cleanup' ), 20 );
 		add_filter( 'the_content_feed', array( $this, 'filter_feed_content' ), 20 );
+		add_filter( 'the_excerpt_rss', array( $this, 'filter_feed_excerpt' ), 20 );
 		add_filter( 'the_content', array( $this, 'filter_content' ), 30 );
 	}
 
@@ -63,7 +75,7 @@ final class SiteOutput implements Registrable {
 			$value = $m[1];
 		}
 
-		return preg_match( '/^[A-Za-z0-9_\-:.=]{1,120}$/', $value ) ? $value : '';
+		return preg_match( '#^[A-Za-z0-9_\-:.=+/]{1,120}$#', $value ) ? $value : '';
 	}
 
 	public function output_verification(): void {
@@ -192,6 +204,16 @@ final class SiteOutput implements Registrable {
 	// RSS.
 	// -----------------------------------------------------------------
 
+	/**
+	 * Feeds set to "Excerpt" (Settings, Reading) have no full text to add to.
+	 * Otherwise the excerpt stays as it is, or the text would appear twice.
+	 *
+	 * @param string $excerpt
+	 */
+	public function filter_feed_excerpt( $excerpt ) {
+		return get_option( 'rss_use_excerpt' ) ? $this->filter_feed_content( $excerpt ) : $excerpt;
+	}
+
 	public function filter_feed_content( $content ) {
 		$s = $this->settings();
 
@@ -204,12 +226,14 @@ final class SiteOutput implements Registrable {
 			return $content;
 		}
 
-		$vars = array(
-			'title'    => wp_strip_all_tags( (string) get_the_title( $post ) ),
-			'sitename' => wp_strip_all_tags( (string) get_bloginfo( 'name' ) ),
-			'author'   => (string) get_the_author_meta( 'display_name', $post->post_author ),
-			'postlink' => sprintf( '<a href="%s">%s</a>', esc_url( (string) get_permalink( $post ) ), esc_html( wp_strip_all_tags( (string) get_the_title( $post ) ) ) ),
-			'bloglink' => sprintf( '<a href="%s">%s</a>', esc_url( home_url( '/' ) ), esc_html( wp_strip_all_tags( (string) get_bloginfo( 'name' ) ) ) ),
+		$title = esc_html( Text::plain( get_the_title( $post ) ) );
+		$site  = esc_html( Text::plain( get_bloginfo( 'name' ) ) );
+		$vars  = array(
+			'title'    => $title,
+			'sitename' => $site,
+			'author'   => esc_html( Text::plain( get_the_author_meta( 'display_name', $post->post_author ) ) ),
+			'postlink' => sprintf( '<a href="%s">%s</a>', esc_url( (string) get_permalink( $post ) ), $title ),
+			'bloglink' => sprintf( '<a href="%s">%s</a>', esc_url( home_url( '/' ) ), $site ),
 		);
 
 		$before = wp_kses_post( Variables::replace( (string) $s['rss_before'], $vars ) );
@@ -228,17 +252,18 @@ final class SiteOutput implements Registrable {
 	public static function alt_from_pattern( string $pattern, string $title, string $src_or_file ): string {
 		$file = pathinfo( (string) wp_parse_url( $src_or_file, PHP_URL_PATH ), PATHINFO_FILENAME );
 		$file = trim( (string) preg_replace( '/[-_]+|\s+/', ' ', (string) preg_replace( '/-\d+x\d+$/', '', $file ) ) );
-		$site_name = wp_strip_all_tags( (string) get_bloginfo( 'name' ) );
+		$site_name = Text::plain( get_bloginfo( 'name' ) );
+		$title     = Text::plain( $title );
 
 		return trim(
 			Variables::replace(
 				'' === trim( $pattern ) ? '%filename%' : $pattern,
 				array(
-					'title'      => wp_strip_all_tags( $title ),
+					'title'      => $title,
 					'filename'   => $file,
 					'sitename'   => $site_name,
 					'site_name'  => $site_name,
-					'post_title' => wp_strip_all_tags( $title ),
+					'post_title' => $title,
 				)
 			)
 		);
@@ -259,7 +284,7 @@ final class SiteOutput implements Registrable {
 			return $content;
 		}
 
-		return self::process_content( $content, $s, wp_strip_all_tags( (string) get_the_title() ), strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+		return self::process_content( $content, $s, (string) get_the_title(), strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
 	}
 
 	/**

@@ -152,6 +152,7 @@ export default function Dashboard( { config } ) {
 	let { data } = fetched;
 	const { error, loading, reload } = fetched;
 	const canScan = config.can ? config.can.run_scan !== false : true;
+	const canManage = config.can?.manage_settings !== false;
 
 	const dashboardPage = pageOf( config, 'dashboard' );
 	const settingsPage = pageOf( config, 'settings' );
@@ -254,7 +255,7 @@ export default function Dashboard( { config } ) {
 				) }
 			</section>
 
-			{ ! pending && <IntegrationsGrid data={ data } settingsUrl={ settingsUrl } /> }
+			{ ! pending && <IntegrationsGrid data={ data } settingsUrl={ settingsUrl } canManage={ canManage } /> }
 		</div>
 	);
 }

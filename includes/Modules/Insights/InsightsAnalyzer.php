@@ -9,6 +9,8 @@
 
 namespace Scvx\Modules\Insights;
 
+use Scvx\Content\Text;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -174,17 +176,15 @@ final class InsightsAnalyzer {
 	 */
 	public static function plain_text( string $html ): string {
 		$html = mb_substr( $html, 0, self::MAX_CHARS, 'UTF-8' );
-		$html = (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', ' ', $html );
-		$text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
 
-		return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		return Text::plain( (string) preg_replace( '#<(script|style)\b[^>]*>.*?</\1>#is', ' ', $html ) );
 	}
 
 	/**
 	 * @return string[] Lower-cased words.
 	 */
 	public static function words( string $text ): array {
-		preg_match_all( "/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/u", mb_strtolower( $text, 'UTF-8' ), $m );
+		preg_match_all( "/[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*/u", mb_strtolower( $text, 'UTF-8' ), $m );
 
 		return $m[0];
 	}

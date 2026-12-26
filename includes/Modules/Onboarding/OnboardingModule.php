@@ -14,6 +14,8 @@ namespace Scvx\Modules\Onboarding;
 use Scvx\Admin\Menu;
 use Scvx\Admin\ReactApp;
 use Scvx\Admin\Settings;
+use Scvx\Compatibility\SeoPluginDetector;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 
@@ -118,13 +120,16 @@ final class OnboardingModule implements Registrable {
 			return;
 		}
 
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check.
-		if ( '' === $page || 0 !== strpos( $page, 'scanvexa-seo' ) || self::PAGE_SLUG === $page ) {
+		$state = self::get_state();
+		if ( $state['completed'] || $state['dismissed'] ) {
 			return;
 		}
 
-		$state = self::get_state();
-		if ( $state['completed'] || $state['dismissed'] ) {
+		$page   = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only screen check.
+		$ours   = 0 === strpos( $page, 'scanvexa-seo' ) && self::PAGE_SLUG !== $page;
+		$screen = get_current_screen();
+		// The Plugins screen is where people land after activating: point the way once, until the wizard was opened.
+		if ( ! $ours && ( $state['exists'] || ! $screen || 'plugins' !== $screen->id ) ) {
 			return;
 		}
 
@@ -242,14 +247,9 @@ final class OnboardingModule implements Registrable {
 	 * Everything the React wizard needs on load (no secrets).
 	 */
 	public function rest_state(): \WP_REST_Response {
-		$all   = ( new Settings() )->get_all();
-		$state = self::get_state();
-
-		$detector  = Plugin::instance()->get( 'seo.detector' );
-		$conflicts = ( is_object( $detector ) && method_exists( $detector, 'get_active_conflicts' ) ) ? $detector->get_active_conflicts() : array();
-		if ( ! is_object( $detector ) && class_exists( '\Scvx\Compatibility\SeoPluginDetector' ) ) {
-			$conflicts = ( new \Scvx\Compatibility\SeoPluginDetector() )->get_active_conflicts();
-		}
+		$all      = ( new Settings() )->get_for_screens();
+		$state    = self::get_state();
+		$detector = new SeoPluginDetector();
 
 		return new \WP_REST_Response(
 			array(
@@ -258,11 +258,12 @@ final class OnboardingModule implements Registrable {
 					'step'         => $state['completed'] ? 1 : $state['step'],
 					'total'        => self::TOTAL_STEPS,
 					'completed'    => $state['completed'],
-					'orgName'      => (string) ( $all['schema']['organization_name'] ?? '' ),
+					'orgName'      => $all['schema']['organization_name'] ?: Text::plain( get_bloginfo( 'name' ) ),
 					'hidden'       => '0' === (string) get_option( 'blog_public', '1' ),
-					'sitemap'      => ! empty( $all['sitemap']['enabled'] ),
-					'schema'       => ! empty( $all['compatibility']['control_schema'] ),
-					'conflicts'    => array_values( array_map( 'sanitize_text_field', array_map( 'strval', array_values( (array) $conflicts ) ) ) ),
+					'sitemap'      => $all['sitemap']['enabled'] && $all['compatibility']['control_sitemap'],
+					'schema'       => $all['compatibility']['control_schema'],
+					'conflicts'    => array_values( $detector->get_active_conflicts() ),
+					'stepsBack'    => $detector->steps_back(),
 					'dashboardUrl' => admin_url( 'admin.php?page=scanvexa-seo' ),
 					'settingsUrl'  => admin_url( 'admin.php?page=scanvexa-seo-settings' ),
 					'readingUrl'   => admin_url( 'options-reading.php' ),
@@ -287,7 +288,7 @@ final class OnboardingModule implements Registrable {
 	// -----------------------------------------------------------------
 
 	private function apply_identity( array $data ): void {
-		$name = isset( $data['org_name'] ) ? mb_substr( sanitize_text_field( (string) $data['org_name'] ), 0, 120 ) : '';
+		$name = mb_substr( Text::sanitize_line( $data['org_name'] ?? '' ), 0, 120 );
 
 		$this->update_settings(
 			array(
@@ -299,12 +300,37 @@ final class OnboardingModule implements Registrable {
 	}
 
 	private function apply_essentials( array $data ): void {
-		$this->update_settings(
-			array(
-				'sitemap'       => array( 'enabled' => ! empty( $data['sitemap'] ) ),
-				'compatibility' => array( 'control_schema' => ! empty( $data['schema'] ) ),
-			)
-		);
+		$sitemap  = ! empty( $data['sitemap'] );
+		$schema   = ! empty( $data['schema'] );
+		$detector = new SeoPluginDetector();
+
+		if ( ! $detector->steps_back() ) {
+			$this->update_settings(
+				array(
+					'sitemap'       => array( 'enabled' => $sitemap ),
+					'compatibility' => array( 'control_schema' => $schema ),
+				)
+			);
+			return;
+		}
+
+		// Both switches start off because another SEO plugin does this work. Turning
+		// one on is a choice; everything else stays with that plugin.
+		if ( $sitemap || $schema ) {
+			$this->update_settings(
+				array(
+					'sitemap'       => $sitemap ? array( 'enabled' => true ) : array(),
+					'compatibility' => array_replace(
+						$detector->effective(),
+						array(
+							'control_sitemap' => $sitemap,
+							'control_schema'  => $schema,
+							'reviewed'        => true,
+						)
+					),
+				)
+			);
+		}
 	}
 
 	/**

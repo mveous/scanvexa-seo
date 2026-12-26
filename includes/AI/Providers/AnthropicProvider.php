@@ -29,6 +29,11 @@ final class AnthropicProvider extends AbstractProvider
 		return __('Anthropic Claude', 'scanvexa-seo');
 	}
 
+	protected function default_model_patterns(): array
+	{
+		return array('/^claude-haiku-\d/');
+	}
+
 	protected function ai_client_provider_class(): string
 	{
 		return AiClientAnthropicProvider::class;
@@ -42,10 +47,7 @@ final class AnthropicProvider extends AbstractProvider
 	public function generate(string $system_prompt, string $user_prompt, array $options = array())
 	{
 		if (!class_exists(AnthropicApiKeyRequestAuthentication::class)) {
-			return new \WP_Error(
-				'scvx_ai_client_missing',
-				__('The bundled AI Client SDK could not be loaded. Try running "composer install" inside the plugin\'s includes/ai-providers directory.', 'scanvexa-seo')
-			);
+			return self::sdk_missing();
 		}
 
 		if (!empty($options['json'])) {

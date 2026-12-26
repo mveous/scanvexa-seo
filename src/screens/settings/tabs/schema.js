@@ -64,7 +64,9 @@ export default function Tab() {
 							{ ...s.bind( 'represents' ) }
 						/>
 						{ ! person &&
-							text( 'organization_name', __( 'Organization name', 'scanvexa-seo' ) ) }
+							text( 'organization_name', __( 'Organization name', 'scanvexa-seo' ), {
+								help: __( 'Leave empty to use your site title.', 'scanvexa-seo' ),
+							} ) }
 						{ ! person && (
 							<SelectField
 								label={ __( 'Organization type', 'scanvexa-seo' ) }

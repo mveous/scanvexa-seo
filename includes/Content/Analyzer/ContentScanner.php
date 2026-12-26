@@ -9,6 +9,8 @@
 
 namespace Scvx\Content\Analyzer;
 
+use Scvx\Content\Text;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -25,11 +27,8 @@ final class ContentScanner {
 	 * }
 	 */
 	public function analyze( string $html ): array {
-		$plain_text = trim( wp_strip_all_tags( $html ) );
-		$word_count = '' === $plain_text ? 0 : str_word_count( $plain_text );
-
 		$result = array(
-			'word_count'      => $word_count,
+			'word_count'      => Text::count_words( $html ),
 			'paragraph_count' => 0,
 			'headings'        => array(),
 			'images'          => array(),

@@ -89,7 +89,10 @@ export function NextFix( { bySeverity, total, issuesUrl, primary } ) {
 	);
 }
 
-function IntegrationCard( { icon, tone, title, children, action } ) {
+function IntegrationCard( { icon, tone, title, children, action, hidden } ) {
+	if ( hidden ) {
+		return null;
+	}
 	return (
 		<article className="scvx-card scvx-integration">
 			<header className="scvx-integration__header">
@@ -104,10 +107,15 @@ function IntegrationCard( { icon, tone, title, children, action } ) {
 	);
 }
 
-export function IntegrationsGrid( { data, settingsUrl } ) {
+/** People who cannot change settings get the numbers, but no invitation to connect a service. */
+export function IntegrationsGrid( { data, settingsUrl, canManage } ) {
 	const start = useGoogleStart().data;
 	const google = data.google;
-	const usage = data.usage || { requests: 0, tokens: 0, cost: 0 };
+	const usage = data.usage || { requests: 0, tokens: 0, cost: 0, unpriced: 0 };
+
+	if ( ! canManage && ! data.ai_configured && ! data.google_connected ) {
+		return null;
+	}
 
 	return (
 		<div className="scvx-integrations">
@@ -115,8 +123,10 @@ export function IntegrationsGrid( { data, settingsUrl } ) {
 				icon="sparkles"
 				tone="primary"
 				title={ __( 'AI Content Assistant', 'scanvexa-seo' ) }
+				hidden={ ! canManage && ! data.ai_configured }
 				action={
-					data.ai_configured ? (
+					canManage &&
+					( data.ai_configured ? (
 						<a className="scvx-link" href={ settingsUrl( 'ai' ) }>
 							{ __( 'Manage', 'scanvexa-seo' ) }
 						</a>
@@ -127,7 +137,7 @@ export function IntegrationsGrid( { data, settingsUrl } ) {
 						>
 							{ __( 'Connect AI', 'scanvexa-seo' ) }
 						</a>
-					)
+					) )
 				}
 			>
 				{ data.ai_configured ? (
@@ -144,6 +154,18 @@ export function IntegrationsGrid( { data, settingsUrl } ) {
 							n( usage.requests ),
 							Number( usage.cost ).toFixed( 2 )
 						) }
+						{ usage.unpriced > 0 &&
+							' ' +
+								sprintf(
+									/* translators: %s: number of AI requests */
+									_n(
+										'The cost of %s request is not included, because the price of its model is not known.',
+										'The cost of %s requests is not included, because the price of their model is not known.',
+										usage.unpriced,
+										'scanvexa-seo'
+									),
+									n( usage.unpriced )
+								) }
 					</p>
 				) : (
 					<p className="scvx-integration__text">
@@ -159,8 +181,10 @@ export function IntegrationsGrid( { data, settingsUrl } ) {
 				icon="chart"
 				tone="warn"
 				title={ __( 'Google Search Console', 'scanvexa-seo' ) }
+				hidden={ ! canManage && ! data.google_connected }
 				action={
-					data.google_connected ? (
+					canManage &&
+					( data.google_connected ? (
 						<a className="scvx-link" href={ settingsUrl( 'google' ) }>
 							{ google
 								? __( 'Details', 'scanvexa-seo' )
@@ -168,7 +192,7 @@ export function IntegrationsGrid( { data, settingsUrl } ) {
 						</a>
 					) : (
 						<SignInOrSetup start={ start } />
-					)
+					) )
 				}
 			>
 				{ data.google_connected && google && (

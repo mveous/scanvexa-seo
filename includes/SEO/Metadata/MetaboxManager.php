@@ -10,7 +10,10 @@
 namespace Scvx\SEO\Metadata;
 
 use Scvx\Admin\Assets;
+use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
+use Scvx\Features\CapabilityManager;
+use Scvx\SEO\Templates\SearchAppearance;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,10 +40,14 @@ final class MetaboxManager implements Registrable {
 
 	public function register_meta_fields(): void {
 		$post_types = $this->supported_post_types();
+		foreach ( $post_types as $post_type ) {
+			add_filter( "rest_pre_insert_{$post_type}", array( $this, 'drop_advanced_fields' ), 10, 2 );
+		}
 
 		foreach ( $this->repository->field_sanitizers() as $field => $sanitizer ) {
-			$key  = $this->repository->meta_key( $field );
-			$type = $this->is_bool_field( $field ) ? 'boolean' : 'string';
+			$key         = $this->repository->meta_key( $field );
+			$type        = $this->is_bool_field( $field ) ? 'boolean' : 'string';
+			$is_advanced = in_array( $field, CapabilityManager::ADVANCED_FIELDS, true );
 
 			foreach ( $post_types as $post_type ) {
 				register_post_meta(
@@ -50,12 +57,12 @@ final class MetaboxManager implements Registrable {
 						'single'            => true,
 						'type'              => $type,
 						'default'           => $this->is_bool_field( $field ) ? false : '',
-						'show_in_rest'      => true,
+						'show_in_rest'      => self::editors_only_in_rest(),
 						'sanitize_callback' => static function ( $value ) use ( $sanitizer ) {
 							return call_user_func( $sanitizer, $value );
 						},
-						'auth_callback'     => static function () {
-							return current_user_can( 'edit_posts' );
+						'auth_callback'     => static function () use ( $is_advanced ) {
+							return current_user_can( 'edit_posts' ) && ( ! $is_advanced || CapabilityManager::can_edit_advanced() );
 						},
 					)
 				);
@@ -63,11 +70,43 @@ final class MetaboxManager implements Registrable {
 		}
 	}
 
+	/**
+	 * REST setting for SEO fields: the editor reads them, the public API does not
+	 * show them (the focus keyword and noindex flags are the owner's business).
+	 *
+	 * @return array{schema:array{context:string[]}}
+	 */
+	public static function editors_only_in_rest(): array {
+		return array( 'schema' => array( 'context' => array( 'edit' ) ) );
+	}
+
+	/**
+	 * The block editor always sends every SEO field, changed or not. Leave the
+	 * advanced ones out for people who may not change them, so their save still
+	 * works and keeps what an editor chose.
+	 *
+	 * @param \stdClass        $prepared_post Passed through.
+	 * @param \WP_REST_Request $request
+	 *
+	 * @return \stdClass
+	 */
+	public function drop_advanced_fields( $prepared_post, $request ) {
+		$meta = $request['meta'];
+		if ( is_array( $meta ) && ! CapabilityManager::can_edit_advanced() ) {
+			foreach ( CapabilityManager::ADVANCED_FIELDS as $field ) {
+				unset( $meta[ $this->repository->meta_key( $field ) ] );
+			}
+			$request['meta'] = $meta;
+		}
+
+		return $prepared_post;
+	}
+
 	public function add_classic_metabox(): void {
 		foreach ( $this->supported_post_types() as $post_type ) {
 			add_meta_box(
 				'scanvexa-seo-meta',
-				__( 'Scanvexa SEO — AI Website Analyzer', 'scanvexa-seo' ),
+				__( 'Scanvexa SEO', 'scanvexa-seo' ),
 				array( $this, 'render_classic_metabox' ),
 				$post_type,
 				'normal',
@@ -87,7 +126,7 @@ final class MetaboxManager implements Registrable {
 		?>
 		<div class="scvx-metabox" id="scanvexa-seo-root" data-post-id="<?php echo esc_attr( (string) $post->ID ); ?>">
 			<p class="description">
-				<?php esc_html_e( 'This panel also appears in the block editor sidebar with live AI generation and a real-time SEO score. In the classic editor, fill in the fields below manually or use the AI SEO menu to generate suggestions.', 'scanvexa-seo' ); ?>
+				<?php esc_html_e( 'Choose how this page looks in search results. Empty fields use the templates from the Scanvexa SEO settings.', 'scanvexa-seo' ); ?>
 			</p>
 			<p>
 				<label for="scvx_title"><strong><?php esc_html_e( 'SEO Title', 'scanvexa-seo' ); ?></strong></label><br />
@@ -101,6 +140,7 @@ final class MetaboxManager implements Registrable {
 				<label for="scvx_focus_keyword"><strong><?php esc_html_e( 'Focus Keyword', 'scanvexa-seo' ); ?></strong></label><br />
 				<input type="text" class="widefat" id="scvx_focus_keyword" name="ai_seo[focus_keyword]" value="<?php echo esc_attr( $data['focus_keyword'] ); ?>" />
 			</p>
+			<?php if ( CapabilityManager::can_edit_advanced() ) : ?>
 			<p>
 				<label for="scvx_canonical"><strong><?php esc_html_e( 'Canonical URL', 'scanvexa-seo' ); ?></strong></label><br />
 				<input type="url" class="widefat" id="scvx_canonical" name="ai_seo[canonical]" value="<?php echo esc_attr( $data['canonical'] ); ?>" placeholder="https://" />
@@ -113,6 +153,7 @@ final class MetaboxManager implements Registrable {
 					<?php esc_html_e( 'Discourage search engines from indexing this content (noindex)', 'scanvexa-seo' ); ?>
 				</label>
 			</p>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -135,6 +176,9 @@ final class MetaboxManager implements Registrable {
 		}
 
 		$raw = wp_unslash( $_POST['ai_seo'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce verified above; every field is whitelisted and sanitized in MetaRepository::update() via field_sanitizers().
+		if ( ! CapabilityManager::can_edit_advanced() ) {
+			$raw = array_diff_key( $raw, array_flip( CapabilityManager::ADVANCED_FIELDS ) );
+		}
 		$this->repository->update( $post_id, $raw );
 	}
 
@@ -212,6 +256,9 @@ final class MetaboxManager implements Registrable {
 	}
 
 	private static function localize_editor_config(): void {
+		$capabilities = Plugin::instance()->get( 'capabilities' );
+		$post         = get_post();
+
 		wp_localize_script(
 			'scanvexa-seo-editor',
 			'scvxEditor',
@@ -221,13 +268,16 @@ final class MetaboxManager implements Registrable {
 				'metaPrefix'       => '_scvx_',
 				'titleLimit'       => 60,
 				'descriptionLimit' => 160,
+				// Templates and values for the live search preview.
+				'preview'          => $post instanceof \WP_Post ? ( new SearchAppearance() )->preview_data( $post ) : null,
+				'canUseAi'         => $capabilities instanceof CapabilityManager && $capabilities->current_user_can( 'use_ai_generation' ),
 				'features'         => array(
 					'seoAnalysis'  => \Scvx\Admin\Settings::feature( 'seo_analysis' ),
 					'readability'  => \Scvx\Admin\Settings::feature( 'readability_analysis' ),
 					'cornerstone'  => \Scvx\Admin\Settings::feature( 'cornerstone' ),
 					'insights'     => \Scvx\Admin\Settings::feature( 'insights' ) || \Scvx\Admin\Settings::feature( 'link_counter' ) || \Scvx\Admin\Settings::feature( 'inclusive_language' ),
 					// "Restrict advanced settings for authors": only editors and up see Advanced.
-					'advanced'     => current_user_can( 'edit_others_posts' ) || empty( ( get_option( \Scvx\Admin\Settings::OPTION, array() )['seo']['restrict_advanced'] ?? true ) ),
+					'advanced'     => CapabilityManager::can_edit_advanced(),
 				),
 			)
 		);

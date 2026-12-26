@@ -12,6 +12,7 @@ use Scvx\AI\AIProviderManager;
 use Scvx\AI\AIResponse;
 use Scvx\AI\PromptManager;
 use Scvx\AI\UsageTracker;
+use Scvx\Content\Text;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -42,6 +43,14 @@ abstract class AbstractGenerator {
 			return $allowed;
 		}
 
+		// Without any text of the page the model can only make something up, and the owner pays for it.
+		if ( isset( $prompt_bundle['payload']['fields'] ) && ! array_diff( array_keys( $prompt_bundle['payload']['fields'] ), array( 'site_identity' ) ) ) {
+			return new \WP_Error(
+				'scvx_nothing_to_send',
+				__( 'There is nothing to work with: this content is still empty, or Settings → Data sharing keeps all of it from the AI provider.', 'scanvexa-seo' )
+			);
+		}
+
 		$options = $prompt_bundle['options'];
 		if ( isset( $prompt_bundle['payload'] ) ) {
 			// Sizes and data-type names only; removed again before the provider call.
@@ -64,7 +73,7 @@ abstract class AbstractGenerator {
 		$text = trim( $text );
 		$text = trim( $text, "\"'“”\n\r\t " );
 
-		return sanitize_text_field( $text );
+		return Text::sanitize_line( $text );
 	}
 
 	/**
@@ -75,16 +84,17 @@ abstract class AbstractGenerator {
 		$repository    = \Scvx\Core\Plugin::instance()->get( 'seo.meta_repository' );
 		$focus_keyword = $repository ? (string) $repository->get( $post->ID, 'focus_keyword' ) : '';
 
-		$excerpt = '' !== $post->post_excerpt ? $post->post_excerpt : wp_trim_words( wp_strip_all_tags( $post->post_content ), 60 );
+		$body    = $this->plain_text( $post );
+		$excerpt = Text::plain( $post->post_excerpt );
 
 		return array(
-			'content_title'  => get_the_title( $post ),
-			'excerpt'        => $excerpt,
-			'body'           => wp_strip_all_tags( $post->post_content ),
+			'content_title'  => Text::plain( get_the_title( $post ) ),
+			'excerpt'        => '' !== $excerpt ? $excerpt : wp_trim_words( $body, 60 ),
+			'body'           => $body,
 			'focus_keyword'  => $focus_keyword,
-			'site_name'      => get_bloginfo( 'name' ),
+			'site_name'      => Text::plain( get_bloginfo( 'name' ) ),
 			'url'            => (string) get_permalink( $post ),
-			'author'         => get_the_author_meta( 'display_name', $post->post_author ),
+			'author'         => Text::plain( get_the_author_meta( 'display_name', $post->post_author ) ),
 			'published_date' => get_post_time( 'c', true, $post ),
 			'modified_date'  => get_post_modified_time( 'c', true, $post ),
 		);
@@ -96,11 +106,9 @@ abstract class AbstractGenerator {
 	 * otherwise the saved content is used.
 	 */
 	protected function plain_text( \WP_Post $post, string $editor_content = '' ): string {
-		$html = '' !== trim( $editor_content ) ? substr( $editor_content, 0, 100000 ) : $post->post_content;
-		$text = wp_strip_all_tags( strip_shortcodes( $html ) );
-		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		$html = '' !== trim( $editor_content ) ? mb_strcut( $editor_content, 0, 100000, 'UTF-8' ) : $post->post_content;
 
-		return trim( (string) preg_replace( '/[ \t]+/', ' ', $text ) );
+		return Text::lines( Text::without_shortcodes( $html ) );
 	}
 
 	/**
@@ -118,7 +126,7 @@ abstract class AbstractGenerator {
 		}
 
 		if ( is_string( $value ) ) {
-			return sanitize_text_field( wp_strip_all_tags( $value ) );
+			return Text::sanitize_line( wp_strip_all_tags( $value ) );
 		}
 
 		return $value;

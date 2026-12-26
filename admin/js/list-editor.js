@@ -24,7 +24,9 @@
 
 		// Custom JSON-LD takes precedence over the article type selector.
 		const schema = seo.querySelector( '[data-scvx-field="schema_type"]' );
-		if ( values.custom_schema ) {
+		if ( ! schema ) {
+			// Reserved for editors: the field is not on this form.
+		} else if ( values.custom_schema ) {
 			schema.querySelector( 'option[value="custom"]' ).hidden = false;
 			schema.value = 'custom';
 			schema.disabled = true;

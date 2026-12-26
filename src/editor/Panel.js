@@ -13,7 +13,7 @@ import {
 } from '@wordpress/components';
 import config from './config';
 import ScoreRing from './ScoreRing';
-import Snippet, { LengthMeter } from './Snippet';
+import Snippet, { LengthMeter, usePreview } from './Snippet';
 import Checks from './Checks';
 import GenerateButton from './GenerateButton';
 import PrimaryCategory from './PrimaryCategory';
@@ -42,6 +42,8 @@ export default function Panel() {
 	const keyword = meta ? meta[ prefix + 'focus_keyword' ] || '' : '';
 	const canonical = meta ? meta[ prefix + 'canonical' ] || '' : '';
 	const noindex = meta ? !! meta[ prefix + 'robots_noindex' ] : false;
+	const preview = usePreview( title, description );
+	const canUseAi = config.canUseAi !== false;
 
 	function updateMeta( key, value ) {
 		setMeta( { ...meta, [ prefix + key ]: value } );
@@ -119,7 +121,7 @@ export default function Panel() {
 					onChange={ ( value ) => updateMeta( 'title', value ) }
 				/>
 				<LengthMeter
-					value={ title }
+					value={ title && preview.title }
 					limit={ config.titleLimit || 60 }
 					min={ 30 }
 					extra={ 20 }
@@ -133,7 +135,7 @@ export default function Panel() {
 					onChange={ ( value ) => updateMeta( 'description', value ) }
 				/>
 				<LengthMeter
-					value={ description }
+					value={ description && preview.description }
 					limit={ config.descriptionLimit || 160 }
 					min={ 70 }
 					extra={ 40 }
@@ -142,9 +144,10 @@ export default function Panel() {
 			</div>
 
 			<PanelBody title={ __( 'Search preview', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
-				<Snippet title={ title } description={ description } />
+				<Snippet { ...preview } isAutomatic={ ! title } />
 			</PanelBody>
 
+			{ canUseAi && (
 			<PanelBody title={ __( 'AI suggestions', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
 				<GenerateButton
 					label={ __( 'Generate SEO title', 'scanvexa-seo' ) }
@@ -160,6 +163,7 @@ export default function Panel() {
 					onResult={ ( result ) => updateMeta( 'description', result ) }
 				/>
 			</PanelBody>
+			) }
 
 			<PanelBody title={ __( 'Focus keyword', 'scanvexa-seo' ) } initialOpen={ false } className="scvx-section">
 				<TextControl
@@ -228,7 +232,7 @@ export default function Panel() {
 			</PanelBody>
 			) }
 
-			{ features.seoAnalysis !== false && (
+			{ canUseAi && features.seoAnalysis !== false && (
 			<PanelBody
 				title={ __( 'Smart fixes', 'scanvexa-seo' ) }
 				initialOpen={ false }

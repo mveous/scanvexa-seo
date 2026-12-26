@@ -171,15 +171,19 @@ scvx_test(
 );
 
 scvx_test(
-	'Opt-out: opting out of everything leaves no covered value in any prompt for any generator',
+	'Opt-out: with everything opted out no paid request is made, and the user is told why',
 	function () {
-		list( $m, $p, $u ) = scvx_ds_setup( Inventory::data_type_ids() );
-		$all = scvx_ds_run_all( $m, $p, $u );
-
-		foreach ( array( 'Secret Title ZZZ', 'EXCERPT-NEEDLE', 'BODY-NEEDLE', 'kw-needle', 'Example Site', 'en-US', 'example.test', 'Author', '2026-01-01', 'photo-of-a-cat' ) as $needle ) {
-			assert_true( false === strpos( $all, $needle ), "'{$needle}' must not be sent when everything is opted out" );
+		foreach ( array( Inventory::data_type_ids(), array_values( array_diff( Inventory::data_type_ids(), array( 'site_identity' ) ) ) ) as $opt_out ) {
+			list( $m, $p, $u ) = scvx_ds_setup( $opt_out );
+			foreach ( array( TitleGenerator::class, MetaDescriptionGenerator::class, KeywordSuggester::class, SchemaAIGenerator::class ) as $generator ) {
+				$result = ( new $generator( $m, $p, $u ) )->generate_for_post( 1 );
+				assert_same( 'scvx_nothing_to_send', is_wp_error( $result ) ? $result->get_error_code() : 'sent', $generator );
+			}
+			scvx_make_post( 50, 'attachment' );
+			$result = ( new AltTextGenerator( $m, $p, $u ) )->generate_for_attachment( 50, 1 );
+			assert_same( 'scvx_nothing_to_send', is_wp_error( $result ) ? $result->get_error_code() : 'sent' );
+			assert_same( array(), Scvx_Fake_Provider::$calls );
 		}
-		assert_true( strlen( $all ) > 100, 'generic instructions are still sent (the request is not silently dropped)' );
 	}
 );
 

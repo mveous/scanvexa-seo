@@ -14,9 +14,11 @@
 namespace Scvx\LlmsTxt;
 
 use Scvx\Admin\Settings;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 use Scvx\SEO\Metadata\MetaRepository;
+use Scvx\SEO\Templates\SearchAppearance;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -467,6 +469,9 @@ final class LlmsTxtGenerator implements Registrable {
 		}
 
 		$note = (string) $repository->get( (int) $post->ID, 'description' );
+		if ( false !== strpos( $note, '%' ) ) {
+			$note = ( new SearchAppearance() )->resolve_for_post( $post, $note );
+		}
 		if ( '' === trim( $note ) ) {
 			$note = (string) $post->post_excerpt;
 		}
@@ -478,8 +483,7 @@ final class LlmsTxtGenerator implements Registrable {
 	 * Strip tags/entities, collapse whitespace to one line, cap the length.
 	 */
 	private function one_line( string $text, int $max ): string {
-		$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
-		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		$text = Text::plain( $text );
 
 		if ( mb_strlen( $text ) > $max ) {
 			$text = rtrim( mb_substr( $text, 0, $max - 1 ) ) . '…';
@@ -494,8 +498,8 @@ final class LlmsTxtGenerator implements Registrable {
 	 * so page content can never alter the file's structure.
 	 */
 	private function plain_body( string $content, int $limit ): string {
-		$text = wp_strip_all_tags( strip_shortcodes( $content ) );
-		$text = html_entity_decode( $text, ENT_QUOTES, 'UTF-8' );
+		$text = wp_strip_all_tags( Text::without_shortcodes( $content ) );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$text = (string) preg_replace( "/\r\n|\r/", "\n", $text );
 		$text = trim( (string) preg_replace( "/\n{3,}/", "\n\n", $text ) );
 

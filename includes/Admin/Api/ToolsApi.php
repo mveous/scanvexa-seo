@@ -12,6 +12,7 @@ namespace Scvx\Admin\Api;
 use Scvx\Admin\Settings;
 use Scvx\Core\Plugin;
 use Scvx\REST\Controllers\AbstractController;
+use Scvx\Sitemap\SitemapGenerator;
 use Scvx\Tools\Importer;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -131,6 +132,9 @@ final class ToolsApi extends AbstractController {
 
 		$types = array();
 		foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $type ) {
+			if ( 'attachment' === $type->name ) {
+				continue; // Media pages are never listed in the sitemap and have no categories.
+			}
 			$tax = array();
 			foreach ( get_object_taxonomies( $type->name, 'objects' ) as $taxonomy ) {
 				if ( ! empty( $taxonomy->public ) ) {
@@ -151,7 +155,7 @@ final class ToolsApi extends AbstractController {
 			array(
 				'post_types'  => $types,
 				'taxonomies'  => $taxonomies,
-				'sitemap_url' => home_url( '/sitemap.xml' ),
+				'sitemap_url' => ( new SitemapGenerator() )->url(),
 			)
 		);
 	}

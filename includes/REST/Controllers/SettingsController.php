@@ -1,6 +1,6 @@
 <?php
 /**
- * GET /scvx/v1/settings — read-only settings snapshot for editor UI.
+ * GET /scvx/v1/settings — read-only settings snapshot for people who manage the settings.
  * Writes go through the classic admin-post form handlers in
  * Admin\Settings, which additionally validate each AI provider key
  * against the provider itself before saving. Nothing sensitive (API
@@ -33,7 +33,7 @@ final class SettingsController extends AbstractController {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_settings' ),
-				'permission_callback' => $this->permission( 'edit_seo_meta' ),
+				'permission_callback' => $this->permission( 'manage_settings' ),
 			)
 		);
 	}

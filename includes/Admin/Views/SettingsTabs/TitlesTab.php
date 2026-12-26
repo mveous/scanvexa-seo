@@ -80,7 +80,7 @@ final class TitlesTab implements View {
 
 			<h3><?php esc_html_e( 'Other pages', 'scanvexa-seo' ); ?></h3>
 			<?php
-			$this->pair( 'settings[home_title]', 'settings[home_description]', __( 'Blog home / front page (posts)', 'scanvexa-seo' ), (string) $t['home_title'], (string) $t['home_description'] );
+			$this->pair( 'settings[home_title]', 'settings[home_description]', __( 'Homepage', 'scanvexa-seo' ), (string) $t['home_title'], (string) $t['home_description'] );
 			$this->pair( 'settings[author_title]', 'settings[author_description]', __( 'Author archives', 'scanvexa-seo' ), (string) $t['author_title'], (string) $t['author_description'] );
 			$this->pair( 'settings[date_title]', 'settings[date_description]', __( 'Date archives', 'scanvexa-seo' ), (string) $t['date_title'], (string) $t['date_description'] );
 			$this->pair( 'settings[search_title]', 'settings[search_description]', __( 'Search results', 'scanvexa-seo' ), (string) $t['search_title'], (string) $t['search_description'] );

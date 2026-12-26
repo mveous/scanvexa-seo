@@ -7,6 +7,7 @@
 
 namespace Scvx\Modules\Blocks;
 
+use Scvx\Content\Text;
 use Scvx\Core\Registrable;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -68,7 +69,7 @@ final class BlocksModule implements Registrable {
 		foreach ( is_array( $items ) ? $items : array() as $item ) {
 			$title = trim( wp_strip_all_tags( (string) ( $item['title'] ?? '' ) ) );
 			$text  = trim( (string) ( $item['text'] ?? '' ) );
-			if ( '' !== $title && '' !== trim( wp_strip_all_tags( $text ) ) ) {
+			if ( '' !== $title && '' !== Text::plain( $text ) ) {
 				$out[] = array( 'title' => $title, 'text' => $text );
 			}
 		}
@@ -91,7 +92,7 @@ final class BlocksModule implements Registrable {
 			$html      .= '<div class="scvx-faq__item"><h3>' . esc_html( $item['title'] ) . '</h3><div>' . wpautop( wp_kses_post( $item['text'] ) ) . '</div></div>';
 			$entities[] = array(
 				'@type'          => 'Question',
-				'name'           => $item['title'],
+				'name'           => Text::plain( $item['title'] ),
 				'acceptedAnswer' => array( '@type' => 'Answer', 'text' => wp_kses_post( $item['text'] ) ),
 			);
 		}
@@ -108,13 +109,13 @@ final class BlocksModule implements Registrable {
 			return '';
 		}
 
-		$name  = trim( wp_strip_all_tags( (string) ( $attributes['name'] ?? '' ) ) );
-		$name  = '' !== $name ? $name : wp_strip_all_tags( (string) get_the_title() );
+		$name  = Text::plain( $attributes['name'] ?? '' );
+		$name  = '' !== $name ? $name : Text::plain( get_the_title() );
 		$html  = '<div class="scvx-howto"><ol>';
 		$steps = array();
 		foreach ( $items as $item ) {
 			$html   .= '<li><strong>' . esc_html( $item['title'] ) . '</strong>' . wpautop( wp_kses_post( $item['text'] ) ) . '</li>';
-			$steps[] = array( '@type' => 'HowToStep', 'name' => $item['title'], 'text' => trim( wp_strip_all_tags( $item['text'] ) ) );
+			$steps[] = array( '@type' => 'HowToStep', 'name' => Text::plain( $item['title'] ), 'text' => Text::plain( $item['text'] ) );
 		}
 
 		return $html . '</ol></div>' . self::json_ld( array( '@context' => 'https://schema.org', '@type' => 'HowTo', 'name' => $name, 'step' => $steps ) );

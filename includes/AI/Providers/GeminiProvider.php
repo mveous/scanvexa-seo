@@ -26,6 +26,10 @@ final class GeminiProvider extends AbstractProvider {
 		return __( 'Google Gemini', 'scanvexa-seo' );
 	}
 
+	protected function default_model_patterns(): array {
+		return array( '/^gemini-\d+(\.\d+)?-flash$/', '/^gemini-\d+(\.\d+)?-flash-lite$/' );
+	}
+
 	protected function ai_client_provider_class(): string {
 		return AiClientGoogleProvider::class;
 	}
@@ -36,10 +40,7 @@ final class GeminiProvider extends AbstractProvider {
 
 	public function generate( string $system_prompt, string $user_prompt, array $options = array() ) {
 		if ( ! class_exists( GoogleApiKeyRequestAuthentication::class ) ) {
-			return new \WP_Error(
-				'scvx_ai_client_missing',
-				__( 'The bundled AI Client SDK could not be loaded. Try running "composer install" inside the plugin\'s includes/ai-providers directory.', 'scanvexa-seo' )
-			);
+			return self::sdk_missing();
 		}
 
 		return $this->complete_via_ai_client(

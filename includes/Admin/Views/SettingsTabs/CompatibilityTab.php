@@ -45,6 +45,9 @@ final class CompatibilityTab implements View {
 					esc_html__( 'Active SEO plugin(s) detected: %s. Choose below which plugin should control each output area to avoid duplicates.', 'scanvexa-seo' ),
 					esc_html( implode( ', ', $conflicts ) )
 				);
+				if ( $this->detector->steps_back() ) {
+					echo ' ' . esc_html__( 'Until you save this page, Scanvexa SEO leaves every area to that plugin.', 'scanvexa-seo' );
+				}
 				?>
 			</div>
 		<?php else : ?>

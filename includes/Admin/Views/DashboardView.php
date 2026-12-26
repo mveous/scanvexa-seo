@@ -70,15 +70,20 @@ final class DashboardView implements View {
 			'requests' => 0,
 			'tokens'   => 0,
 			'cost'     => 0,
+			'unpriced' => 0,
 		);
 
 		$ai_configured    = $providers ? $providers->is_configured() : false;
 		$google_connected = Credentials::enabled() && Credentials::is_connected();
 		$scan_running     = $auditor && $auditor->is_scan_in_progress();
 
+		$capabilities = $plugin->get( 'capabilities' );
+		$can_manage   = $capabilities ? $capabilities->current_user_can( 'manage_settings' ) : current_user_can( 'manage_options' );
+		$can_scan     = $capabilities ? $capabilities->current_user_can( 'run_scan' ) : current_user_can( 'manage_options' );
+
 		// What to do next, in priority order, from real state only.
 		$steps = array();
-		if ( null === $last_scan_at && ! $scan_running ) {
+		if ( $can_scan && null === $last_scan_at && ! $scan_running ) {
 			$steps[] = array( '', __( 'Run your first scan', 'scanvexa-seo' ), __( 'It checks every published page and builds your health score.', 'scanvexa-seo' ), '#scvx-run-scan', __( 'Go to scan button', 'scanvexa-seo' ) );
 		}
 		if ( (int) $by_severity['high'] > 0 ) {
@@ -91,10 +96,10 @@ final class DashboardView implements View {
 				__( 'View issues', 'scanvexa-seo' ),
 			);
 		}
-		if ( ! $ai_configured ) {
+		if ( $can_manage && ! $ai_configured ) {
 			$steps[] = array( '', __( 'Connect an AI provider', 'scanvexa-seo' ), __( 'Generate titles, descriptions and ALT text with your own API key.', 'scanvexa-seo' ), $this->settings_url( 'ai' ), __( 'Connect', 'scanvexa-seo' ) );
 		}
-		if ( ! $google_connected ) {
+		if ( $can_manage && ! $google_connected ) {
 			$steps[] = array( '', __( 'Connect Google', 'scanvexa-seo' ), __( 'See real clicks, queries, page views and speed alongside your scan results.', 'scanvexa-seo' ), $this->settings_url( 'google' ), __( 'Set up', 'scanvexa-seo' ) );
 		}
 		$steps = array_slice( $steps, 0, 4 );
@@ -129,18 +134,20 @@ final class DashboardView implements View {
 						</p>
 						<ul class="scvx-chips" aria-label="<?php esc_attr_e( 'Status', 'scanvexa-seo' ); ?>">
 							<?php
-							$this->chip( $ai_configured ? 'ok' : 'off', $ai_configured ? 'yes-alt' : 'minus', $ai_configured ? __( 'AI provider connected', 'scanvexa-seo' ) : __( 'AI not connected', 'scanvexa-seo' ), $this->settings_url( 'ai' ) );
-							$this->chip( $google_connected ? 'ok' : 'off', $google_connected ? 'yes-alt' : 'minus', $google_connected ? __( 'Google connected', 'scanvexa-seo' ) : __( 'Google not connected', 'scanvexa-seo' ), $this->settings_url( 'google' ) );
+							$this->chip( $ai_configured ? 'ok' : 'off', $ai_configured ? 'yes-alt' : 'minus', $ai_configured ? __( 'AI provider connected', 'scanvexa-seo' ) : __( 'AI not connected', 'scanvexa-seo' ), $can_manage ? $this->settings_url( 'ai' ) : '' );
+							$this->chip( $google_connected ? 'ok' : 'off', $google_connected ? 'yes-alt' : 'minus', $google_connected ? __( 'Google connected', 'scanvexa-seo' ) : __( 'Google not connected', 'scanvexa-seo' ), $can_manage ? $this->settings_url( 'google' ) : '' );
 
 							?>
 						</ul>
 					</div>
 				</div>
 				<div class="scvx-hero__actions">
-					<button type="button" class="scvx-button scvx-button--primary" id="scvx-run-scan" data-scvx-run-scan>
-						<span class="dashicons dashicons-search" aria-hidden="true"></span>
-						<?php esc_html_e( 'Run SEO Scan', 'scanvexa-seo' ); ?>
-					</button>
+					<?php if ( $can_scan ) : ?>
+						<button type="button" class="scvx-button scvx-button--primary" id="scvx-run-scan" data-scvx-run-scan>
+							<span class="dashicons dashicons-search" aria-hidden="true"></span>
+							<?php esc_html_e( 'Run SEO Scan', 'scanvexa-seo' ); ?>
+						</button>
+					<?php endif; ?>
 					<a class="scvx-link" href="<?php echo esc_url( $this->issues_url() ); ?>"><?php esc_html_e( 'View all issues', 'scanvexa-seo' ); ?> →</a>
 				</div>
 			</div>
@@ -229,6 +236,7 @@ final class DashboardView implements View {
 				$google_data = $plugin->get( 'google.data' );
 				$google_sc   = $google_data ? ( $google_data->cached()['search_console'] ?? null ) : null;
 				?>
+				<?php if ( $can_manage || is_array( $google_sc ) ) : ?>
 				<section class="scvx-card<?php echo $google_connected ? '' : ' scvx-card--cta'; ?>" aria-labelledby="scvx-card-google">
 					<div class="scvx-card__header">
 						<span class="dashicons dashicons-chart-area" aria-hidden="true"></span>
@@ -248,7 +256,9 @@ final class DashboardView implements View {
 							<div><dt><?php esc_html_e( 'CTR', 'scanvexa-seo' ); ?></dt><dd><?php echo esc_html( number_format_i18n( $gt['ctr'] * 100, 1 ) ); ?>%</dd></div>
 							<div><dt><?php esc_html_e( 'Avg. position', 'scanvexa-seo' ); ?></dt><dd><?php echo esc_html( number_format_i18n( $gt['position'], 1 ) ); ?></dd></div>
 						</dl>
-						<div class="scvx-card__footer"><a href="<?php echo esc_url( $this->settings_url( 'google' ) ); ?>" class="scvx-link"><?php esc_html_e( 'Queries, pages and opportunities', 'scanvexa-seo' ); ?> →</a></div>
+						<?php if ( $can_manage ) : ?>
+							<div class="scvx-card__footer"><a href="<?php echo esc_url( $this->settings_url( 'google' ) ); ?>" class="scvx-link"><?php esc_html_e( 'Queries, pages and opportunities', 'scanvexa-seo' ); ?> →</a></div>
+						<?php endif; ?>
 					<?php elseif ( $google_connected ) : ?>
 						<p class="scvx-card__description"><?php esc_html_e( 'Connected, but no data has been loaded yet. Choose a property and refresh the data.', 'scanvexa-seo' ); ?></p>
 						<a class="scvx-button scvx-button--secondary" href="<?php echo esc_url( $this->settings_url( 'google' ) ); ?>"><?php esc_html_e( 'Choose property', 'scanvexa-seo' ); ?></a>
@@ -264,8 +274,9 @@ final class DashboardView implements View {
 						<?php endif; ?>
 					<?php endif; ?>
 				</section>
+				<?php endif; ?>
 
-
+				<?php if ( $can_manage || $ai_configured ) : ?>
 				<section class="scvx-card" aria-labelledby="scvx-card-ai">
 					<div class="scvx-card__header">
 						<span class="dashicons dashicons-lightbulb" aria-hidden="true"></span>
@@ -280,9 +291,20 @@ final class DashboardView implements View {
 							<div><dt><?php esc_html_e( 'Tokens', 'scanvexa-seo' ); ?></dt><dd><?php echo esc_html( number_format_i18n( (int) $usage_summary['tokens'] ) ); ?></dd></div>
 							<div><dt><?php esc_html_e( 'Est. cost', 'scanvexa-seo' ); ?></dt><dd>$<?php echo esc_html( number_format( (float) $usage_summary['cost'], 2 ) ); ?></dd></div>
 						</dl>
-						<div class="scvx-card__footer"><a href="<?php echo esc_url( $this->settings_url( 'privacy' ) ); ?>" class="scvx-link"><?php esc_html_e( 'See what is sent to AI providers', 'scanvexa-seo' ); ?> →</a></div>
+						<?php if ( $usage_summary['unpriced'] > 0 ) : ?>
+							<p class="scvx-card__description">
+								<?php
+								/* translators: %s: number of AI requests */
+								echo esc_html( sprintf( _n( 'The cost of %s request is not included, because the price of its model is not known.', 'The cost of %s requests is not included, because the price of their model is not known.', $usage_summary['unpriced'], 'scanvexa-seo' ), number_format_i18n( $usage_summary['unpriced'] ) ) );
+								?>
+							</p>
+						<?php endif; ?>
+						<?php if ( $can_manage ) : ?>
+							<div class="scvx-card__footer"><a href="<?php echo esc_url( $this->settings_url( 'privacy' ) ); ?>" class="scvx-link"><?php esc_html_e( 'See what is sent to AI providers', 'scanvexa-seo' ); ?> →</a></div>
+						<?php endif; ?>
 					<?php endif; ?>
 				</section>
+				<?php endif; ?>
 			</div>
 
 			<?php

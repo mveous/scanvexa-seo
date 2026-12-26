@@ -4,7 +4,7 @@
  * Saved keys are displayed only as a masked suffix from the server.
  */
 import { useEffect, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { api, useFetch } from '../../../api';
 import { ChevronIcon, LockIcon } from '../../../components/icons';
@@ -387,6 +387,20 @@ export default function AiTab() {
 						hint={ __( 'A rough estimate, not a bill.', 'scanvexa-seo' ) }
 					/>
 				</div>
+				{ usage.unpriced > 0 && (
+					<Hint>
+						{ sprintf(
+							/* translators: %s: number of AI requests */
+							_n(
+								'The cost of %s request is not included, because the price of its model is not known.',
+								'The cost of %s requests is not included, because the price of their model is not known.',
+								usage.unpriced,
+								'scanvexa-seo'
+							),
+							Number( usage.unpriced ).toLocaleString()
+						) }
+					</Hint>
+				) }
 				{ Object.keys( usage.by_provider || {} ).length > 0 && (
 					<Hint>
 						{ Object.entries( usage.by_provider )

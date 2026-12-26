@@ -229,16 +229,69 @@ scvx_test(
 );
 
 scvx_test(
-	'AI errors: status is inferred from the message (429 rate limit, 401 auth, else 500)',
+	'AI errors: the user gets a status and an instruction, never the text of the provider (it can hold part of the key)',
 	function () {
-		$ref = new ReflectionMethod( AbstractProvider::class, 'guess_error_status' );
+		$ref = new ReflectionMethod( AbstractProvider::class, 'explain_error' );
 		$ref->setAccessible( true );
-		assert_same( 429, $ref->invoke( null, 'HTTP 429 Too Many Requests' ) );
-		assert_same( 429, $ref->invoke( null, 'You exceeded your current quota' ) );
-		assert_same( 429, $ref->invoke( null, 'RESOURCE_EXHAUSTED' ) );
-		assert_same( 401, $ref->invoke( null, 'Invalid API key provided' ) );
-		assert_same( 401, $ref->invoke( null, '403 Forbidden' ) );
-		assert_same( 500, $ref->invoke( null, 'connection reset by peer' ) );
+		$provider = new Scvx\AI\Providers\OpenAIProvider( 'sk-not-real' );
+
+		foreach ( array(
+			array( 'Too Many Requests', 429, 429, 'Wait a minute' ),
+			array( 'You exceeded your current quota', 0, 429, 'billing' ),
+			array( 'RESOURCE_EXHAUSTED', 0, 429, 'Wait a minute' ),
+			array( 'Incorrect API key provided: sk-abcd****wxyz', 401, 401, 'did not accept the API key' ),
+			array( 'Forbidden', 403, 401, 'did not accept the API key' ),
+			array( 'The model `gpt-9` does not exist', 404, 404, 'Choose a different model' ),
+			array( 'Unsupported parameter: temperature', 400, 400, 'could not process' ),
+			array( 'connection reset by peer', 0, 500, 'could not be reached' ),
+			array( '<html>Bad gateway</html>', 502, 500, 'could not be reached' ),
+		) as list( $text, $http, $status, $expected ) ) {
+			$error = $ref->invoke( $provider, new RuntimeException( $text, $http ) );
+			assert_same( $status, $error->get_error_data()['status'], $text );
+			assert_contains( $expected, $error->get_error_message() );
+			assert_contains( 'OpenAI', $error->get_error_message() );
+			assert_true( false === strpos( $error->get_error_message(), 'sk-' ) && false === strpos( $error->get_error_message(), '<' ), 'raw text left out' );
+		}
+		assert_same( 'scvx_ai_invalid_key', $ref->invoke( $provider, new RuntimeException( 'Invalid key', 401 ) )->get_error_code() );
+	}
+);
+
+scvx_test(
+	'AI limits: people who cannot edit the pages of others get 60 requests an hour; the filter changes or removes that',
+	function () {
+		scvx_reset_options();
+		$usage                       = new UsageTracker();
+		$GLOBALS['scvx_usage_count'] = 60;
+
+		$GLOBALS['scvx_caps'] = array( 'edit_posts', 'publish_posts' );
+		assert_same( 'scvx_hourly_limit_reached', $usage->can_make_request()->get_error_code() );
+
+		$GLOBALS['scvx_usage_count'] = 59;
+		assert_same( true, $usage->can_make_request() );
+
+		$GLOBALS['scvx_usage_count'] = 500;
+		add_filter( 'scvx/ai_hourly_limit', static fn() => 0 );
+		assert_same( true, $usage->can_make_request(), '0 = no limit' );
+
+		$GLOBALS['scvx_filters'] = array();
+		$GLOBALS['scvx_caps']    = array( 'edit_posts', 'publish_posts', 'edit_others_posts' );
+		assert_same( true, $usage->can_make_request(), 'editors are not limited per hour' );
+		scvx_reset_options();
+	}
+);
+
+scvx_test(
+	'AI access: contributors need to be allowed first',
+	function () {
+		scvx_reset_options();
+		$capabilities         = new Scvx\Features\CapabilityManager();
+		$GLOBALS['scvx_caps'] = array( 'edit_posts' );
+		assert_same( false, $capabilities->current_user_can( 'use_ai_generation' ) );
+		assert_same( true, $capabilities->current_user_can( 'edit_seo_meta' ) );
+
+		$GLOBALS['scvx_caps'][] = 'publish_posts';
+		assert_same( true, $capabilities->current_user_can( 'use_ai_generation' ) );
+		scvx_reset_options();
 	}
 );
 
@@ -259,6 +312,9 @@ scvx_test(
 		assert_same( 0.0, $rows[1]['estimated_cost'], 'unknown model: no invented cost' );
 		assert_same( 'error', $rows[2]['status'] );
 		assert_true( ! isset( $rows[2]['estimated_cost'] ) );
+
+		$t->record( new AIResponse( content: 'x', prompt_tokens: 1000, completion_tokens: 1000, provider: 'openai', model: 'gpt-4o-mini-2024-07-18' ), 'title_generation', 'openai' );
+		assert_same( $rows[0]['estimated_cost'], array_column( $GLOBALS['scvx_wpdb_inserts'], 1 )[3]['estimated_cost'], 'a dated name costs the same as the model it belongs to' );
 	}
 );
 

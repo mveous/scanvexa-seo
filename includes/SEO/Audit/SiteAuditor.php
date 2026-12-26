@@ -12,11 +12,13 @@ namespace Scvx\SEO\Audit;
 use Scvx\Admin\Settings;
 use Scvx\Content\Analyzer\ContentScanner;
 use Scvx\Content\Analyzer\SeoAnalyzer;
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\Core\Registrable;
 use Scvx\Database\Migrator;
 use Scvx\Schema\SchemaGenerator;
 use Scvx\SEO\Metadata\MetaRepository;
+use Scvx\SEO\Templates\SearchAppearance;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -35,6 +37,9 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * in ascending ID order. boundary is the highest matching ID when the scan
 	 * started, so posts published mid-scan wait for the next scan instead of
 	 * extending (or duplicating into) this one.
+	 *
+	 * While a batch runs, "current" is the post being read and "done" how many of
+	 * the batch came before it: see recover_from_crash().
 	 */
 	private const STATE_OPTION       = 'scvx_scan_state';
 	private const ACCUMULATOR_OPTION = 'scvx_scan_accumulator';
@@ -42,6 +47,12 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	private const SUMMARY_OPTION     = 'scvx_last_scan_summary';
 	private const LOCK_OPTION        = 'scvx_scan_lock';
 	private const LOCK_TTL           = 300; // Seconds before a lock is considered abandoned.
+
+	/** Links, images or headings stored with one finding. */
+	private const MAX_EVIDENCE = 50;
+
+	/** Days that applied fixes stay in the "Resolved" list. */
+	private const KEEP_RESOLVED_DAYS = 365;
 
 	private const CATEGORY_WEIGHTS = array(
 		'technical' => 20,
@@ -57,10 +68,18 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 	private ContentScanner $scanner;
 
+	private SearchAppearance $appearance;
+
+	private LinkResolver $links;
+
+	private bool $holds_lock = false;
+
 	public function __construct( MetaRepository $repository ) {
 		$this->repository = $repository;
 		$this->analyzer   = new SeoAnalyzer();
 		$this->scanner    = new ContentScanner();
+		$this->appearance = new SearchAppearance();
+		$this->links      = new LinkResolver();
 	}
 
 	public function register(): void {
@@ -98,7 +117,18 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		$where_format = array( '%s', '%d' );
 
 		$wpdb->delete( Migrator::table( 'index' ), $where, $where_format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
-		$wpdb->delete( Migrator::table( 'issues' ), $where, $where_format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
+		if ( $wpdb->delete( Migrator::table( 'issues' ), $where, $where_format ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom plugin table from Migrator::table(), no core API exists.
+			$this->refresh_open_counts();
+		}
+	}
+
+	/** Keep the numbers on the dashboard right between two scans. */
+	private function refresh_open_counts(): void {
+		$summary = $this->get_latest_summary();
+		if ( null !== $summary ) {
+			$summary['issues_by_severity'] = $this->count_open_issues_by_severity();
+			update_option( self::SUMMARY_OPTION, $summary, false );
+		}
 	}
 
 	public function is_scan_in_progress(): bool {
@@ -134,7 +164,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	 * the pre-cursor version is translated in memory (no write) so read-only
 	 * callers such as the dashboard see it too.
 	 *
-	 * @return array{cursor:int,boundary:int,post_types:string[]}|null
+	 * @return array{cursor:int,boundary:int,post_types:string[],category:string,current:int,done:int}|null
 	 */
 	private function read_state(): ?array {
 		$state = get_option( self::STATE_OPTION, null );
@@ -144,6 +174,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'boundary'   => (int) $state['boundary'],
 				'post_types' => array_values( array_map( 'strval', (array) $state['post_types'] ) ),
 				'category'   => (string) ( $state['category'] ?? '' ),
+				'current'    => (int) ( $state['current'] ?? 0 ),
+				'done'       => (int) ( $state['done'] ?? 0 ),
 			);
 		}
 
@@ -163,6 +195,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'boundary'   => max( $ids ),
 			'post_types' => $this->scannable_post_types(),
 			'category'   => '',
+			'current'    => 0,
+			'done'       => 0,
 		);
 	}
 
@@ -279,6 +313,14 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			);
 		}
 
+		$this->holds_lock = true;
+		// "finally" does not run when a page ends PHP while it is read (a fatal error, or exit in a shortcode).
+		register_shutdown_function(
+			function (): void {
+				$this->release_lock();
+			}
+		);
+
 		try {
 			return $this->run_locked_batch( $batch_size, $time_budget, $start_if_idle, $category, $scan_id );
 		} finally {
@@ -287,10 +329,23 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * The cursor is only persisted after a batch completes, so a request that
-	 * dies mid-batch leaves those posts unscanned and they are processed again
-	 * next time (at-least-once; per-post issue rows are replaced, not appended).
+	 * The last request ended while it was reading a post. Count that post as failed
+	 * and go on after it: starting the batch again would end the same way every time.
 	 *
+	 * @param array<string,mixed> $state
+	 * @return array<string,mixed>
+	 */
+	private function recover_from_crash( array $state ): array {
+		$this->bump_processed_count( $state['done'] + 1 );
+		$this->bump_accumulator_counts( 1, 0 );
+
+		$state = array_merge( $state, array( 'cursor' => $state['current'], 'current' => 0, 'done' => 0 ) );
+		update_option( self::STATE_OPTION, $state, false );
+
+		return $state;
+	}
+
+	/**
 	 * @return array{processed:int,failed:int,skipped:int,remaining:int,finished:bool,locked:bool}
 	 */
 	private function run_locked_batch( int $batch_size, int $time_budget, bool $start_if_idle, string $category, int $scan_id ): array {
@@ -315,13 +370,24 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			}
 			$state = $this->start_new_scan( $category );
 			$current_scan = (int) get_option( self::CURRENT_SCAN_OPTION, 0 );
+		} elseif ( $state['current'] ) {
+			$state = $this->recover_from_crash( $state );
 		}
 
 		$batch = $this->fetch_ids( $state, max( 1, $batch_size ) );
 
 		$run = BatchRunner::run(
 			$batch,
-			fn( int $post_id ): bool => $this->process_post( $post_id, $category ),
+			function ( int $post_id ) use ( &$state, $category ): bool {
+				if ( $state['current'] ) {
+					$state['cursor'] = $state['current'];
+					++$state['done'];
+				}
+				$state['current'] = $post_id;
+				update_option( self::STATE_OPTION, $state, false );
+
+				return $this->process_post( $post_id, $category );
+			},
 			$time_budget > 0 ? microtime( true ) + $time_budget : null
 		);
 
@@ -334,6 +400,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		if ( ! empty( $run['attempted'] ) ) {
 			$state['cursor'] = max( $run['attempted'] );
 		}
+		$state['current'] = 0;
+		$state['done']    = 0;
 
 		$remaining = $this->count_remaining( $state );
 		$finished  = 0 === $remaining;
@@ -414,7 +482,10 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	private function release_lock(): void {
-		delete_option( self::LOCK_OPTION );
+		if ( $this->holds_lock ) {
+			$this->holds_lock = false;
+			delete_option( self::LOCK_OPTION );
+		}
 	}
 
 	/**
@@ -443,7 +514,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
-	 * @return array{cursor:int,boundary:int,post_types:string[]}
+	 * @return array{cursor:int,boundary:int,post_types:string[],category:string,current:int,done:int}
 	 */
 	private function start_new_scan( string $category ): array {
 		global $wpdb;
@@ -454,6 +525,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'boundary'   => 0,
 			'post_types' => $post_types,
 			'category'   => $category,
+			'current'    => 0,
+			'done'       => 0,
 		);
 
 		$total = 0;
@@ -550,17 +623,18 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		$html = '';
 		$structure = array();
 		if ( 'schema' !== $category ) {
-			$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Invokes the WordPress content filter.
+			$html      = Text::render( $post );
 			$structure = $this->scanner->analyze( $html );
 		}
-		$broken = $full || 'technical' === $category ? $this->find_broken_links( $structure['links'] ) : array();
+		$broken = $full || 'technical' === $category ? $this->find_broken_links( $structure['links'], (string) get_permalink( $post ) ) : array();
 
 		$title = '';
 		$description = '';
 		if ( $full || 'on_page' === $category ) {
-			$title = (string) $this->repository->get( $post_id, 'title' );
-			$title = '' !== $title ? $title : get_the_title( $post );
-			$description = (string) $this->repository->get( $post_id, 'description' );
+			// As visitors see them: a field can contain variables such as %title%.
+			$title       = $this->appearance->resolve_for_post( $post, (string) $this->repository->get( $post_id, 'title' ) );
+			$title       = '' !== $title ? $title : Text::plain( get_the_title( $post ) );
+			$description = $this->appearance->resolve_for_post( $post, (string) $this->repository->get( $post_id, 'description' ) );
 		}
 
 		if ( $full ) {
@@ -582,7 +656,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		global $wpdb;
 
 		$table = Migrator::table( 'index' );
-		$hash  = '' === $description ? '' : md5( strtolower( trim( $description ) ) );
+		$hash  = '' === $description ? '' : md5( mb_strtolower( $description, 'UTF-8' ) );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom plugin table from Migrator::table().
 		$wpdb->query(
 			$wpdb->prepare(
@@ -591,7 +665,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				ON DUPLICATE KEY UPDATE title = VALUES(title), description_hash = VALUES(description_hash)",
 				$post->post_type,
 				$post->ID,
-				wp_strip_all_tags( $title ),
+				mb_substr( $title, 0, 255 ),
 				$hash,
 				current_time( 'mysql', true )
 			)
@@ -613,9 +687,9 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			array(
 				'object_type'        => $post->post_type,
 				'object_id'          => $post->ID,
-				'title'              => wp_strip_all_tags( $title ),
+				'title'              => mb_substr( $title, 0, 255 ), // The length of the column.
 				'content_hash'       => md5( wp_strip_all_tags( $post->post_content ) ),
-				'description_hash'   => '' !== $description ? md5( strtolower( trim( $description ) ) ) : null,
+				'description_hash'   => '' !== $description ? md5( mb_strtolower( $description, 'UTF-8' ) ) : null,
 				'word_count'         => $structure['word_count'],
 				'keywords'           => wp_json_encode( array_filter( array( (string) $this->repository->get( $post->ID, 'focus_keyword' ) ) ) ),
 				'internal_links_out' => wp_json_encode( wp_list_pluck( array_filter( $structure['links'], static fn( $l ) => $l['internal'] ), 'href' ) ),
@@ -638,18 +712,22 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		$issues = $schema;
 		$full = '' === $category;
 
-		if ( ( $full || 'on_page' === $category ) && '' === trim( $title ) ) {
+		// How a page looks in search results does not matter when search engines are asked to leave it out.
+		$own_noindex = (bool) $this->repository->get( $post->ID, 'robots_noindex' );
+		$in_search   = ! $own_noindex && ! in_array( $post->post_type, $this->noindex_post_types(), true );
+		$on_page     = $in_search && ( $full || 'on_page' === $category );
+
+		if ( $on_page && '' === trim( $title ) ) {
 			$issues[] = $this->issue( $post, 'missing_title', 'on_page', 'high', __( 'Missing SEO title', 'scanvexa-seo' ), __( 'This page has no SEO title set and no fallback title could be derived.', 'scanvexa-seo' ) );
 		}
 
-		if ( ( $full || 'on_page' === $category ) && '' === trim( $description ) ) {
+		if ( $on_page && '' === trim( $description ) ) {
 			$issues[] = $this->issue( $post, 'missing_description', 'on_page', 'medium', __( 'Missing meta description', 'scanvexa-seo' ), __( 'This page has no meta description set.', 'scanvexa-seo' ) );
 		}
 
-		$on_page = $full || 'on_page' === $category;
 		$h1_count = $on_page ? count( array_filter( $structure['headings'], static fn( $h ) => 1 === $h['level'] ) ) : null;
-		if ( 0 === $h1_count ) {
-			$issues[] = $this->issue( $post, 'missing_h1', 'on_page', 'medium', __( 'Missing H1 heading', 'scanvexa-seo' ), __( 'No H1 heading was found in the content.', 'scanvexa-seo' ) );
+		if ( 0 === $h1_count && ! SeoAnalyzer::theme_prints_title( $post ) ) {
+			$issues[] = $this->issue( $post, 'missing_h1', 'on_page', 'medium', __( 'Missing H1 heading', 'scanvexa-seo' ), __( 'The content has no H1 heading, and the theme does not seem to show the page title.', 'scanvexa-seo' ) );
 		} elseif ( $h1_count > 1 ) {
 			$issues[] = $this->issue( $post, 'multiple_h1', 'on_page', 'low', __( 'Multiple H1 headings', 'scanvexa-seo' ), sprintf( /* translators: %d: number of H1 headings */ __( '%d H1 headings were found; use only one per page.', 'scanvexa-seo' ), $h1_count ) );
 		}
@@ -662,14 +740,23 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'images',
 				'low',
 				__( 'Images missing ALT text', 'scanvexa-seo' ),
-				sprintf( /* translators: %d: number of images */ __( '%d image(s) are missing ALT text.', 'scanvexa-seo' ), count( $missing_alt ) ),
-				array( 'images' => array_slice( wp_list_pluck( $missing_alt, 'src' ), 0, 10 ) )
+				sprintf( /* translators: %d: number of images */ _n( '%d image is missing ALT text.', '%d images are missing ALT text.', count( $missing_alt ), 'scanvexa-seo' ), count( $missing_alt ) ),
+				self::evidence( 'images', wp_list_pluck( $missing_alt, 'src' ) )
 			);
 		}
 
-		if ( ( $full || 'content' === $category ) && $structure['word_count'] > 0 && $structure['word_count'] < 300 ) {
-			$severity = $structure['word_count'] < 100 ? 'high' : 'medium';
-			$issues[] = $this->issue( $post, 'thin_content', 'content', $severity, __( 'Thin content', 'scanvexa-seo' ), sprintf( /* translators: %d: word count */ __( 'This page has only %d words.', 'scanvexa-seo' ), $structure['word_count'] ) );
+		$words = (int) $structure['word_count'];
+		if ( $in_search && ( $full || 'content' === $category ) && $words < 300 && ( $words > 0 || ! self::is_filled_elsewhere( $post ) ) ) {
+			$issues[] = $this->issue(
+				$post,
+				'thin_content',
+				'content',
+				$words > 0 && $words < 100 ? 'high' : 'medium',
+				__( 'Thin content', 'scanvexa-seo' ),
+				0 === $words
+					? __( 'No text was found on this page.', 'scanvexa-seo' )
+					: sprintf( /* translators: %d: word count */ _n( 'This page has only %d word.', 'This page has only %d words.', $words, 'scanvexa-seo' ), $words )
+			);
 		}
 
 		if ( ( $full || 'technical' === $category ) && ! empty( $broken ) ) {
@@ -679,8 +766,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'technical',
 				'medium',
 				__( 'Broken internal link', 'scanvexa-seo' ),
-				sprintf( /* translators: %d: number of broken links */ __( '%d internal link(s) appear to point to pages that no longer exist.', 'scanvexa-seo' ), count( $broken ) ),
-				array( 'links' => array_slice( $broken, 0, 10 ) )
+				sprintf( /* translators: %d: number of broken links */ _n( '%d internal link leads to a page that does not exist or is not published.', '%d internal links lead to pages that do not exist or are not published.', count( $broken ), 'scanvexa-seo' ), count( $broken ) ),
+				self::evidence( 'links', $broken )
 			);
 		}
 
@@ -692,8 +779,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'on_page',
 				'low',
 				__( 'Heading levels skipped', 'scanvexa-seo' ),
-				sprintf( /* translators: %d: number of places where a heading level is skipped */ __( '%d place(s) skip a heading level (for example H2 followed by H4).', 'scanvexa-seo' ), count( $jumps ) ),
-				array( 'headings' => array_slice( $jumps, 0, 10 ) )
+				sprintf( /* translators: %d: number of places where a heading level is skipped */ _n( '%d place skips a heading level (for example H2 followed by H4).', '%d places skip a heading level (for example H2 followed by H4).', count( $jumps ), 'scanvexa-seo' ), count( $jumps ) ),
+				self::evidence( 'headings', $jumps )
 			);
 		}
 
@@ -705,8 +792,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'technical',
 				'low',
 				__( 'External links use http://', 'scanvexa-seo' ),
-				sprintf( /* translators: %d: number of links */ __( '%d external link(s) use an insecure http:// address.', 'scanvexa-seo' ), count( $insecure ) ),
-				array( 'links' => array_slice( $insecure, 0, 10 ) )
+				sprintf( /* translators: %d: number of links */ _n( '%d external link uses an insecure http:// address.', '%d external links use an insecure http:// address.', count( $insecure ), 'scanvexa-seo' ), count( $insecure ) ),
+				self::evidence( 'links', $insecure )
 			);
 		}
 
@@ -718,12 +805,12 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'content',
 				'low',
 				__( 'Links without text', 'scanvexa-seo' ),
-				sprintf( /* translators: %d: number of links */ __( '%d link(s) have no visible text.', 'scanvexa-seo' ), count( $empty_links ) ),
-				array( 'links' => array_slice( $empty_links, 0, 10 ) )
+				sprintf( /* translators: %d: number of links */ _n( '%d link has no visible text.', '%d links have no visible text.', count( $empty_links ), 'scanvexa-seo' ), count( $empty_links ) ),
+				self::evidence( 'links', $empty_links )
 			);
 		}
 
-		if ( ( $full || 'technical' === $category ) && $this->repository->get( $post->ID, 'robots_noindex' ) ) {
+		if ( ( $full || 'technical' === $category ) && $own_noindex ) {
 			$issues[] = $this->issue( $post, 'noindex_page', 'technical', 'low', __( 'Page set to noindex', 'scanvexa-seo' ), __( 'This page is excluded from search engine indexing.', 'scanvexa-seo' ) );
 		}
 
@@ -736,6 +823,37 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		if ( ! empty( $issues ) ) {
 			$this->insert_issues( $issues );
 		}
+	}
+
+	/**
+	 * What a finding is based on: the first items, and how many more there are.
+	 *
+	 * @param array<int,mixed> $items
+	 * @return array<string,mixed>
+	 */
+	private static function evidence( string $key, array $items ): array {
+		$more = count( $items ) - self::MAX_EVIDENCE;
+
+		return array( $key => array_slice( array_values( $items ), 0, self::MAX_EVIDENCE ) ) + ( $more > 0 ? array( 'more' => $more ) : array() );
+	}
+
+	/**
+	 * Content types that Settings, Search appearance asks search engines to leave out.
+	 *
+	 * @return string[]
+	 */
+	private function noindex_post_types(): array {
+		return array_map( 'strval', (array) $this->appearance->settings()['noindex_post_types'] );
+	}
+
+	/**
+	 * Pages whose text is not in their content field: the homepage, the posts page
+	 * and the shop, and pages with a template of their own in the theme.
+	 */
+	private static function is_filled_elsewhere( \WP_Post $post ): bool {
+		$special = array_map( 'intval', array( get_option( 'page_on_front' ), get_option( 'page_for_posts' ), get_option( 'woocommerce_shop_page_id' ) ) );
+
+		return in_array( $post->ID, $special, true ) || '' !== (string) get_page_template_slug( $post );
 	}
 
 	/** Check the structure of Scanvexa's own JSON-LD, when Scanvexa owns schema output. */
@@ -766,30 +884,14 @@ final class SiteAuditor implements Registrable, BatchScanner {
 
 	/**
 	 * @param array<int,array{href:string,text:string,internal:bool}> $links
+	 * @param string                                                  $page_url Address of the page the links are on.
 	 *
 	 * @return string[]
 	 */
-	private function find_broken_links( array $links ): array {
-		$broken           = array();
-		$static_extensions = array( 'jpg', 'jpeg', 'png', 'gif', 'svg', 'pdf', 'zip', 'css', 'js', 'webp' );
-
+	private function find_broken_links( array $links, string $page_url ): array {
+		$broken = array();
 		foreach ( $links as $link ) {
-			if ( ! $link['internal'] ) {
-				continue;
-			}
-
-			$path      = wp_parse_url( $link['href'], PHP_URL_PATH ) ?? '';
-			$extension = strtolower( pathinfo( $path, PATHINFO_EXTENSION ) );
-
-			if ( in_array( $extension, $static_extensions, true ) ) {
-				continue;
-			}
-
-			if ( '' === $path || '/' === $path ) {
-				continue;
-			}
-
-			if ( 0 === url_to_postid( $link['href'] ) && ! is_object( get_page_by_path( trim( $path, '/' ) ) ) ) {
+			if ( $link['internal'] && $this->links->is_broken( $link['href'], $page_url ) ) {
 				$broken[] = $link['href'];
 			}
 		}
@@ -849,6 +951,31 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	}
 
 	/**
+	 * Evidence lists of a finding as text, for the Issues screens.
+	 *
+	 * @param array<string,mixed> $details
+	 * @return array<string,string[]>
+	 */
+	public static function evidence_lists( array $details ): array {
+		$out = array();
+		foreach ( array( 'images', 'links', 'headings', 'shared_with' ) as $key ) {
+			if ( empty( $details[ $key ] ) || ! is_array( $details[ $key ] ) ) {
+				continue;
+			}
+			foreach ( array_slice( $details[ $key ], 0, self::MAX_EVIDENCE ) as $item ) {
+				$text          = is_array( $item ) ? Text::plain( $item['title'] ?? '' ) : (string) $item;
+				$out[ $key ][] = '' === $text && is_array( $item ) ? '#' . (string) ( $item['id'] ?? '' ) : $text;
+			}
+			if ( ! empty( $details['more'] ) ) {
+				/* translators: %s: number of further items */
+				$out[ $key ][] = sprintf( __( '…and %s more', 'scanvexa-seo' ), number_format_i18n( (int) $details['more'] ) );
+			}
+		}
+
+		return $out;
+	}
+
+	/**
 	 * Fix advice and detection confidence per issue type.
 	 *
 	 * @return array<string,array{fix:string,confidence:string,note:string}>
@@ -876,9 +1003,9 @@ final class SiteAuditor implements Registrable, BatchScanner {
 				'note'       => __( 'Compared across explicitly saved descriptions of published pages.', 'scanvexa-seo' ),
 			),
 			'missing_h1'             => array(
-				'fix'        => __( 'Preview the page and check whether the theme already displays its title as an H1. If it does not, set the main heading to H1 in the editor.', 'scanvexa-seo' ),
+				'fix'        => __( 'Preview the page. If it has no main heading, add one at the top of the content and set it to Heading 1.', 'scanvexa-seo' ),
 				'confidence' => 'medium',
-				'note'       => __( 'Only the post content is inspected. Many themes print the page title as an H1 outside the content, in which case this is not a real problem.', 'scanvexa-seo' ),
+				'note'       => __( 'Only the post content is inspected. This page has no title, or uses a template that normally hides it, but the theme may still print a main heading.', 'scanvexa-seo' ),
 			),
 			'multiple_h1'            => array(
 				'fix'        => __( 'Keep a single H1 and change the others to H2 or lower.', 'scanvexa-seo' ),
@@ -903,7 +1030,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'broken_internal_link'   => array(
 				'fix'        => __( 'Open each listed link and update or remove it if it does not load.', 'scanvexa-seo' ),
 				'confidence' => 'medium',
-				'note'       => __( 'Detected by matching the link path to existing content, not by requesting the URL. Pages served by plugins, redirects or custom routes can be false positives.', 'scanvexa-seo' ),
+				'note'       => __( 'Checked against the content and address rules of this site, not by opening the link. Redirects set up outside WordPress cannot be seen.', 'scanvexa-seo' ),
 			),
 			'insecure_external_link' => array(
 				'fix'        => __( 'Change the link to https:// if the destination supports it.', 'scanvexa-seo' ),
@@ -997,7 +1124,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			// Duplicate findings are rebuilt on completion. Keep their dismissals until then.
 			$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND category = %s AND issue_type NOT IN ( %s, %s )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom plugin table from Migrator::table().
+					"DELETE FROM {$table} WHERE object_type = %s AND object_id = %d AND category = %s AND issue_type NOT IN ( %s, %s ) AND status <> 'resolved'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom plugin table from Migrator::table().
 					$object_type,
 					$object_id,
 					$category,
@@ -1011,7 +1138,11 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			$where['category'] = $category;
 			$format[] = '%s';
 		}
-		$wpdb->delete( $table, $where, $format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		$format[] = '%s';
+		// Fixes that were applied stay listed under "Resolved".
+		foreach ( array( 'open', 'dismissed' ) as $status ) {
+			$wpdb->delete( $table, $where + array( 'status' => $status ), $format ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom plugin table.
+		}
 	}
 
 	/**
@@ -1043,18 +1174,49 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		update_option( self::ACCUMULATOR_OPTION, $acc, false );
 	}
 
+	/**
+	 * Remove what is stored about posts that a scan no longer covers: deleted, not
+	 * published any more, or of a content type that is now excluded. Also removes
+	 * applied fixes from long ago.
+	 */
+	private function remove_stale_rows(): void {
+		global $wpdb;
+
+		$index   = Migrator::table( 'index' );
+		$issues  = Migrator::table( 'issues' );
+		$scanned = array_merge( $this->scannable_post_types(), array( '' ) ); // Never empty: "IN ()" is not valid SQL.
+		$own     = array_keys( $this->issue_guide() ); // Add-ons look after their own findings.
+		$types   = implode( ',', array_fill( 0, count( $scanned ), '%s' ) );
+		$ours    = implode( ',', array_fill( 0, count( $own ), '%s' ) );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from Migrator::table(); $types and $ours hold one placeholder per value.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$index} WHERE object_type NOT IN ({$types}) OR NOT EXISTS
+				( SELECT 1 FROM {$wpdb->posts} p WHERE p.ID = {$index}.object_id AND p.post_type = {$index}.object_type AND p.post_status = 'publish' )",
+				...$scanned
+			)
+		);
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$issues} WHERE issue_type IN ({$ours}) AND ( object_type NOT IN ({$types}) OR ( status = 'resolved' AND resolved_at < %s ) OR NOT EXISTS
+				( SELECT 1 FROM {$wpdb->posts} p WHERE p.ID = {$issues}.object_id AND p.post_status = 'publish' ) )",
+				...array_merge( $own, $scanned, array( gmdate( 'Y-m-d H:i:s', time() - self::KEEP_RESOLVED_DAYS * DAY_IN_SECONDS ) ) )
+			)
+		);
+		// phpcs:enable
+	}
+
 	private function finalize_scan( string $category ): void {
+		$this->remove_stale_rows();
+
 		if ( '' === $category || 'on_page' === $category ) {
 			$this->detect_site_wide_duplicates();
 		}
 
 		if ( '' !== $category ) {
 			$acc = get_option( self::ACCUMULATOR_OPTION, array() );
-			$summary = $this->get_latest_summary();
-			if ( null !== $summary ) {
-				$summary['issues_by_severity'] = $this->count_open_issues_by_severity();
-				update_option( self::SUMMARY_OPTION, $summary, false );
-			}
+			$this->refresh_open_counts();
 			$this->record_completed_scan(
 				array(
 					'category'      => $category,
@@ -1083,9 +1245,9 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			'technical' => $technical,
 			'on_page'   => $on_page,
 			'content'   => $content,
-			// No schema check exists yet, so this category is reported as not
-			// measured (null) rather than a made-up 100, and is left out of the
-			// weighted overall score below.
+			// The schema check finds mistakes but gives no score, so this area is
+			// "not measured" (null) rather than a made-up 100, and is left out of
+			// the weighted overall score below.
 			'schema'    => null,
 			'images'    => $images,
 		);
@@ -1166,7 +1328,6 @@ final class SiteAuditor implements Registrable, BatchScanner {
 	private function detect_site_wide_duplicates(): void {
 		global $wpdb;
 
-		$index_table  = Migrator::table( 'index' );
 		$issues_table = Migrator::table( 'issues' );
 
 		// Remember dismissed duplicate findings so recomputing them below doesn't undo a dismissal.
@@ -1185,9 +1346,8 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		}
 
 		// Clear previously-detected duplicate issues; they're recomputed
-		// fresh on every full scan pass.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type = %s", 'duplicate_title' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type = %s", 'duplicate_description' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
+		// fresh on every full scan pass. Applied fixes stay listed.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$issues_table} WHERE issue_type IN ( %s, %s ) AND status <> 'resolved'", 'duplicate_title', 'duplicate_description' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $issues_table is from Migrator::table(), custom plugin table, no core API exists.
 
 		$this->insert_duplicate_issues( 'title', 'duplicate_title', __( 'Duplicate SEO title', 'scanvexa-seo' ), __( 'This title is used by more than one page.', 'scanvexa-seo' ), $dismissed );
 		$this->insert_duplicate_issues( 'description_hash', 'duplicate_description', __( 'Duplicate meta description', 'scanvexa-seo' ), __( 'This meta description is used by more than one page.', 'scanvexa-seo' ), $dismissed );
@@ -1197,38 +1357,48 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		global $wpdb;
 
 		$index_table = Migrator::table( 'index' );
+		$noindex     = $this->noindex_post_types();
 
-		$groups = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $column is only ever called internally with the hardcoded literals 'title' or 'description_hash' (see detect_site_wide_duplicates()), never user input; $index_table is from Migrator::table(); custom plugin table, no core API exists.
-			"SELECT i.{$column} AS value, GROUP_CONCAT(i.object_id) AS ids, GROUP_CONCAT(i.object_type) AS types FROM {$index_table} i INNER JOIN {$wpdb->posts} p ON p.ID = i.object_id AND p.post_status = 'publish' WHERE i.{$column} IS NOT NULL AND i.{$column} != '' GROUP BY i.{$column} HAVING COUNT(*) > 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $column is a hardcoded literal ('title'/'description_hash'), $index_table is from Migrator::table(), neither is user input. Only currently published posts take part in duplicate groups.
+		// Only published pages that search engines may show take part. $column is one
+		// of two fixed names, see detect_site_wide_duplicates().
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names from Migrator::table() and $wpdb; the content types are prepared.
+		$pages = "SELECT i.object_id, i.{$column} AS value FROM {$index_table} i
+			INNER JOIN {$wpdb->posts} p ON p.ID = i.object_id AND p.post_status = 'publish'"
+			. ( $noindex ? $wpdb->prepare( ' AND p.post_type NOT IN (' . implode( ',', array_fill( 0, count( $noindex ), '%s' ) ) . ')', ...$noindex ) : '' )
+			. " LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_scvx_robots_noindex' AND m.meta_value = '1'
+			WHERE m.meta_id IS NULL AND i.{$column} <> ''";
+		$rows  = $wpdb->get_results(
+			"SELECT a.object_id, d.first_id FROM ( {$pages} ) a
+			INNER JOIN ( SELECT b.value, MIN( b.object_id ) AS first_id FROM ( {$pages} ) b GROUP BY b.value HAVING COUNT(*) > 1 ) d ON d.value = a.value
+			ORDER BY d.first_id, a.object_id",
 			ARRAY_A
 		);
+		// phpcs:enable
 
-		if ( empty( $groups ) ) {
-			return;
+		$groups = array();
+		foreach ( (array) $rows as $row ) {
+			$groups[ $row['first_id'] ][] = (int) $row['object_id'];
 		}
 
 		$issues = array();
 
-		foreach ( $groups as $group ) {
-			$ids   = explode( ',', $group['ids'] );
-			$types = explode( ',', $group['types'] );
-
-			foreach ( $ids as $index => $object_id ) {
-				$post = get_post( (int) $object_id );
+		foreach ( $groups as $ids ) {
+			foreach ( $ids as $object_id ) {
+				$post = get_post( $object_id );
 				if ( ! $post ) {
 					continue;
 				}
 
 				// Evidence: which other pages share the value.
 				$shared = array();
-				foreach ( array_slice( array_diff( $ids, array( (string) $object_id ) ), 0, 5 ) as $other_id ) {
+				foreach ( array_slice( array_diff( array_slice( $ids, 0, 6 ), array( $object_id ) ), 0, 5 ) as $other_id ) {
 					$shared[] = array(
-						'id'    => (int) $other_id,
-						'title' => get_the_title( (int) $other_id ),
+						'id'    => $other_id,
+						'title' => Text::plain( get_the_title( $other_id ) ),
 					);
 				}
-
-				$issue = $this->issue( $post, $issue_type, 'on_page', 'medium', $title, $description, array( 'shared_with' => $shared ) );
+				$more  = count( $ids ) - 1 - count( $shared );
+				$issue = $this->issue( $post, $issue_type, 'on_page', 'medium', $title, $description, array( 'shared_with' => $shared ) + ( $more > 0 ? array( 'more' => $more ) : array() ) );
 				if ( isset( $dismissed[ $post->post_type . ':' . $post->ID . ':' . $issue_type ] ) ) {
 					$issue['status'] = 'dismissed';
 				}
@@ -1328,6 +1498,22 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		return is_array( $row ) ? $row : null;
 	}
 
+	/**
+	 * Whether the current person may fix, dismiss or reopen a finding: whoever can
+	 * edit the page it is about, or run scans when it is about the whole site.
+	 *
+	 * @param array<string,mixed> $issue
+	 */
+	public function can_change_issue( array $issue ): bool {
+		$post_id = (int) ( $issue['object_id'] ?? 0 );
+		if ( $post_id ) {
+			return current_user_can( 'edit_post', $post_id );
+		}
+		$capabilities = Plugin::instance()->get( 'capabilities' );
+
+		return $capabilities ? $capabilities->current_user_can( 'run_scan' ) : current_user_can( 'manage_options' );
+	}
+
 	public function resolve_issue( int $issue_id ): void {
 		global $wpdb;
 
@@ -1341,6 +1527,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			array( '%s', '%s' ),
 			array( '%d' )
 		);
+		$this->refresh_open_counts();
 	}
 
 	public function count_open_issues(): int {
@@ -1467,6 +1654,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			array( '%s', null ),
 			array( '%d' )
 		);
+		$this->refresh_open_counts();
 
 		return false !== $updated;
 	}

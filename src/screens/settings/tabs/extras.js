@@ -9,7 +9,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { api, useFetch } from '../../../api';
 import { useToast } from '../../../components/toasts';
 import { Button, ErrorBox, Loading, Notice, TextArea, TextField } from '../../../components/ui';
-import { SettingsForm, useMulti } from '../useSection';
+import { SettingsForm, mergeEdits, useMulti } from '../useSection';
 import { Advanced, Section, TabPage, ToggleRow } from '../tabkit';
 import { ScanLimits } from './advanced';
 
@@ -31,7 +31,8 @@ function useDraft( section, source, toPayload, onSaved ) {
 
 	const save = async () => {
 		try {
-			const data = await api.post( `extras/${ section }`, toPayload( draft ) );
+			const latest = await api.get( 'extras' ); // Another window may have saved this part in the meantime.
+			const data = await api.post( `extras/${ section }`, toPayload( mergeEdits( latest[ section ], source, draft ) ) );
 			setDraft( data[ section ] );
 			onSaved( data );
 			return true;
@@ -227,6 +228,12 @@ function Roles( { data, form, seo } ) {
 			<p className="scvx-tk-hint">
 				{ __(
 					'Choose the lowest role allowed for each part of the plugin. Administrators can always do everything. Actions that change your site or settings can only be given to administrators or editors.',
+					'scanvexa-seo'
+				) }
+			</p>
+			<p className="scvx-tk-hint">
+				{ __(
+					'AI requests cost you money. By default authors and higher roles can make them, and authors at most 60 an hour.',
 					'scanvexa-seo'
 				) }
 			</p>

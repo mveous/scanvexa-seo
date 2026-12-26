@@ -262,6 +262,11 @@ function Wizard( { init } ) {
 											init.conflicts.join( ', ' )
 										)
 									}{ ' ' }
+									{ init.stepsBack &&
+										__(
+											'Until you choose in Settings, Compatibility what Scanvexa should handle, the other plugin stays in charge and Scanvexa adds nothing to your pages.',
+											'scanvexa-seo'
+										) + ' ' }
 									<a
 										href={ init.toolsUrl }
 										target="_blank"

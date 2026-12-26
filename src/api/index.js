@@ -32,7 +32,7 @@ export async function request( path, { method = 'GET', data, query, signal } = {
 			signal,
 		} );
 		if ( response && response.success === false ) {
-			throw new Error( response.message || __( 'Something went wrong.', 'scanvexa-seo' ) );
+			throw Object.assign( new Error( response.message || __( 'Something went wrong.', 'scanvexa-seo' ) ), { code: response.code } );
 		}
 		return response && 'data' in response && response.success ? response.data : response;
 	} catch ( error ) {
@@ -40,10 +40,12 @@ export async function request( path, { method = 'GET', data, query, signal } = {
 			throw error;
 		}
 		// apiFetch rejects with the parsed JSON body for HTTP errors.
-		throw new Error(
+		const failure = new Error(
 			( error && error.message ) ||
 				__( 'Something went wrong. Please try again.', 'scanvexa-seo' )
 		);
+		failure.code = error && error.code;
+		throw failure;
 	}
 }
 

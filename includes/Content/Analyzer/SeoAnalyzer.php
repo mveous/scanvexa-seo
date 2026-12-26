@@ -10,8 +10,10 @@
 
 namespace Scvx\Content\Analyzer;
 
+use Scvx\Content\Text;
 use Scvx\Core\Plugin;
 use Scvx\SEO\Metadata\MetaRepository;
+use Scvx\SEO\Templates\SearchAppearance;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -49,27 +51,30 @@ final class SeoAnalyzer {
 		/** @var MetaRepository|null $repository */
 		$repository = Plugin::instance()->get( 'seo.meta_repository' );
 
-		$title       = $repository ? (string) $repository->get( $post_id, 'title' ) : '';
-		$title       = '' !== $title ? $title : get_the_title( $post );
-		$description = $repository ? (string) $repository->get( $post_id, 'description' ) : '';
+		// Title and description as visitors see them: they can contain variables such as %title%.
+		$appearance  = new SearchAppearance();
+		$title       = $repository ? $appearance->resolve_for_post( $post, (string) $repository->get( $post_id, 'title' ) ) : '';
+		$title       = '' !== $title ? $title : Text::plain( get_the_title( $post ) );
+		$description = $repository ? $appearance->resolve_for_post( $post, (string) $repository->get( $post_id, 'description' ) ) : '';
 		$keyword     = $repository ? (string) $repository->get( $post_id, 'focus_keyword' ) : '';
 
 		// Callers that already rendered/parsed the post (the site auditor) pass
 		// $html/$structure in to avoid doing that work twice.
-		$html      = $html ?? apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- invoking WordPress core's own filter, not defining a new hook.
+		$html      = $html ?? Text::render( $post );
 		$structure = $structure ?? $this->scanner->analyze( $html );
+		$text      = Text::plain( $html );
 
 		$checks     = array();
 		$breakdown  = array();
 
 		$breakdown['title']       = $this->score_title( $title, $keyword, $checks );
 		$breakdown['description'] = $this->score_description( $description, $keyword, $checks );
-		$breakdown['keyword']     = $this->score_keyword_usage( $keyword, $structure, $post, $checks );
-		$breakdown['headings']    = $this->score_headings( $structure, $checks );
+		$breakdown['keyword']     = $this->score_keyword_usage( $keyword, $structure, $text, $checks );
+		$breakdown['headings']    = $this->score_headings( $structure, self::theme_prints_title( $post ), $checks );
 		$breakdown['content']     = $this->score_content_length( $structure, $checks );
 		$breakdown['images']      = $this->score_images( $structure, $checks );
 		$breakdown['links']       = $this->score_links( $structure, $checks );
-		$breakdown['readability'] = $this->score_readability( $html, $structure, $checks );
+		$breakdown['readability'] = $this->score_readability( $text, $structure, $checks );
 
 		$weights = array(
 			'title'       => 15,
@@ -98,6 +103,24 @@ final class SeoAnalyzer {
 		);
 	}
 
+	/**
+	 * Whether the theme shows the title of this page above its content. Nearly
+	 * every theme does, as the H1; templates that leave it out say so in their name.
+	 */
+	public static function theme_prints_title( \WP_Post $post ): bool {
+		$prints = '' !== Text::plain( $post->post_title )
+			&& ! preg_match( '/blank|canvas|no-?title|header_footer|full-?screen|landing/i', (string) get_page_template_slug( $post ) );
+
+		/**
+		 * Whether the theme prints the page title as the H1 heading, so that a page
+		 * without an H1 in its content is fine.
+		 *
+		 * @param bool     $prints
+		 * @param \WP_Post $post
+		 */
+		return (bool) apply_filters( 'scvx/theme_prints_title', $prints, $post );
+	}
+
 	private function add_check( array &$checks, string $id, string $status, string $message ): void {
 		$checks[] = array(
 			'id'      => $id,
@@ -116,14 +139,14 @@ final class SeoAnalyzer {
 
 		$score = 100;
 
-		if ( $len < 30 || $len > 65 ) {
+		if ( $len < 30 || $len > 60 ) {
 			$score -= 30;
-			$this->add_check( $checks, 'title_length', 'warning', __( 'Title length is outside the recommended 50-60 characters.', 'scanvexa-seo' ) );
+			$this->add_check( $checks, 'title_length', 'warning', __( 'Title length is outside the recommended 30-60 characters.', 'scanvexa-seo' ) );
 		} else {
 			$this->add_check( $checks, 'title_length', 'good', __( 'Title length looks good.', 'scanvexa-seo' ) );
 		}
 
-		if ( '' !== $keyword && false === stripos( $title, $keyword ) ) {
+		if ( '' !== $keyword && ! Text::contains( $title, $keyword ) ) {
 			$score -= 30;
 			$this->add_check( $checks, 'title_keyword', 'warning', __( 'Focus keyword is missing from the title.', 'scanvexa-seo' ) );
 		} elseif ( '' !== $keyword ) {
@@ -143,14 +166,14 @@ final class SeoAnalyzer {
 
 		$score = 100;
 
-		if ( $len < 120 || $len > 165 ) {
+		if ( $len < 70 || $len > 160 ) {
 			$score -= 30;
-			$this->add_check( $checks, 'description_length', 'warning', __( 'Meta description length is outside the recommended 140-160 characters.', 'scanvexa-seo' ) );
+			$this->add_check( $checks, 'description_length', 'warning', __( 'Meta description length is outside the recommended 70-160 characters.', 'scanvexa-seo' ) );
 		} else {
 			$this->add_check( $checks, 'description_length', 'good', __( 'Meta description length looks good.', 'scanvexa-seo' ) );
 		}
 
-		if ( '' !== $keyword && false === stripos( $description, $keyword ) ) {
+		if ( '' !== $keyword && ! Text::contains( $description, $keyword ) ) {
 			$score -= 30;
 			$this->add_check( $checks, 'description_keyword', 'warning', __( 'Focus keyword is missing from the meta description.', 'scanvexa-seo' ) );
 		}
@@ -160,27 +183,26 @@ final class SeoAnalyzer {
 
 	/**
 	 * @param array<string,mixed> $structure
+	 * @param string              $text      Visible text of the page.
 	 */
-	private function score_keyword_usage( string $keyword, array $structure, \WP_Post $post, array &$checks ): int {
+	private function score_keyword_usage( string $keyword, array $structure, string $text, array &$checks ): int {
 		if ( '' === $keyword ) {
 			$this->add_check( $checks, 'keyword_missing', 'warning', __( 'No focus keyword is set.', 'scanvexa-seo' ) );
 			return 50; // Neutral — not every page needs one, but we can't score usage.
 		}
 
-		$score        = 0;
-		$plain        = wp_strip_all_tags( $post->post_content );
-		$first_100    = function_exists( 'mb_substr' ) ? mb_substr( $plain, 0, 300 ) : substr( $plain, 0, 300 );
+		$score = 0;
 
-		if ( false !== stripos( $first_100, $keyword ) ) {
+		if ( Text::contains( mb_substr( $text, 0, 300 ), $keyword ) ) {
 			$score += 40;
 			$this->add_check( $checks, 'keyword_intro', 'good', __( 'Focus keyword appears early in the content.', 'scanvexa-seo' ) );
 		} else {
-			$this->add_check( $checks, 'keyword_intro', 'warning', __( 'Focus keyword does not appear in the first paragraph.', 'scanvexa-seo' ) );
+			$this->add_check( $checks, 'keyword_intro', 'warning', __( 'Focus keyword does not appear at the start of the content.', 'scanvexa-seo' ) );
 		}
 
 		$in_heading = false;
 		foreach ( $structure['headings'] as $heading ) {
-			if ( false !== stripos( $heading['text'], $keyword ) ) {
+			if ( Text::contains( $heading['text'], $keyword ) ) {
 				$in_heading = true;
 				break;
 			}
@@ -192,7 +214,7 @@ final class SeoAnalyzer {
 			$this->add_check( $checks, 'keyword_heading', 'warning', __( 'Focus keyword does not appear in any heading.', 'scanvexa-seo' ) );
 		}
 
-		$density_count = substr_count( strtolower( $plain ), strtolower( $keyword ) );
+		$density_count = Text::occurrences( $text, $keyword );
 		$word_count    = max( 1, $structure['word_count'] );
 		$density       = ( $density_count / $word_count ) * 100;
 
@@ -208,14 +230,17 @@ final class SeoAnalyzer {
 
 	/**
 	 * @param array<string,mixed> $structure
+	 * @param bool                $title_is_h1 The theme prints the page title as the H1.
 	 */
-	private function score_headings( array $structure, array &$checks ): int {
+	private function score_headings( array $structure, bool $title_is_h1, array &$checks ): int {
 		$h1_count = count( array_filter( $structure['headings'], static fn( $h ) => 1 === $h['level'] ) );
 		$has_h2   = count( array_filter( $structure['headings'], static fn( $h ) => 2 === $h['level'] ) ) > 0;
 
 		$score = 100;
 
-		if ( 0 === $h1_count ) {
+		if ( 0 === $h1_count && $title_is_h1 ) {
+			$this->add_check( $checks, 'h1_single', 'good', __( 'The page title is the H1 heading.', 'scanvexa-seo' ) );
+		} elseif ( 0 === $h1_count ) {
 			$score -= 40;
 			$this->add_check( $checks, 'h1_missing', 'bad', __( 'No H1 heading found.', 'scanvexa-seo' ) );
 		} elseif ( $h1_count > 1 ) {
@@ -276,7 +301,7 @@ final class SeoAnalyzer {
 			'warning',
 			sprintf(
 				/* translators: %d: number of images missing alt text */
-				__( '%d image(s) are missing ALT text.', 'scanvexa-seo' ),
+				_n( '%d image is missing ALT text.', '%d images are missing ALT text.', $missing, 'scanvexa-seo' ),
 				$missing
 			)
 		);
@@ -305,19 +330,19 @@ final class SeoAnalyzer {
 	 * average sentence length and average word length — not a full
 	 * Flesch-Kincaid implementation, but a useful directional signal.
 	 *
+	 * @param string              $text      Visible text of the page.
 	 * @param array<string,mixed> $structure
 	 */
-	private function score_readability( string $html, array $structure, array &$checks ): int {
-		$text = trim( wp_strip_all_tags( $html ) );
-
+	private function score_readability( string $text, array $structure, array &$checks ): int {
 		if ( '' === $text ) {
 			return 50;
 		}
 
-		$sentences      = max( 1, preg_match_all( '/[.!?]+/', $text ) );
+		// Also the full stops of Chinese, Japanese, Hindi, Arabic and Urdu.
+		$sentences      = max( 1, (int) preg_match_all( '/[.!?…。！？।॥؟۔]+/u', $text ) );
 		$words          = max( 1, $structure['word_count'] );
 		$avg_sentence   = $words / $sentences;
-		$avg_word_chars = ( function_exists( 'mb_strlen' ) ? mb_strlen( str_replace( ' ', '', $text ) ) : strlen( str_replace( ' ', '', $text ) ) ) / $words;
+		$avg_word_chars = mb_strlen( str_replace( ' ', '', $text ) ) / $words;
 
 		$score = 100;
 

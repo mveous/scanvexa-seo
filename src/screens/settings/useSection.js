@@ -70,38 +70,43 @@ export function useDraftTabs() {
 	return tabs;
 }
 
-function restoreDraft( saved, draft ) {
-	if ( ! draft ) {
-		return saved;
+const isMap = ( value ) => value !== null && typeof value === 'object' && ! Array.isArray( value );
+const isNameList = ( value ) => Array.isArray( value ) && value.every( ( item ) => typeof item === 'string' );
+
+/**
+ * Put the edits that turned `before` into `edited` on top of `latest`, which
+ * another page or browser window may have changed since. When both changed the
+ * same value, the edit made here wins.
+ */
+export function mergeEdits( latest, before, edited ) {
+	if ( same( before, edited ) ) {
+		return latest;
 	}
-	const merged = { ...saved };
-	for ( const [ key, value ] of Object.entries( draft.values ) ) {
-		const previous = draft.saved[ key ];
-		if ( same( previous, value ) ) {
-			continue;
-		}
-		if ( value && typeof value === 'object' && ! Array.isArray( value ) ) {
-			const next = { ...saved[ key ] };
-			for ( const item of new Set( [ ...Object.keys( previous || {} ), ...Object.keys( value ) ] ) ) {
-				if ( ! Object.hasOwn( value, item ) ) {
-					delete next[ item ];
-				} else if ( ! same( value[ item ], previous?.[ item ] ) ) {
-					next[ item ] = value[ item ];
-				}
+	if ( same( latest, before ) ) {
+		return edited;
+	}
+	// PHP sends an empty map as [].
+	if ( isMap( edited ) && ( isMap( latest ) || ! latest?.length ) ) {
+		const merged = { ...latest };
+		for ( const key of new Set( [ ...Object.keys( before || {} ), ...Object.keys( edited ) ] ) ) {
+			if ( Object.hasOwn( edited, key ) ) {
+				merged[ key ] = mergeEdits( merged[ key ], before?.[ key ], edited[ key ] );
+			} else {
+				delete merged[ key ];
 			}
-			merged[ key ] = next;
-		} else if ( key.startsWith( 'noindex_' ) && Array.isArray( value ) ) {
-			const before = previous || [];
-			merged[ key ] = [ ...new Set( [
-				...( saved[ key ] || [] ).filter( ( item ) => ! before.includes( item ) || value.includes( item ) ),
-				...value.filter( ( item ) => ! before.includes( item ) ),
-			] ) ];
-		} else {
-			merged[ key ] = value;
 		}
+		return merged;
 	}
-	return merged;
+	if ( [ latest, before, edited ].every( isNameList ) ) {
+		return [
+			...latest.filter( ( item ) => ! before.includes( item ) || edited.includes( item ) ),
+			...edited.filter( ( item ) => ! before.includes( item ) && ! latest.includes( item ) ),
+		];
+	}
+	return edited;
 }
+
+const restoreDraft = ( saved, draft ) => ( draft ? mergeEdits( saved, draft.saved, draft.values ) : saved );
 
 export function useSection( section, seed ) {
 	const toast = useToast();
@@ -190,9 +195,11 @@ export function useSection( section, seed ) {
 	const save = useCallback( async () => {
 		setSaving( true );
 		try {
-			const posted = { ...values };
+			// Saving sends the whole section: start from what is stored now, not from what was loaded.
+			const latest = await api.get( `settings/${ section }` );
+			const posted = { ...mergeEdits( latest, saved, values ) };
 			// Site basics displays the WordPress tagline, which is edited on a separate screen.
-			if ( section === 'seo' && posted.tagline === saved?.tagline ) {
+			if ( section === 'seo' && posted.tagline === latest.tagline ) {
 				delete posted.tagline;
 			}
 			const data = await api.post( `settings/${ section }`, { values: posted } );

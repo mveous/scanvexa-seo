@@ -16,7 +16,7 @@ export default function Homepage( { meta } ) {
 			<Appearance
 				heading={ __( 'Homepage template', 'scanvexa-seo' ) }
 				description={ __(
-					'Used when your homepage shows your latest posts. If it is a static page, edit the SEO fields of that page instead.',
+					'Used for your homepage. If it is a static page, an SEO title or description written on that page is used first.',
 					'scanvexa-seo'
 				) }
 				templates={ {
@@ -38,7 +38,7 @@ export default function Homepage( { meta } ) {
 					sep: tools.sep,
 					sample: { title: __( 'Home', 'scanvexa-seo' ) },
 					fallback: __(
-						'No meta description: none is added to your homepage.',
+						'Nothing entered: your tagline is used, or a summary of the page if your homepage is a static page.',
 						'scanvexa-seo'
 					),
 				} }

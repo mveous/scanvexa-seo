@@ -26,14 +26,14 @@ if (!defined('ABSPATH')) {
 // -----------------------------------------------------------------------
 
 define('SCVX_VERSION', '1.0.3');
-define('SCVX_DB_VERSION', '1.1.1');
+define('SCVX_DB_VERSION', '1.1.2');
 define('SCVX_FILE', __FILE__);
 define('SCVX_DIR', plugin_dir_path(__FILE__));
 define('SCVX_URL', plugin_dir_url(__FILE__));
 define('SCVX_BASENAME', plugin_basename(__FILE__));
 define('SCVX_TEXT_DOMAIN', 'scanvexa-seo');
 define('SCVX_MIN_PHP', '8.0');
-define('SCVX_MIN_WP', '6.0');
+define('SCVX_MIN_WP', '7.0');
 
 // -----------------------------------------------------------------------
 // Environment guard. Fail soft, never fatal.

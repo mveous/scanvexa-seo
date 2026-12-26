@@ -10,6 +10,8 @@
 
 namespace Scvx\SEO\Metadata;
 
+use Scvx\Content\Text;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -25,23 +27,26 @@ final class MetaRepository {
 	 * @return array<string,callable>
 	 */
 	public function field_sanitizers(): array {
+		$line  = array( Text::class, 'sanitize_line' ); // Keeps %variables%, which sanitize_text_field() damages.
+		$lines = array( Text::class, 'sanitize_lines' );
+
 		return array(
-			'title'            => 'sanitize_text_field',
-			'description'      => 'sanitize_textarea_field',
-			'canonical'        => array( $this, 'sanitize_url_or_empty' ),
-			'robots_noindex'   => array( $this, 'sanitize_bool' ),
-			'robots_nofollow'  => array( $this, 'sanitize_bool' ),
-			'robots_noarchive' => array( $this, 'sanitize_bool' ),
-			'og_title'         => 'sanitize_text_field',
-			'og_description'   => 'sanitize_textarea_field',
-			'og_image'         => array( $this, 'sanitize_url_or_empty' ),
-			'twitter_title'    => 'sanitize_text_field',
-			'twitter_description' => 'sanitize_textarea_field',
-			'twitter_image'    => array( $this, 'sanitize_url_or_empty' ),
-			'focus_keyword'    => 'sanitize_text_field',
-			'cornerstone'      => array( $this, 'sanitize_bool' ),
-			'schema_type'      => 'sanitize_key',
-			'schema_json'      => array( $this, 'sanitize_schema_json' ),
+			'title'               => $line,
+			'description'         => $lines,
+			'canonical'           => array( $this, 'sanitize_url_or_empty' ),
+			'robots_noindex'      => array( $this, 'sanitize_bool' ),
+			'robots_nofollow'     => array( $this, 'sanitize_bool' ),
+			'robots_noarchive'    => array( $this, 'sanitize_bool' ),
+			'og_title'            => $line,
+			'og_description'      => $lines,
+			'og_image'            => array( $this, 'sanitize_url_or_empty' ),
+			'twitter_title'       => $line,
+			'twitter_description' => $lines,
+			'twitter_image'       => array( $this, 'sanitize_url_or_empty' ),
+			'focus_keyword'       => $line,
+			'cornerstone'         => array( $this, 'sanitize_bool' ),
+			'schema_type'         => 'sanitize_key',
+			'schema_json'         => array( $this, 'sanitize_schema_json' ),
 		);
 	}
 
@@ -95,7 +100,7 @@ final class MetaRepository {
 	}
 
 	/**
-	 * @param array<string,mixed> $data
+	 * @param array<string,mixed> $data Field => value, not slashed.
 	 */
 	public function update( int $post_id, array $data ): void {
 		$sanitizers = $this->field_sanitizers();
@@ -112,7 +117,8 @@ final class MetaRepository {
 				continue;
 			}
 
-			update_post_meta( $post_id, self::PREFIX . $field, $clean );
+			// update_post_meta() expects slashed data: without this a backslash is lost.
+			update_post_meta( $post_id, self::PREFIX . $field, wp_slash( $clean ) );
 		}
 	}
 
@@ -135,7 +141,7 @@ final class MetaRepository {
 	}
 
 	public function sanitize_url_or_empty( $value ): string {
-		$value = trim( (string) $value );
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
 
 		return '' === $value ? '' : esc_url_raw( $value );
 	}

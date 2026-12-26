@@ -1,15 +1,18 @@
 <?php
 /**
- * Pure, dependency-free readability analysis. Takes HTML/block markup/plain
- * text and returns per-check results plus an overall 0-100 score.
- *
- * No WordPress functions are required (translation is used when available),
- * so the class can be unit-tested from the CLI.
+ * Readability analysis without I/O. Takes HTML/block markup/plain text and
+ * returns per-check results plus an overall 0-100 score.
  *
  * @package Scvx\Modules\Readability
  */
 
 namespace Scvx\Modules\Readability;
+
+use Scvx\Content\Text;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 final class ReadabilityAnalyzer {
 
@@ -121,7 +124,13 @@ final class ReadabilityAnalyzer {
 		} elseif ( $words >= self::MIN_WORDS / 2 ) {
 			$checks[] = $this->check( 'word_count', self::t( 'Text length' ), 'ok', sprintf( self::t( 'The text has %1$d words. Aim for at least %2$d.' ), $words, self::MIN_WORDS ) );
 		} else {
-			$checks[] = $this->check( 'word_count', self::t( 'Text length' ), 'poor', sprintf( self::t( 'The text has only %1$d words. Aim for at least %2$d.' ), $words, self::MIN_WORDS ) );
+			$checks[] = $this->check(
+				'word_count',
+				self::t( 'Text length' ),
+				'poor',
+				/* translators: 1: number of words, 2: recommended number of words */
+				sprintf( _n( 'The text has only %1$d word. Aim for at least %2$d.', 'The text has only %1$d words. Aim for at least %2$d.', $words, 'scanvexa-seo' ), $words, self::MIN_WORDS )
+			);
 		}
 
 		// Reading ease (English only).
@@ -175,7 +184,8 @@ final class ReadabilityAnalyzer {
 			'paragraph_length',
 			self::t( 'Paragraph length' ),
 			$st,
-			0 === $long_p ? self::t( 'No paragraphs are too long.' ) : sprintf( self::t( '%1$d paragraph(s) are longer than %2$d words. Break them up.' ), $long_p, self::MAX_PARAGRAPH_WORDS )
+			/* translators: 1: number of paragraphs, 2: maximum number of words */
+			0 === $long_p ? self::t( 'No paragraphs are too long.' ) : sprintf( _n( '%1$d paragraph is longer than %2$d words. Break it up.', '%1$d paragraphs are longer than %2$d words. Break them up.', $long_p, 'scanvexa-seo' ), $long_p, self::MAX_PARAGRAPH_WORDS )
 		);
 
 		// Subheadings.
@@ -262,7 +272,7 @@ final class ReadabilityAnalyzer {
 			);
 
 			$count                      = $this->count_phrase( implode( "\n", $paras ), $keyword );
-			$kw_len                     = max( 1, count( $this->words( $keyword ) ) );
+			$kw_len                     = max( 1, $this->count_words( $keyword ) );
 			$density                    = $count * $kw_len / $words * 100;
 			$stats['keyphrase_count']   = $count;
 			$stats['keyphrase_density'] = round( $density, 2 );
@@ -276,11 +286,14 @@ final class ReadabilityAnalyzer {
 			if ( 0 === $count ) {
 				$msg = self::t( 'The focus keyphrase does not appear in the text.' );
 			} elseif ( $density > 2.5 ) {
-				$msg = sprintf( self::t( 'The keyphrase is used %1$d times (%2$s%%), which may look like stuffing.' ), $count, round( $density, 1 ) );
+				/* translators: 1: how often the keyphrase is used, 2: share of the text in percent */
+				$msg = sprintf( _n( 'The keyphrase is used %1$d time (%2$s%%), which may look like stuffing.', 'The keyphrase is used %1$d times (%2$s%%), which may look like stuffing.', $count, 'scanvexa-seo' ), $count, round( $density, 1 ) );
 			} elseif ( $density < 0.5 ) {
-				$msg = sprintf( self::t( 'The keyphrase is used only %1$d time(s) (%2$s%%). Use it a little more.' ), $count, round( $density, 1 ) );
+				/* translators: 1: how often the keyphrase is used, 2: share of the text in percent */
+				$msg = sprintf( _n( 'The keyphrase is used only %1$d time (%2$s%%). Use it a little more.', 'The keyphrase is used only %1$d times (%2$s%%). Use it a little more.', $count, 'scanvexa-seo' ), $count, round( $density, 1 ) );
 			} else {
-				$msg = sprintf( self::t( 'The keyphrase is used %1$d times (%2$s%%), which is a good balance.' ), $count, round( $density, 1 ) );
+				/* translators: 1: how often the keyphrase is used, 2: share of the text in percent */
+				$msg = sprintf( _n( 'The keyphrase is used %1$d time (%2$s%%), which is a good balance.', 'The keyphrase is used %1$d times (%2$s%%), which is a good balance.', $count, 'scanvexa-seo' ), $count, round( $density, 1 ) );
 			}
 			$checks[] = $this->check( 'keyphrase_density', self::t( 'Keyphrase density' ), $st, $msg );
 		}
@@ -372,7 +385,8 @@ final class ReadabilityAnalyzer {
 	 * @return string[]
 	 */
 	private function split_sentences( string $text ): array {
-		$parts = preg_split( '/(?<=[.!?\x{2026}])["\')\]]*\s+(?=[\p{Lu}\p{N}"\'(\[])|(?<=[\x{3002}\x{FF01}\x{FF1F}])/u', $text );
+		// Also the full stops of Hindi (।॥), Urdu (۔), Arabic (؟), Chinese and Japanese (。！？). Letters without case can start a sentence.
+		$parts = preg_split( '/(?<=[.!?\x{2026}\x{061F}\x{06D4}])["\')\]]*\s+(?=[\p{Lu}\p{Lo}\p{N}"\'(\[])|(?<=[\x{0964}\x{0965}\x{3002}\x{FF01}\x{FF1F}])/u', $text );
 		if ( ! is_array( $parts ) ) {
 			$parts = array( $text );
 		}
@@ -390,12 +404,12 @@ final class ReadabilityAnalyzer {
 	 * @return string[]
 	 */
 	private function words( string $text ): array {
-		preg_match_all( '/[\p{L}\p{N}][\p{L}\p{N}\'\x{2019}-]*/u', $text, $m );
+		preg_match_all( '/[\p{L}\p{N}][\p{L}\p{M}\p{N}\'\x{2019}-]*/u', $text, $m );
 		return $m[0] ?? array();
 	}
 
 	private function count_words( string $text ): int {
-		return count( $this->words( $text ) );
+		return Text::count_words( $text );
 	}
 
 	private function lower( string $s ): string {
@@ -434,7 +448,9 @@ final class ReadabilityAnalyzer {
 		if ( '' === $phrase ) {
 			return 0;
 		}
-		$re = '/(?<![\p{L}\p{N}])' . str_replace( '\ ', '\s+', preg_quote( $this->lower( $phrase ), '/' ) ) . '(?![\p{L}\p{N}])/u';
+		// Scripts written without spaces have no word boundaries to look for.
+		$spaced = ! preg_match( '/[\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}]/u', $phrase );
+		$re     = ( $spaced ? '/(?<![\p{L}\p{M}\p{N}])' : '/' ) . preg_replace( '/(?:\\\\? )+/', '\s+', preg_quote( $this->lower( $phrase ), '/' ) ) . ( $spaced ? '(?![\p{L}\p{M}\p{N}])/u' : '/u' );
 		$n  = preg_match_all( $re, $this->lower( $text ) );
 		return false === $n ? 0 : $n;
 	}
@@ -470,6 +486,6 @@ final class ReadabilityAnalyzer {
 	}
 
 	private static function t( string $s ): string {
-		return function_exists( '__' ) ? __( $s, 'scanvexa-seo' ) : $s; // phpcs:ignore WordPress.WP.I18n
+		return __( $s, 'scanvexa-seo' ); // phpcs:ignore WordPress.WP.I18n
 	}
 }

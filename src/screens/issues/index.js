@@ -446,7 +446,7 @@ function IssueGroup( { group, data, aiSettingsUrl, onChanged, initiallyOpen } ) 
 				<ChevronIcon size={ 18 } />
 			</summary>
 
-			{ offerConnect && (
+			{ offerConnect && aiSettingsUrl && (
 				<div className="scvx-group__head-actions">
 					<a className="scvx-find__btn scvx-find__btn--soft" href={ aiSettingsUrl }>
 						<DashIcon name="sparkles" size={ 16 } />
@@ -717,7 +717,7 @@ export default function Issues( { config } ) {
 									group={ group }
 									initiallyOpen={ index === 0 }
 									data={ data }
-									aiSettingsUrl={ adminUrl( settingsPage, { tab: 'ai' } ) }
+									aiSettingsUrl={ config.can?.manage_settings !== false && adminUrl( settingsPage, { tab: 'ai' } ) }
 									onChanged={ reload }
 								/>
 							) ) }
