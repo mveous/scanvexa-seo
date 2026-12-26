@@ -30,6 +30,16 @@ final class HeaderPartial implements View {
 		'refresh'   => 'M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4',
 		'link'      => 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
 		'sparkles'  => 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+		'check'     => 'M5 12.5l4.5 4.5L19 7.5',
+		'list'      => 'M4 6h16M4 12h16M4 18h16',
+		'trend'     => 'M3 17l6-6 4 4 8-8M15 7h6v6',
+		'chart'     => 'M5 20V11M12 20V4M19 20v-6M3 20h18',
+		'shield'    => 'M12 3l8 3v6c0 4.5-3.3 8-8 9-4.7-1-8-4.5-8-9V6z',
+		'search'    => 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3',
+		'code'      => 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14',
+		'globe'     => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9s1-6.5 3.5-9z',
+		'file'      => 'M7 3h7l5 5v13H7zM14 3v5h5',
+		'bolt'      => 'M13 3L5 14h6l-1 7 8-11h-6z',
 		'chevron'   => 'M6 9l6 6 6-6',
 	);
 
@@ -65,13 +75,15 @@ final class HeaderPartial implements View {
 							$this->group( $item );
 						} elseif ( ! empty( $item['page'] ) ) {
 							$active = self::is_active( $item );
+							$badge  = ! empty( $item['badge'] ) ? sprintf( ' <span class="scvx-badge scvx-badge--pro scvx-badge--sm">%s</span>', esc_html( (string) $item['badge'] ) ) : '';
 							printf(
-								'<a href="%1$s" class="scvx-topbar__link%2$s"%3$s>%4$s%5$s</a>',
+								'<a href="%1$s" class="scvx-topbar__link%2$s"%3$s>%4$s%5$s%6$s</a>',
 								esc_url( self::url( $item ) ),
 								$active ? ' is-active' : '',
 								$active ? ' aria-current="page"' : '',
 								self::icon( (string) ( $item['icon'] ?? 'dashboard' ), 18 ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG markup built from constants.
-								esc_html( (string) ( $item['label'] ?? '' ) )
+								esc_html( (string) ( $item['label'] ?? '' ) ),
+								$badge // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 							);
 						}
 					}
@@ -85,23 +97,33 @@ final class HeaderPartial implements View {
 		}
 	}
 
-	/** A dropdown entry ("More tools"): a native disclosure, so it needs no script. */
+	/** A dropdown entry ("More tools", "Pro"): a native disclosure, so it needs no script. */
 	private function group( array $item ): void {
-		$children = array_filter( (array) $item['children'], static fn( $child ) => ! empty( $child['page'] ) );
+		$children = array_filter( (array) $item['children'], static fn( $child ) => ! empty( $child['page'] ) || ! empty( $child['url'] ) );
 		$active   = (bool) array_filter( $children, array( self::class, 'is_active' ) );
+		$badge    = ! empty( $item['badge'] ) ? sprintf( '<span class="scvx-badge scvx-badge--pro scvx-badge--sm">%s</span>', esc_html( (string) $item['badge'] ) ) : '';
 		?>
 		<details class="scvx-nav-group">
 			<summary class="scvx-topbar__link scvx-nav-group__button<?php echo $active ? ' is-active' : ''; ?>">
 				<?php echo self::icon( (string) ( $item['icon'] ?? 'plug' ), 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG markup. ?>
 				<?php echo esc_html( (string) ( $item['label'] ?? '' ) ); ?>
+				<?php echo $badge; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?>
 				<?php echo self::icon( 'chevron', 16, 'scvx-nav-group__chevron' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG markup. ?>
 			</summary>
-			<ul class="scvx-nav-menu">
+			<ul class="scvx-nav-menu<?php echo ! empty( $item['wide'] ) ? ' scvx-nav-menu--wide' : ''; ?>">
 				<?php foreach ( $children as $child ) : ?>
-					<?php $on = self::is_active( $child ); ?>
+					<?php
+					$is_external = ! empty( $child['url'] );
+					$on          = ! $is_external && self::is_active( $child );
+					$href        = $is_external ? (string) $child['url'] : self::url( $child );
+					?>
 					<li>
-						<a href="<?php echo esc_url( self::url( $child ) ); ?>"<?php echo $on ? ' class="is-active" aria-current="page"' : ''; ?>>
+						<a href="<?php echo esc_url( $href ); ?>"<?php echo $is_external ? ' target="_blank" rel="noopener noreferrer"' : ''; ?><?php echo $on ? ' class="is-active" aria-current="page"' : ''; ?>>
+							<?php echo self::icon( (string) ( $child['icon'] ?? 'dashboard' ), 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed SVG markup. ?>
 							<span><?php echo esc_html( (string) ( $child['label'] ?? '' ) ); ?></span>
+							<?php if ( ! empty( $child['badge'] ) ) : ?>
+								<span class="scvx-badge scvx-badge--pro scvx-badge--sm"><?php echo esc_html( (string) $child['badge'] ); ?></span>
+							<?php endif; ?>
 						</a>
 					</li>
 				<?php endforeach; ?>

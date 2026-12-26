@@ -141,6 +141,7 @@ function buildGroups( phpGroups, meta ) {
 	];
 	const known = new Set( [ ...HIDDEN, ...groups.flatMap( ( group ) => group.tabs.map( ( tab ) => tab.key ) ) ] );
 	groups[ groups.length - 1 ].tabs.push( ...registered.filter( ( tab ) => ! known.has( tab.key ) ) );
+
 	return groups;
 }
 
@@ -306,6 +307,33 @@ function SettingsSidebar( { groups, current, drafts } ) {
 					<DashIcon name="grid" size={ 18 } /> { __( 'Overview', 'scanvexa-seo' ) }
 				</Link>
 				{ groups.map( ( group ) => {
+					if ( group.direct && group.tabs.length === 1 ) {
+						const tab = group.tabs[ 0 ];
+						const active = tab.key === current.key;
+						return (
+							<div key={ group.key } className="scvx-st-nav__section">
+								<Link
+									params={ { tab: tab.key } }
+									className={ active ? 'scvx-st-nav__link is-active' : 'scvx-st-nav__link' }
+									aria-current={ active ? 'page' : undefined }
+									onClick={ () => {
+										if ( active && expanded ) {
+											mobileToggle.current.focus();
+											setExpanded( false );
+										}
+									} }
+								>
+									<DashIcon name={ group.icon } size={ 18 } />
+									<span className="scvx-st-nav__label">{ tab.label }</span>
+									{ group.badge && (
+										<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+											{ group.badge }
+										</span>
+									) }
+								</Link>
+							</div>
+						);
+					}
 					const panelId = `scvx-settings-group-${ group.key }`;
 					const open = openGroup === group.key;
 					return (
@@ -325,33 +353,55 @@ function SettingsSidebar( { groups, current, drafts } ) {
 									<span className="scvx-st-nav__group-label">
 										<DashIcon name={ group.icon } size={ 18 } />
 										{ group.label }
+										{ group.badge && (
+											<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+												{ group.badge }
+											</span>
+										) }
 									</span>
 								</button>
 							</h2>
 							<div id={ panelId } className="scvx-st-nav__links" hidden={ ! open }>
-								{ groupLinks( group.tabs, current, drafts ).map( ( tab ) => (
-									<Link
-										key={ tab.key }
-										params={ { tab: tab.key } }
-										className={
-											tab.key === current.key
-												? 'scvx-st-nav__link is-active'
-												: 'scvx-st-nav__link'
-										}
-										aria-current={
-											tab.key === current.key ? 'page' : undefined
-										}
-										onClick={ () => {
-											if ( tab.key === current.key && expanded ) {
-												mobileToggle.current.focus();
-												setExpanded( false );
+								{ groupLinks( group.tabs, current, drafts ).map( ( tab ) =>
+									tab.url ? (
+										<a
+											key={ tab.key }
+											href={ tab.url }
+											target="_blank"
+											rel="noopener noreferrer"
+											className="scvx-st-nav__link"
+										>
+											<span className="scvx-st-nav__label">{ tab.label }</span>
+											{ tab.badge && (
+												<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+													{ tab.badge }
+												</span>
+											) }
+										</a>
+									) : (
+										<Link
+											key={ tab.key }
+											params={ { tab: tab.key } }
+											className={
+												tab.key === current.key
+													? 'scvx-st-nav__link is-active'
+													: 'scvx-st-nav__link'
 											}
-										} }
-									>
-										{ tab.label }
-										{ tab.unsaved && <Unsaved /> }
-									</Link>
-								) ) }
+											aria-current={
+												tab.key === current.key ? 'page' : undefined
+											}
+											onClick={ () => {
+												if ( tab.key === current.key && expanded ) {
+													mobileToggle.current.focus();
+													setExpanded( false );
+												}
+											} }
+										>
+											{ tab.label }
+											{ tab.unsaved && <Unsaved /> }
+										</Link>
+									)
+								) }
 							</div>
 						</div>
 					);

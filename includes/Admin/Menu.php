@@ -23,6 +23,7 @@ final class Menu implements Registrable {
 
 	public const DASHBOARD_SLUG = 'scanvexa-seo';
 	public const SETTINGS_SLUG  = 'scanvexa-seo-settings';
+	public const PRO_SLUG       = 'scanvexa-seo-free-vs-pro';
 	/** Submenu link to the Site audit view (a URL, not a page of its own). */
 	public const AUDIT_URL = 'admin.php?page=scanvexa-seo&view=issues';
 
@@ -45,6 +46,13 @@ final class Menu implements Registrable {
 		$links = (array) $links;
 		if ( current_user_can( $this->capability( 'manage_settings' ) ) ) {
 			array_unshift( $links, sprintf( '<a href="%s">%s</a>', esc_url( admin_url( 'admin.php?page=' . self::SETTINGS_SLUG ) ), esc_html__( 'Settings', 'scanvexa-seo' ) ) );
+		}
+		if ( ! defined( 'SCVX_PRO_VERSION' ) ) {
+			$links[] = sprintf(
+				'<a href="%s" target="_blank" rel="noopener noreferrer" style="color:#0f5132;font-weight:600;">%s</a>',
+				esc_url( ReactApp::PRO_URL ),
+				esc_html__( 'Get Pro', 'scanvexa-seo' )
+			);
 		}
 
 		return $links;
@@ -96,6 +104,17 @@ final class Menu implements Registrable {
 				isset( $item['callback'] ) && is_callable( $item['callback'] ) ? $item['callback'] : array( $this, $item['render'] ?? 'render_settings' )
 			);
 		}
+
+		if ( ! defined( 'SCVX_PRO_VERSION' ) ) {
+			add_submenu_page(
+				self::DASHBOARD_SLUG,
+				__( 'Free vs Pro', 'scanvexa-seo' ),
+				__( 'Free vs Pro', 'scanvexa-seo' ),
+				$capability,
+				self::PRO_SLUG,
+				array( $this, 'render_pro' )
+			);
+		}
 	}
 
 	/**
@@ -139,9 +158,10 @@ final class Menu implements Registrable {
 
 		$items    = $submenu[ self::DASHBOARD_SLUG ];
 		$settings = array_filter( $items, static fn( $entry ) => isset( $entry[2] ) && self::SETTINGS_SLUG === $entry[2] );
-		$others   = array_filter( $items, static fn( $entry ) => ! isset( $entry[2] ) || self::SETTINGS_SLUG !== $entry[2] );
+		$pro      = array_filter( $items, static fn( $entry ) => isset( $entry[2] ) && self::PRO_SLUG === $entry[2] );
+		$others   = array_filter( $items, static fn( $entry ) => ! isset( $entry[2] ) || ! in_array( $entry[2], array( self::SETTINGS_SLUG, self::PRO_SLUG ), true ) );
 
-		$submenu[ self::DASHBOARD_SLUG ] = array_values( array_merge( $others, $settings ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- reorders our own submenu only.
+		$submenu[ self::DASHBOARD_SLUG ] = array_values( array_merge( $others, $settings, $pro ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- reorders our own submenu only.
 	}
 
 	public function keep_menu_active( $parent_file ) {
@@ -258,6 +278,14 @@ final class Menu implements Registrable {
 		}
 
 		( new SettingsView( $settings ) )->render();
+	}
+
+	public function render_pro(): void {
+		if ( ! current_user_can( $this->capability( 'view_dashboard' ) ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'scanvexa-seo' ) );
+		}
+
+		ReactApp::render( 'pro' );
 	}
 
 	private function capability( string $action ): string {

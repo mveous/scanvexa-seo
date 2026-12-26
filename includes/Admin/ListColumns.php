@@ -26,6 +26,8 @@ final class ListColumns implements Registrable {
 	public const DESCRIPTION_COLUMN = 'scvx_seo_description';
 	private const QUICK_EDIT = 'scvx_quick_edit_seo';
 	private const EDIT_FIELDS = array( 'title', 'description', 'focus_keyword', 'schema_type' );
+	private const WC_NOTICE_META = '_scvx_dismissed_wc_pro_notice';
+	private const WC_NOTICE_NONCE = 'scvx_dismiss_wc_pro_notice';
 
 	/** @var array<int,int>|null post ID => score for the posts on the current list page. */
 	private ?array $scores = null;
@@ -39,6 +41,76 @@ final class ListColumns implements Registrable {
 		add_action( 'quick_edit_custom_box', array( $this, 'render_quick_edit' ), 10, 2 );
 		add_action( 'add_inline_data', array( $this, 'render_quick_edit_data' ) );
 		add_action( 'save_post', array( $this, 'save_quick_edit' ), 10, 2 );
+		add_action( 'admin_notices', array( $this, 'render_wc_pro_notice' ) );
+		add_action( 'wp_ajax_scvx_dismiss_wc_pro_notice', array( $this, 'dismiss_wc_pro_notice' ) );
+	}
+
+	/**
+	 * Show a dismissible Scanvexa SEO Pro notice on the WooCommerce products list.
+	 */
+	public function render_wc_pro_notice(): void {
+		if ( defined( 'SCVX_PRO_VERSION' ) || ! current_user_can( 'edit_products' ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+		if ( ! $screen || 'edit-product' !== $screen->id ) {
+			return;
+		}
+
+		if ( get_user_meta( get_current_user_id(), self::WC_NOTICE_META, true ) ) {
+			return;
+		}
+
+		$nonce = wp_create_nonce( self::WC_NOTICE_NONCE );
+		?>
+		<div id="scvx-wc-pro-notice" class="notice notice-info is-dismissible">
+			<p>
+				<strong><?php esc_html_e( 'Need better product SEO?', 'scanvexa-seo' ); ?></strong>
+				<?php esc_html_e( 'Scanvexa SEO Pro adds product schema, store title templates, and product checks.', 'scanvexa-seo' ); ?>
+				<a class="button button-primary" style="margin-inline-start:8px;vertical-align:middle;" href="<?php echo esc_url( ReactApp::PRO_URL ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php esc_html_e( 'Get Pro', 'scanvexa-seo' ); ?>
+				</a>
+			</p>
+		</div>
+		<script>
+		(function () {
+			const notice = document.getElementById('scvx-wc-pro-notice');
+			if (!notice) {
+				return;
+			}
+			notice.addEventListener('click', function (event) {
+				if (!event.target.closest('.notice-dismiss')) {
+					return;
+				}
+				const body = new URLSearchParams({
+					action: 'scvx_dismiss_wc_pro_notice',
+					_wpnonce: <?php echo wp_json_encode( $nonce ); ?>
+				});
+				fetch(ajaxurl, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+					body: body.toString()
+				});
+			});
+		})();
+		</script>
+		<?php
+	}
+
+	/**
+	 * Persist dismissal of the WooCommerce Pro notice for the current user.
+	 */
+	public function dismiss_wc_pro_notice(): void {
+		check_ajax_referer( self::WC_NOTICE_NONCE );
+
+		if ( ! current_user_can( 'edit_products' ) ) {
+			wp_send_json_error( array(), 403 );
+		}
+
+		update_user_meta( get_current_user_id(), self::WC_NOTICE_META, 1 );
+		wp_send_json_success();
 	}
 
 	public function hook_columns(): void {

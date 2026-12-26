@@ -140,6 +140,11 @@ function NavGroup( { group, index, current, open, onToggle, onClose } ) {
 					size={ 18 }
 				/>
 				{ group.label }
+				{ group.badge && (
+					<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+						{ group.badge }
+					</span>
+				) }
 				<ChevronIcon size={ 16 } className="scvx-nav-group__chevron" />
 			</button>
 			{ open && (
@@ -157,19 +162,26 @@ function NavGroup( { group, index, current, open, onToggle, onClose } ) {
 								{ child.heading }
 							</li>
 						) : (
-							<li key={ `${ child.page }-${ index }` }>
+							<li key={ `${ child.page || child.label }-${ index }` }>
 								<a
-									href={ adminUrl( child.page, child.params || {} ) }
+									href={ child.url || adminUrl( child.page, child.params || {} ) }
+									target={ child.url ? '_blank' : undefined }
+									rel={ child.url ? 'noopener noreferrer' : undefined }
 									className={
-										isActiveLink( child, current ) ? 'is-active' : undefined
+										! child.url && isActiveLink( child, current ) ? 'is-active' : undefined
 									}
 									aria-current={
-										isActiveLink( child, current ) ? 'page' : undefined
+										! child.url && isActiveLink( child, current ) ? 'page' : undefined
 									}
 									onClick={ onClose }
 								>
 									<DashIcon name={ navIcon( child ) } size={ 18 } />
 									<span>{ child.label }</span>
+									{ child.badge && (
+										<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+											{ child.badge }
+										</span>
+									) }
 								</a>
 							</li>
 						)
@@ -246,6 +258,11 @@ function TopBar( { config } ) {
 						>
 							<DashIcon name={ navIcon( item ) } size={ 18 } />
 							{ item.label }
+							{ item.badge && (
+								<span className="scvx-badge scvx-badge--pro scvx-badge--sm">
+									{ item.badge }
+								</span>
+							) }
 						</a>
 					)
 				) }

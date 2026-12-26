@@ -34,6 +34,7 @@ final class ReactApp implements Registrable {
 	/** Screen id used by the settings shell (tabs are chosen inside the app). */
 	public const SETTINGS = 'settings';
 	public const SETUP    = 'setup';
+	public const PRO_URL  = 'https://mveous.com/products/';
 
 	public function register(): void {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ), 20 );
@@ -49,6 +50,7 @@ final class ReactApp implements Registrable {
 		$map = array(
 			Menu::DASHBOARD_SLUG       => 'issues' === $view ? 'issues' : 'dashboard',
 			Menu::SETTINGS_SLUG        => self::SETTINGS,
+			Menu::PRO_SLUG             => 'pro',
 			'scanvexa-seo-setup'       => self::SETUP,
 		);
 
@@ -211,6 +213,8 @@ final class ReactApp implements Registrable {
 			'can'       => $can,
 			'initial'   => (object) $this->initial_data( $screen ),
 			'nav'       => self::nav(),
+			'proUrl'    => self::PRO_URL,
+			'proActive' => defined( 'SCVX_PRO_VERSION' ),
 			'pages'     => array(
 				'dashboard' => Menu::DASHBOARD_SLUG,
 				'settings'  => Menu::SETTINGS_SLUG,
@@ -294,6 +298,16 @@ final class ReactApp implements Registrable {
 
 		if ( $can( 'manage_settings' ) ) {
 			$nav[] = array_merge( $link( __( 'Settings', 'scanvexa-seo' ), Menu::SETTINGS_SLUG ), array( 'icon' => 'settings', 'match' => 'page' ) );
+		}
+
+		if ( ! defined( 'SCVX_PRO_VERSION' ) ) {
+			$nav[] = array_merge(
+				$link( __( 'Free vs Pro', 'scanvexa-seo' ), Menu::PRO_SLUG ),
+				array(
+					'icon'  => 'sparkles',
+					'match' => 'page',
+				)
+			);
 		}
 
 		/**
