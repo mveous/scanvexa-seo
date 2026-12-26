@@ -216,6 +216,26 @@ scvx_test(
 );
 
 scvx_test(
+	'On-page scan uses the published automatic description and still reports an empty one',
+	function () {
+		scvx_reset_options();
+		$post = scvx_make_post( 9 );
+		$post->post_content = 'A real description taken from the content.';
+		$auditor = new SiteAuditor( new MetaRepository() );
+
+		assert_true( scvx_call_private( $auditor, 'process_post', 9, 'on_page' ) );
+		$types = array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] );
+		assert_true( ! in_array( 'missing_description', $types, true ) );
+
+		$post->post_content = '';
+		$GLOBALS['scvx_wpdb_inserts'] = array();
+		assert_true( scvx_call_private( $auditor, 'process_post', 9, 'on_page' ) );
+		$types = array_map( static fn( $insert ) => $insert[1]['issue_type'], $GLOBALS['scvx_wpdb_inserts'] );
+		assert_true( in_array( 'missing_description', $types, true ) );
+	}
+);
+
+scvx_test(
 	'An active category scan cannot be continued as a full or different category scan',
 	function () {
 		scvx_reset_options();

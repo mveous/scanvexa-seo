@@ -84,7 +84,7 @@ function ModelField( { providerId, value, onChange } ) {
 			disabled={ ! data }
 			help={
 				error ||
-				__( 'The model that writes your suggestions. Not sure? Keep Provider default.', 'scanvexa-seo' )
+				__( 'Provider default uses a model with known pricing. Choose a model if Scanvexa has no pricing for the available options.', 'scanvexa-seo' )
 			}
 		/>
 	);

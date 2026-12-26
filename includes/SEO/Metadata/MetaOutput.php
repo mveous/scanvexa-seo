@@ -185,9 +185,7 @@ final class MetaOutput implements Registrable {
 	}
 
 	private function description_for( \WP_Post $post ): string {
-		$own = $this->own_text( $post, 'description' );
-
-		return '' !== $own ? $own : $this->appearance->automatic_for_post( $post, 'description' );
+		return $this->appearance->post_description( $post, (string) $this->repository->get( $post->ID, 'description' ) );
 	}
 
 	/**

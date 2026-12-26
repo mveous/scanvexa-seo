@@ -76,10 +76,10 @@ const isNameList = ( value ) => Array.isArray( value ) && value.every( ( item ) 
 /**
  * Put the edits that turned `before` into `edited` on top of `latest`, which
  * another page or browser window may have changed since. When both changed the
- * same value, the edit made here wins.
+ * same value, notify the caller when it needs to review the conflict.
  */
-export function mergeEdits( latest, before, edited ) {
-	if ( same( before, edited ) ) {
+export function mergeEdits( latest, before, edited, onConflict = () => {} ) {
+	if ( same( before, edited ) || same( latest, edited ) ) {
 		return latest;
 	}
 	if ( same( latest, before ) ) {
@@ -90,8 +90,11 @@ export function mergeEdits( latest, before, edited ) {
 		const merged = { ...latest };
 		for ( const key of new Set( [ ...Object.keys( before || {} ), ...Object.keys( edited ) ] ) ) {
 			if ( Object.hasOwn( edited, key ) ) {
-				merged[ key ] = mergeEdits( merged[ key ], before?.[ key ], edited[ key ] );
-			} else {
+				merged[ key ] = mergeEdits( merged[ key ], before?.[ key ], edited[ key ], onConflict );
+			} else if ( Object.hasOwn( before || {}, key ) ) {
+				if ( Object.hasOwn( merged, key ) && ! same( merged[ key ], before[ key ] ) ) {
+					onConflict();
+				}
 				delete merged[ key ];
 			}
 		}
@@ -103,10 +106,31 @@ export function mergeEdits( latest, before, edited ) {
 			...edited.filter( ( item ) => ! before.includes( item ) && ! latest.includes( item ) ),
 		];
 	}
+	onConflict();
 	return edited;
 }
 
 const restoreDraft = ( saved, draft ) => ( draft ? mergeEdits( saved, draft.saved, draft.values ) : saved );
+
+async function saveEdits( section, saved, values, retries = 2 ) {
+	const path = `settings/${ section }`;
+	const { values: latest, revision } = await api.get( path, { for_save: 1 } );
+	const posted = { ...mergeEdits( latest, saved, values, () => {
+		throw new Error( __( 'Another tab changed a field you edited. Review the saved settings before trying again.', 'scanvexa-seo' ) );
+	} ) };
+	// WordPress also lets administrators edit the tagline in its General settings.
+	if ( section === 'seo' && posted.tagline === latest.tagline ) {
+		delete posted.tagline;
+	}
+	try {
+		return await api.post( path, { values: posted, revision } );
+	} catch ( error ) {
+		if ( retries > 0 && error.code === 'scvx_settings_stale' ) {
+			return saveEdits( section, saved, values, retries - 1 );
+		}
+		throw error;
+	}
+}
 
 export function useSection( section, seed ) {
 	const toast = useToast();
@@ -195,14 +219,7 @@ export function useSection( section, seed ) {
 	const save = useCallback( async () => {
 		setSaving( true );
 		try {
-			// Saving sends the whole section: start from what is stored now, not from what was loaded.
-			const latest = await api.get( `settings/${ section }` );
-			const posted = { ...mergeEdits( latest, saved, values ) };
-			// Site basics displays the WordPress tagline, which is edited on a separate screen.
-			if ( section === 'seo' && posted.tagline === latest.tagline ) {
-				delete posted.tagline;
-			}
-			const data = await api.post( `settings/${ section }`, { values: posted } );
+			const data = await saveEdits( section, saved, values );
 			setDraft( draftKey, null );
 			if ( alive.current ) {
 				setSaved( data );

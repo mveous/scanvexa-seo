@@ -147,15 +147,20 @@ final class UsageTracker implements Registrable {
 	 *                    price never gives 0: that is how unknown ones are stored.
 	 */
 	private function estimate_cost( string $provider, string $model, int $prompt_tokens, int $completion_tokens ): ?float {
-		// Dated copies cost the same: "claude-haiku-4-5-20251001", "gpt-4o-2024-08-06", "gemini-2.5-flash-001".
-		$name  = (string) preg_replace( '/-(\d{4}-\d{2}-\d{2}|\d{8}|\d{3})$/', '', $model );
-		$rates = self::PRICING[ $provider ][ $name ] ?? null;
+		$rates = self::model_rates( $provider, $model );
 
 		if ( null === $rates ) {
 			return null;
 		}
 
 		return max( 0.00001, round( ( $prompt_tokens * $rates[0] + $completion_tokens * $rates[1] ) / 1000000, 5 ) );
+	}
+
+	/** @return array{0:float,1:float}|null Estimated input and output rates per million tokens. */
+	public static function model_rates( string $provider, string $model ): ?array {
+		// The dated or numbered variant has the same rates as the base model.
+		$name = (string) preg_replace( '/-(\d{4}-\d{2}-\d{2}|\d{8}|\d{3})$/', '', $model );
+		return self::PRICING[ $provider ][ $name ] ?? null;
 	}
 
 	/**

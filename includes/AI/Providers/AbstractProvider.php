@@ -11,6 +11,7 @@ namespace Scvx\AI\Providers;
 
 use Scvx\AI\AIProviderInterface;
 use Scvx\AI\AIResponse;
+use Scvx\AI\UsageTracker;
 use Scvx\DataSharing;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Providers\Http\Contracts\RequestAuthenticationInterface;
@@ -51,16 +52,23 @@ abstract class AbstractProvider implements AIProviderInterface {
 	}
 
 	public function get_default_model(): string {
-		$ids = array_map( 'strval', array_keys( $this->get_models() ) ); // Newest first.
-
-		foreach ( $this->default_model_patterns() as $pattern ) {
-			$matches = preg_grep( $pattern, $ids );
-			if ( $matches ) {
-				return (string) reset( $matches );
+		$costs = array();
+		foreach ( array_keys( $this->get_models() ) as $id ) {
+			$rates = UsageTracker::model_rates( $this->get_id(), (string) $id );
+			if ( null !== $rates ) {
+				$costs[ $id ] = array_sum( $rates );
 			}
 		}
-
-		return $ids[0] ?? '';
+		// Compare estimated cost at equal input and output lengths. Keep the
+		// provider's newest-first order for models with the same rates.
+		asort( $costs, SORT_NUMERIC );
+		$ids       = array_map( 'strval', array_keys( $costs ) );
+		$preferred = array();
+		foreach ( $this->default_model_patterns() as $pattern ) {
+			$preferred += preg_grep( $pattern, $ids );
+		}
+		ksort( $preferred );
+		return (string) ( reset( $preferred ) ?: ( $ids[0] ?? '' ) );
 	}
 
 	/**
@@ -208,6 +216,12 @@ abstract class AbstractProvider implements AIProviderInterface {
 
 		$model = (string) ( $options['model'] ?? $this->get_default_model() );
 		if ( '' === $model ) {
+			if ( $this->get_models() ) {
+				return new \WP_Error(
+					'scvx_ai_unknown_model_price',
+					__( 'Choose a model in Settings → AI Providers. Scanvexa does not have pricing for the available models and needs you to select one before sending a request.', 'scanvexa-seo' )
+				);
+			}
 			return new \WP_Error(
 				'scvx_ai_no_model',
 				/* translators: %s: AI provider label, e.g. "OpenAI". */

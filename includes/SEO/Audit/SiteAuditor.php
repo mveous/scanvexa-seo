@@ -634,7 +634,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 			// As visitors see them: a field can contain variables such as %title%.
 			$title       = $this->appearance->resolve_for_post( $post, (string) $this->repository->get( $post_id, 'title' ) );
 			$title       = '' !== $title ? $title : Text::plain( get_the_title( $post ) );
-			$description = $this->appearance->resolve_for_post( $post, (string) $this->repository->get( $post_id, 'description' ) );
+			$description = $this->appearance->post_description( $post, (string) $this->repository->get( $post_id, 'description' ) );
 		}
 
 		if ( $full ) {
@@ -722,7 +722,7 @@ final class SiteAuditor implements Registrable, BatchScanner {
 		}
 
 		if ( $on_page && '' === trim( $description ) ) {
-			$issues[] = $this->issue( $post, 'missing_description', 'on_page', 'medium', __( 'Missing meta description', 'scanvexa-seo' ), __( 'This page has no meta description set.', 'scanvexa-seo' ) );
+			$issues[] = $this->issue( $post, 'missing_description', 'on_page', 'medium', __( 'Missing meta description', 'scanvexa-seo' ), __( 'This page has no custom or automatic meta description.', 'scanvexa-seo' ) );
 		}
 
 		$h1_count = $on_page ? count( array_filter( $structure['headings'], static fn( $h ) => 1 === $h['level'] ) ) : null;

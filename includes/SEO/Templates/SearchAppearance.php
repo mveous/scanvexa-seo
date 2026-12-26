@@ -390,6 +390,12 @@ final class SearchAppearance {
 		return 'description' === $field && (int) get_option( 'page_for_posts' ) !== $post->ID ? Text::summary( $post ) : '';
 	}
 
+	/** Description published for a post, including its template or automatic excerpt. */
+	public function post_description( \WP_Post $post, string $override ): string {
+		$description = '' !== $override ? $this->resolve_for_post( $post, $override ) : '';
+		return '' !== $description ? $description : $this->automatic_for_post( $post, 'description' );
+	}
+
 	/**
 	 * What the editor needs to preview a post while it is being written: the
 	 * templates that apply to it and the values they can use.

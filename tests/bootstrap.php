@@ -176,6 +176,12 @@ class Scvx_Stub_Wpdb {
 		);
 	}
 	public function query( $sql ) {
+		if ( 0 === strpos( $sql, "INSERT INTO {$this->prefix}scvx_index (object_type, object_id, title, description_hash, updated_at)" ) ) {
+			return 1; // On-page scan refreshes the duplicate index before storing findings.
+		}
+		if ( 0 === strpos( $sql, "DELETE FROM {$this->prefix}scvx_issues WHERE object_type =" ) && false !== strpos( $sql, 'issue_type NOT IN' ) ) {
+			return 0; // No previous findings in the on-page description fixture.
+		}
 		if ( preg_match( "/^INSERT IGNORE INTO \S+ \( option_name, option_value, autoload \) VALUES \( '([^']*)', '([^']*)'/", $sql, $m ) ) {
 			if ( array_key_exists( $m[1], $GLOBALS['scvx_options'] ) ) {
 				return 0;

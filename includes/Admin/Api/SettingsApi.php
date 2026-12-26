@@ -94,18 +94,25 @@ final class SettingsApi extends AbstractController {
 
 	public function get_section( \WP_REST_Request $request ): \WP_REST_Response {
 		$section = sanitize_key( (string) $request['section'] );
-		$all     = $this->settings()->get_for_screens();
-
-		if ( ! isset( $all[ $section ] ) ) {
+		$data    = $this->section_values( $section );
+		if ( null === $data ) {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );
 		}
 
-		$data = $all[ $section ];
-		if ( 'seo' === $section ) {
+		return $this->success( $request['for_save'] ? array( 'values' => $data, 'revision' => self::section_revision( $data ) ) : $data );
+	}
+
+	private function section_values( string $section ): ?array {
+		$data = $this->settings()->get_for_screens()[ $section ] ?? null;
+		if ( null !== $data && 'seo' === $section ) {
 			$data['tagline'] = (string) get_option( 'blogdescription', '' );
 		}
+		return $data;
+	}
 
-		return $this->success( $data );
+	/** The version of the section and any WordPress fields shown alongside it. */
+	private static function section_revision( array $values ): string {
+		return hash( 'sha256', (string) wp_json_encode( $values ) );
 	}
 
 	/**
@@ -138,6 +145,35 @@ final class SettingsApi extends AbstractController {
 			return $this->error( $invalid, 400 );
 		}
 
+		global $wpdb;
+		// All sections share one option row. Serialize the revision check and write on this site.
+		$lock = 'scvx_settings_' . md5( DB_NAME . ':' . $wpdb->options );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Connection-scoped database lock, never cache it.
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 5 )', $lock ) ) ) {
+			return $this->error( new \WP_Error( 'scvx_settings_busy', __( 'Another settings save is in progress. Try saving again.', 'scanvexa-seo' ) ), 409 );
+		}
+		try {
+			// This request may have loaded the option before the preceding writer committed.
+			wp_cache_delete( 'alloptions', 'options' );
+			wp_cache_delete( Settings::OPTION, 'options' );
+			wp_cache_delete( 'blogdescription', 'options' );
+
+			if ( isset( $body['revision'] ) ) {
+				$current = $this->section_values( $section );
+				if ( null !== $current && self::section_revision( $current ) !== $body['revision'] ) {
+					return $this->error( new \WP_Error( 'scvx_settings_stale', __( 'Settings changed while you were saving. Try saving again.', 'scanvexa-seo' ) ), 409 );
+				}
+			}
+
+			return $this->write_section( $section, $values );
+		} finally {
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	}
+
+	/** Save a validated settings section while holding the settings lock. */
+	private function write_section( string $section, array $values ): \WP_REST_Response {
 		$saved = $this->settings()->save_section( $section, $values );
 		if ( null === $saved ) {
 			return $this->error( new \WP_Error( 'scvx_unknown_section', __( 'Unknown settings section.', 'scanvexa-seo' ) ), 404 );

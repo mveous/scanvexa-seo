@@ -69,6 +69,34 @@ function scvx_ai_reply( string $text, string $model = 'fake-1' ): AIResponse {
 }
 
 scvx_test(
+	'AI default selects a cheaper priced fallback and requires a choice when every price is unknown',
+	function () {
+		$provider = new class( 'test-key' ) extends AbstractProvider {
+			public array $models = array();
+			public function get_id(): string { return 'openai'; }
+			public function get_label(): string { return 'OpenAI'; }
+			public function get_models(): array { return $this->models; }
+			protected function default_model_patterns(): array { return array( '/-mini$/' ); }
+			protected function ai_client_provider_class(): string { throw new LogicException( 'SDK must not be called' ); }
+			protected function make_authentication( string $api_key ): \WordPress\AiClient\Providers\Http\Contracts\RequestAuthenticationInterface {
+				throw new LogicException( 'SDK must not be called' );
+			}
+			public function generate( string $system_prompt, string $user_prompt, array $options = array() ) {
+				throw new LogicException( 'No paid request expected' );
+			}
+		};
+		$provider->models = array_fill_keys( array( 'unpriced-model', 'gpt-5.5-pro', 'gpt-5.4', 'gpt-5.1-2026-01-01' ), '' );
+		assert_same( 'gpt-5.1-2026-01-01', $provider->get_default_model() );
+
+		$provider->models['gpt-5.4-mini'] = '';
+		assert_same( 'gpt-5.4-mini', $provider->get_default_model() );
+
+		$provider->models = array( 'unpriced-model' => 'New model' );
+		assert_same( '', $provider->get_default_model() );
+	}
+);
+
+scvx_test(
 	'AI title: quotes and whitespace stripped, length capped at 70',
 	function () {
 		list( $m, $p, $u ) = scvx_ai_setup();
